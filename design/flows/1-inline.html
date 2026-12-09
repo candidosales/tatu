@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><title>1 · Inline</title><script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500&family=JetBrains+Mono&display=swap">
+<style>body{font-family:Inter,sans-serif}.serif{font-family:Fraunces,serif}.mono{font-family:"JetBrains Mono",monospace}.frame{min-height:760px;border-bottom:8px solid #e5dccd;position:relative}.tag{position:absolute;top:10px;left:12px;font-size:11px;color:#b3a794}</style></head>
+<body class="bg-[#f4efe6] text-[#2b2620] text-sm">
+<div class="frame flex items-center justify-center"><span class="tag">login</span>
+  <form class="w-80 rounded-2xl bg-white shadow-sm ring-1 ring-[#e5dccd] p-7 space-y-3">
+    <h1 class="serif text-3xl mb-4">tatu</h1>
+    <input class="w-full rounded-xl bg-white ring-1 ring-[#e5dccd] px-4 py-3 outline-none focus:ring-[#2b2620]" placeholder="email"><input class="w-full rounded-xl bg-white ring-1 ring-[#e5dccd] px-4 py-3 outline-none focus:ring-[#2b2620]" type="password" placeholder="senha">
+    <button class="px-5 py-2.5 rounded-full bg-[#2b2620] text-[#f4efe6] w-full mt-2">Entrar</button></form></div>
+
+<div class="frame"><span class="tag">variáveis: abrem dentro do card</span><div class="max-w-3xl mx-auto py-10 px-6"><header class="flex items-baseline"><h1 class="serif text-3xl">tatu</h1><span class="ml-auto text-[#8a7f70] text-xs">sair</span></header>
+  <section class="mt-8 rounded-2xl bg-white shadow-sm ring-1 ring-[#e5dccd]">
+    <div class="p-5 flex items-center gap-3"><span class="size-2.5 rounded-full bg-[#6b9a5b]"></span>
+      <div><div class="font-medium text-base">robotnews-api</div><div class="text-[#8a7f70] text-xs">api.robotnews.com.br · main</div></div>
+      <button class="ml-auto px-5 py-2.5 rounded-full bg-[#2b2620] text-[#f4efe6]">Deploy</button></div>
+    <div class="px-5 flex gap-4 text-xs text-[#8a7f70] border-b border-[#efe7da] pb-3"><a>log</a><a class="text-[#2b2620] font-medium underline underline-offset-4">variáveis</a><a>webhook</a></div>
+    <div class="p-5"><pre class="mono text-xs leading-7 p-4 rounded-xl bg-[#1f1b16] text-[#d9cfbf]" contenteditable>DATABASE_URL=postgres://robot:••••••@db:5432/robot
+REDIS_URL=redis://cache:6379
+OPENAI_API_KEY=sk-••••••••••••••••
+CACHE_TTL=300</pre>
+      <div class="mt-4 flex gap-2 justify-end"><button class="px-5 py-2.5 rounded-full ring-1 ring-[#d8cdbb]">Cancelar</button><button class="px-5 py-2.5 rounded-full bg-[#2b2620] text-[#f4efe6]">Salvar e fazer deploy</button></div></div>
+  </section><section class="mt-3 rounded-2xl bg-white/60 ring-1 ring-[#e5dccd] p-5 flex items-center gap-3"><span class="size-2.5 rounded-full bg-[#6b9a5b]"></span><div><div class="font-medium">meilisearch</div><div class="text-[#8a7f70] text-xs">search.robotnews.com.br · no ar há 3 dias</div></div><button class="ml-auto px-4 py-2 rounded-full ring-1 ring-[#d8cdbb]">Deploy</button></section></div></div>
+
+<div class="frame"><span class="tag">novo app: o botão vira formulário; segredo aparece uma vez</span><div class="max-w-3xl mx-auto py-10 px-6"><header class="flex items-baseline"><h1 class="serif text-3xl">tatu</h1><span class="ml-auto text-[#8a7f70] text-xs">sair</span></header>
+  <section class="mt-3 rounded-2xl bg-white/60 ring-1 ring-[#e5dccd] p-5 flex items-center gap-3"><span class="size-2.5 rounded-full bg-[#6b9a5b]"></span><div><div class="font-medium">meilisearch</div><div class="text-[#8a7f70] text-xs">search.robotnews.com.br · no ar há 3 dias</div></div><button class="ml-auto px-4 py-2 rounded-full ring-1 ring-[#d8cdbb]">Deploy</button></section>
+  <section class="mt-3 rounded-2xl bg-white shadow-sm ring-1 ring-[#e5dccd] p-5 space-y-3">
+    <input class="w-full rounded-xl bg-white ring-1 ring-[#e5dccd] px-4 py-3 outline-none focus:ring-[#2b2620]" placeholder="nome (ex.: robotnews-api)" value="robotnews-web">
+    <input class="w-full rounded-xl bg-white ring-1 ring-[#e5dccd] px-4 py-3 outline-none focus:ring-[#2b2620] mono text-xs" placeholder="git@github.com:usuario/repo.git" value="git@github.com:candidosales/robotnews-web.git">
+    <input class="w-full rounded-xl bg-white ring-1 ring-[#e5dccd] px-4 py-3 outline-none focus:ring-[#2b2620] mono text-xs" placeholder="branch" value="main">
+    <div class="flex justify-end gap-2"><button class="px-5 py-2.5 rounded-full ring-1 ring-[#d8cdbb]">Cancelar</button><button class="px-5 py-2.5 rounded-full bg-[#2b2620] text-[#f4efe6]">Criar</button></div></section>
+  <section class="mt-3 rounded-2xl bg-white shadow-sm ring-1 ring-[#e5dccd] p-5 space-y-3">
+    <div class="font-medium">robotnews-web criado. Configure o webhook no GitHub:</div>
+    <div class="mono text-xs">https://tatu.robotnews.com.br/hooks/robotnews-web</div>
+    <div class="mono text-xs p-3 rounded-lg bg-[#fbf3e2] ring-1 ring-[#ecd9b0] break-all">X7kP2vQm9LrT4wZs8NbYc3HdF6jUa1EgRoKi5VxM</div>
+    <div class="text-xs text-[#c25b45]">Copie agora. Este segredo não aparece de novo.</div>
+    <div class="flex justify-end"><button class="px-5 py-2.5 rounded-full bg-[#2b2620] text-[#f4efe6]">Copiei</button></div></section>
+</div></div>
+</body></html>

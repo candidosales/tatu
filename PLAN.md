@@ -63,5 +63,5 @@ Strapi sends the Meilisearch master key over plain HTTP to `178.156.181.30:7700`
 ## Phases
 
 1. **Engine.** Strip auth to login and current. Add models, `DeployWorker`, the webhook endpoint and the CLI task `deploy <slug>`. E2E: push to a local test repo, then the webhook, then the container answers `curl`. The run leaves a log artifact.
-2. **UI.** Design: option C (`design/app-detail/c-lista.html`): warm beige palette, Fraunces wordmark, one column of app cards, the deploying app opens its live log inline. Pages: Login, Apps, App (deploys, live log, `.env`). Caddyfile generation and reload.
+2. **UI.** Design: option C (`design/app-detail/c-lista.html`): warm beige palette, Fraunces wordmark, one column of app cards, the deploying app opens its live log inline. Login, app detail, variables and new app are separate pages (`design/flows/3-paginas.html`). Pages: Login, Apps, App (deploys, live log, `.env`). Caddyfile generation and reload.
 3. **Migration.** Install Tatu and Caddy on the server, stop Dokploy's Traefik, move `robotnews-api`, then `meilisearch` (and reindex from Strapi), switch the GitHub webhooks, then cancel Dokploy.
