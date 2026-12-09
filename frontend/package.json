@@ -10,15 +10,18 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.1",
     "@tanstack/react-query": "^5",
+    "@tanstack/react-router": "^1.171.0",
     "react": "^19",
-    "react-dom": "^19",
-    "react-router": "^8.3.0"
+    "react-dom": "^19"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.0.5",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5",
     "vite": "^8.2.1"
   },

@@ -1,21 +1,37 @@
-import React from 'react'
-import ReactDOM from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { RouterProvider } from 'react-router'
-import { router } from './routes'
+import { createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import { AppPage, Deploys, Env, Webhook } from './pages/AppPage'
+import { Apps } from './pages/Apps'
+import { Login } from './pages/Login'
+import { NewApp } from './pages/NewApp'
 
-const root = document.getElementById('root')
+const root = createRootRoute({ component: Outlet })
+const app = createRoute({ getParentRoute: () => root, path: '/apps/$slug', component: AppPage })
+const routeTree = root.addChildren([
+  createRoute({ getParentRoute: () => root, path: '/', component: Apps }),
+  createRoute({ getParentRoute: () => root, path: '/login', component: Login }),
+  createRoute({ getParentRoute: () => root, path: '/novo', component: NewApp }),
+  app.addChildren([
+    createRoute({ getParentRoute: () => app, path: '/', component: Deploys }),
+    createRoute({ getParentRoute: () => app, path: '/variaveis', component: Env }),
+    createRoute({ getParentRoute: () => app, path: '/webhook', component: Webhook }),
+  ]),
+])
+const router = createRouter({ routeTree })
 
-if (!root) {
-  throw new Error('No root element found')
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router
+  }
 }
 
-const queryClient = new QueryClient()
-
-ReactDOM.createRoot(root).render(
-  <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <QueryClientProvider client={new QueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>
-  </React.StrictMode>,
+  </StrictMode>,
 )

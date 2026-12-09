@@ -1,0 +1,21 @@
+@import "tailwindcss";
+@import "@fontsource-variable/fraunces";
+
+@theme {
+  --font-sans: system-ui, sans-serif;
+  --font-serif: "Fraunces Variable", serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --color-sand: #f4efe6;
+  --color-ink: #2b2620;
+  --color-muted: #8a7f70;
+  --color-line: #e5dccd;
+  --color-ok: #6b9a5b;
+  --color-run: #c98a2b;
+  --color-bad: #c25b45;
+  --color-term: #1f1b16;
+  --color-term-text: #d9cfbf;
+}
+
+body {
+  @apply bg-sand text-ink text-sm antialiased;
+}

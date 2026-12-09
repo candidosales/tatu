@@ -1,0 +1,124 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, Outlet, useParams } from '@tanstack/react-router'
+import { useState } from 'react'
+import { ago, api, deploy, fetchApps, isActive } from '../api'
+import { LiveLog } from '../ui/LiveLog'
+import { Button, Dot } from '../ui/kit'
+
+export function useApp() {
+  const { slug } = useParams({ strict: false }) as { slug: string }
+  const { data } = useQuery({ queryKey: ['apps'], queryFn: fetchApps, refetchInterval: 5000 })
+  return { slug, app: data?.find((a) => a.slug === slug) }
+}
+
+export function AppPage() {
+  const { slug, app } = useApp()
+  const queryClient = useQueryClient()
+  const run = useMutation({
+    mutationFn: () => deploy(slug),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['apps'] }),
+  })
+  const active = app?.deployments[0] && isActive(app.deployments[0].status)
+  const tab = 'pb-3 -mb-px border-b-2 border-transparent hover:text-ink'
+  const on = { className: 'text-ink font-medium !border-ink' }
+
+  return (
+    <div className="max-w-3xl mx-auto py-10 px-6">
+      <Link to="/" className="text-xs text-muted hover:text-ink">← apps</Link>
+      <div className="mt-3 flex items-center gap-4">
+        <h1 className="font-serif text-3xl font-semibold">{slug}</h1>
+        <span className="text-xs text-muted">{[app?.domain, app?.branch].filter(Boolean).join(' · ')}</span>
+        <Button className="ml-auto" disabled={!!active || run.isPending} onClick={() => run.mutate()}>Deploy</Button>
+      </div>
+      <nav className="mt-6 flex gap-5 text-muted border-b border-line">
+        <Link to="/apps/$slug" params={{ slug }} activeOptions={{ exact: true }} className={tab} activeProps={on}>deploys</Link>
+        <Link to="/apps/$slug/variaveis" params={{ slug }} className={tab} activeProps={on}>variáveis</Link>
+        <Link to="/apps/$slug/webhook" params={{ slug }} className={tab} activeProps={on}>webhook</Link>
+      </nav>
+      <div className="mt-6"><Outlet /></div>
+    </div>
+  )
+}
+
+export function Deploys() {
+  const { app } = useApp()
+  const [picked, setPicked] = useState<number>()
+  if (!app) return null
+  if (app.deployments.length === 0) return <p className="text-muted">Nenhum deploy ainda.</p>
+  const shown = picked ?? app.deployments[0].id
+
+  return (
+    <div className="space-y-4">
+      <LiveLog id={shown} className="max-h-[28rem] min-h-40" />
+      <ul className="rounded-2xl bg-white/60 ring-1 ring-line divide-y divide-line">
+        {app.deployments.map((d) => (
+          <li key={d.id}>
+            <button
+              onClick={() => setPicked(d.id)}
+              className={`w-full px-5 py-3 flex items-center gap-3 text-left cursor-pointer hover:bg-white ${d.id === shown ? 'bg-white' : ''}`}
+            >
+              <Dot status={d.status} />
+              <span className="font-medium">#{d.id}</span>
+              <span className="text-muted">{d.trigger}</span>
+              <span className="font-mono text-xs text-muted">{d.commit?.slice(0, 7)}</span>
+              <span className="ml-auto text-xs text-muted">{ago(d.created_at)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+export function Env() {
+  const { slug } = useApp()
+  const queryClient = useQueryClient()
+  const { data } = useQuery({
+    queryKey: ['env', slug],
+    queryFn: () => api(`/api/apps/${slug}/env`).then((r) => r.text()),
+  })
+  const [draft, setDraft] = useState<string>()
+  const value = draft ?? data ?? ''
+  const save = useMutation({
+    mutationFn: async (andDeploy: boolean) => {
+      await api(`/api/apps/${slug}/env`, { method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: value })
+      if (andDeploy) await deploy(slug)
+    },
+    onSuccess: () => {
+      setDraft(undefined)
+      queryClient.invalidateQueries({ queryKey: ['env', slug] })
+      queryClient.invalidateQueries({ queryKey: ['apps'] })
+    },
+  })
+
+  return (
+    <div>
+      <textarea
+        value={value}
+        onChange={(e) => setDraft(e.target.value)}
+        spellCheck={false}
+        rows={14}
+        placeholder="NOME=valor"
+        className="w-full font-mono text-xs leading-7 p-4 rounded-xl bg-term text-term-text outline-none"
+      />
+      {save.error && <p className="text-bad text-xs mt-2">{String(save.error.message)}</p>}
+      <div className="mt-4 flex gap-2 justify-end items-center">
+        {save.isSuccess && draft === undefined && <span className="text-xs text-ok mr-2">salvo</span>}
+        <Button ghost disabled={save.isPending} onClick={() => save.mutate(false)}>Salvar</Button>
+        <Button disabled={save.isPending} onClick={() => save.mutate(true)}>Salvar e fazer deploy</Button>
+      </div>
+    </div>
+  )
+}
+
+export function Webhook() {
+  const { slug } = useApp()
+  return (
+    <dl className="rounded-2xl bg-white ring-1 ring-line p-6 grid grid-cols-[8rem_1fr] gap-y-3 text-sm">
+      <dt className="text-muted">URL</dt><dd className="font-mono text-xs">/hooks/{slug}</dd>
+      <dt className="text-muted">Content type</dt><dd className="font-mono text-xs">application/json</dd>
+      <dt className="text-muted">Eventos</dt><dd>push</dd>
+      <dt className="text-muted">Segredo</dt><dd>exibido só na criação</dd>
+    </dl>
+  )
+}

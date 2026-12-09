@@ -1,0 +1,50 @@
+import type { App } from './bindings/App'
+
+export type { App }
+export type { Deployment } from './bindings/Deployment'
+
+export class HttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message)
+  }
+}
+
+/** Same-origin fetch. A 401 outside sign-in sends the browser to /login. */
+export async function api(path: string, init: RequestInit = {}): Promise<Response> {
+  const res = await fetch(path, { credentials: 'same-origin', ...init })
+  if (res.status === 401 && path !== '/api/session') {
+    window.location.assign('/login')
+  }
+  if (!res.ok) {
+    const text = await res.text()
+    let message = text
+    try {
+      const body = JSON.parse(text)
+      message = body.description ?? body.error ?? text
+    } catch {
+      // plain-text body
+    }
+    throw new HttpError(res.status, message || `HTTP ${res.status}`)
+  }
+  return res
+}
+
+export const json = (body: unknown): RequestInit => ({
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+export const fetchApps = (): Promise<App[]> => api('/api/apps').then((r) => r.json())
+
+export const deploy = (slug: string) => api(`/api/apps/${slug}/deploy`, { method: 'POST' })
+
+export const isActive = (status: string) => status === 'queued' || status === 'running'
+
+const rtf = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' })
+export function ago(iso: string): string {
+  const s = (new Date(iso).getTime() - Date.now()) / 1000
+  for (const [unit, size] of [['day', 86400], ['hour', 3600], ['minute', 60]] as const) {
+    if (Math.abs(s) >= size) return rtf.format(Math.round(s / size), unit)
+  }
+  return 'agora'
+}
