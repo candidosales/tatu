@@ -1,0 +1,4 @@
+== build
+== fixture repo
+== migrate + create app
+Error: Model(DbErr(Query(SqlxError(Database(SqliteError { code: 1, message: "no such table: apps" })))))

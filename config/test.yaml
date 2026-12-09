@@ -32,6 +32,12 @@ server:
       uri: "/"
       path: "frontend/dist"
 
+# Tatu settings. Paths are created on first use.
+settings:
+  apps_dir: <%= get_env(name="TATU_APPS_DIR", default="tmp/test/apps") %>
+  logs_dir: <%= get_env(name="TATU_LOGS_DIR", default="tmp/test/logs") %>
+  env_dir: <%= get_env(name="TATU_ENV_DIR", default="tmp/test/env") %>
+
 # Worker Configuration
 workers:
   # specifies the worker mode. Options:

@@ -27,12 +27,12 @@ logger:
 
 # Web server configuration
 server:
-  # Port on which the server will listen. the server binding is 0.0.0.0:{PORT}
+  # Port on which the server will listen. Bound to 127.0.0.1; Caddy exposes /hooks only.
   port: <%= get_env(name="PORT", default="5150") %>
   # Binding for the server (which interface to bind to).
   # `0.0.0.0`, not `localhost`: inside a container or a VM, a server bound to
   # loopback is unreachable from outside it.
-  binding: <%= get_env(name="BINDING", default="0.0.0.0") %>
+  binding: <%= get_env(name="BINDING", default="127.0.0.1") %>
   # Required: links in outgoing mail have to name the real host.
   host: <%= get_env(name="HOST") %>
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
@@ -47,6 +47,12 @@ server:
       must_exist: true
       uri: "/"
       path: "frontend/dist"
+
+# Tatu settings. Paths are created on first use.
+settings:
+  apps_dir: <%= get_env(name="TATU_APPS_DIR", default="/srv/tatu/apps") %>
+  logs_dir: <%= get_env(name="TATU_LOGS_DIR", default="/srv/tatu/logs") %>
+  env_dir: <%= get_env(name="TATU_ENV_DIR", default="/srv/tatu/env") %>
 
 # Worker Configuration
 workers:

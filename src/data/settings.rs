@@ -1,0 +1,23 @@
+use std::path::PathBuf;
+
+use loco_rs::prelude::*;
+use serde::Deserialize;
+
+/// Tatu's own settings, from the `settings:` block in `config/<env>.yaml`.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Settings {
+    /// Each app is cloned into `<apps_dir>/<slug>`.
+    pub apps_dir: PathBuf,
+    /// Each deployment writes its output to `<logs_dir>/<id>.log`.
+    pub logs_dir: PathBuf,
+    /// Each app's environment lives in `<env_dir>/<slug>.env`, outside the git checkout.
+    pub env_dir: PathBuf,
+}
+
+impl Settings {
+    /// # Errors
+    /// When the `settings:` block is missing or malformed.
+    pub fn from_ctx(ctx: &AppContext) -> Result<Self> {
+        ctx.config.settings::<Self>()
+    }
+}

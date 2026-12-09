@@ -16,4 +16,4 @@ target/
 *.pdb
 
 *.sqlite
-*.sqlite-*
+*.sqlite-*e2e/artifacts/

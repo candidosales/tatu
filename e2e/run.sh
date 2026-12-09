@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# End-to-end: signed GitHub webhook -> git clone/fetch -> docker compose up.
+# Needs git, docker, curl, openssl. Writes e2e/artifacts/<timestamp>.log.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+WORK=$(mktemp -d)
+PORT=15150
+APP_PORT=18080
+SLUG=e2e-whoami
+ART="$ROOT/e2e/artifacts/$(date +%Y%m%d-%H%M%S).log"
+mkdir -p "$(dirname "$ART")"
+exec > >(tee "$ART") 2>&1
+
+export LOCO_ENV=development
+export PORT DATABASE_URL="sqlite://$WORK/tatu.sqlite?mode=rwc"
+export TATU_APPS_DIR="$WORK/apps" TATU_LOGS_DIR="$WORK/logs" TATU_ENV_DIR="$WORK/env"
+BIN="$ROOT/target/debug/tatu-cli"
+
+cleanup() {
+  [[ -n "${SERVER_PID:-}" ]] && kill "$SERVER_PID" 2>/dev/null || true
+  docker compose -p "$SLUG" --project-directory "$WORK/apps/$SLUG" down --rmi local -v >/dev/null 2>&1 || true
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+pass() { echo "PASS $*"; }
+fail() { echo "FAIL $*"; for f in "$WORK"/logs/*.log; do [[ -f $f ]] && { echo "--- $f"; cat "$f"; }; done; exit 1; }
+
+echo "== build"
+(cd "$ROOT" && cargo build -q)
+
+echo "== fixture repo"
+git init -q -b main "$WORK/src"
+cat > "$WORK/src/Dockerfile" <<'DOCKER'
+FROM nginx:alpine
+COPY index.html /usr/share/nginx/html/index.html
+DOCKER
+cat > "$WORK/src/compose.yaml" <<COMPOSE
+services:
+  web:
+    build: .
+    ports: ["127.0.0.1:$APP_PORT:80"]
+COMPOSE
+echo v1 > "$WORK/src/index.html"
+git -C "$WORK/src" add -A && git -C "$WORK/src" -c user.name=e2e -c user.email=e2e@tatu.test commit -qm v1
+git clone -q --bare "$WORK/src" "$WORK/repo.git"
+
+echo "== migrate + create app"
+"$BIN" db migrate >/dev/null
+OUT=$("$BIN" task app:create slug:$SLUG repo:"$WORK/repo.git" branch:main)
+SECRET=$(echo "$OUT" | sed -n 's/^secret: //p')
+[[ ${#SECRET} -eq 40 ]] && pass "secret generated" || fail "no secret in: $OUT"
+"$BIN" task app:create slug:'../evil' repo:"$WORK/repo.git" branch:main >/dev/null 2>&1 \
+  && fail "bad slug accepted" || pass "bad slug rejected"
+"$BIN" task app:create slug:evil repo:'ext::sh -c touch% /tmp/pwned' branch:main >/dev/null 2>&1 \
+  && fail "ext:: repo accepted" || pass "ext:: repo rejected"
+"$BIN" task app:create slug:evil2 repo:"$WORK/repo.git" branch:'--upload-pack=x' >/dev/null 2>&1 \
+  && fail "option-like branch accepted" || pass "option-like branch rejected"
+
+echo "== start server"
+"$BIN" start >"$WORK/server.log" 2>&1 &
+SERVER_PID=$!
+for _ in $(seq 60); do curl -sf "localhost:$PORT/_ping" >/dev/null && break; sleep 0.5; done
+curl -sf "localhost:$PORT/_ping" >/dev/null || { cat "$WORK/server.log"; fail "server did not start"; }
+
+hook() { # hook <event> <body> [secret]
+  local sig
+  sig=$(printf '%s' "$2" | openssl dgst -sha256 -hmac "${3:-$SECRET}" | awk '{print $NF}')
+  curl -s -o /dev/stderr -w '%{http_code}' -X POST "localhost:$PORT/hooks/$SLUG" \
+    -H "X-GitHub-Event: $1" -H "X-Hub-Signature-256: sha256=$sig" \
+    -H 'Content-Type: application/json' --data-binary "$2" 2>/dev/null
+}
+wait_for() { # wait_for <text>
+  for _ in $(seq 120); do [[ $(curl -s "localhost:$APP_PORT" || true) == "$1" ]] && return 0; sleep 1; done
+  return 1
+}
+
+echo "== webhook auth"
+[[ $(hook push '{"ref":"refs/heads/main"}' wrong-secret) == 401 ]] && pass "wrong secret -> 401" || fail "wrong secret not 401"
+[[ $(curl -s -o /dev/null -w '%{http_code}' -X POST "localhost:$PORT/hooks/$SLUG" -d '{}') == 401 ]] \
+  && pass "unsigned -> 401" || fail "unsigned not 401"
+[[ $(curl -s -o /dev/null -w '%{http_code}' -X POST "localhost:$PORT/hooks/nope" -d '{}') == 401 ]] \
+  && pass "unknown slug -> 401" || fail "unknown slug not 401"
+[[ $(hook ping '{"zen":"hi"}') == 200 ]] && pass "ping -> 200" || fail "ping not 200"
+[[ $(hook push '{"ref":"refs/heads/other"}') == 200 ]] && pass "other branch ignored" || fail "other branch not ignored"
+
+echo "== first deploy"
+[[ $(hook push '{"ref":"refs/heads/main"}') == 202 ]] && pass "push -> 202" || fail "push not 202"
+wait_for v1 && pass "v1 served" || fail "v1 not served"
+
+echo "== redeploy after push"
+echo v2 > "$WORK/src/index.html"
+git -C "$WORK/src" -c user.name=e2e -c user.email=e2e@tatu.test commit -qam v2
+git -C "$WORK/src" push -q "$WORK/repo.git" main
+[[ $(hook push '{"ref":"refs/heads/main"}') == 202 ]] && pass "push -> 202" || fail "push not 202"
+wait_for v2 && pass "v2 served" || fail "v2 not served"
+
+echo "== secrets on disk"
+[[ $(stat -f %Lp "$WORK/env/$SLUG.env" 2>/dev/null || stat -c %a "$WORK/env/$SLUG.env") == 600 ]] \
+  && pass "env file is 0600" || fail "env file mode"
+
+echo "== deployment log"
+cat "$WORK"/logs/*.log | grep '^\$ '
+echo "ALL PASSED"

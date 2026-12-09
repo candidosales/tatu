@@ -1,0 +1,34 @@
+use loco_rs::prelude::*;
+
+use crate::{
+    data::settings::Settings,
+    models::{apps, deployments},
+};
+
+pub struct Deploy;
+
+#[async_trait]
+impl Task for Deploy {
+    fn task(&self) -> TaskInfo {
+        TaskInfo {
+            name: "deploy".to_string(),
+            detail: "Deploy an app now, in the foreground.\nUsage:\ncargo loco task deploy slug:robotnews".to_string(),
+        }
+    }
+
+    async fn run(&self, ctx: &AppContext, vars: &task::Vars) -> Result<()> {
+        let slug = vars
+            .cli_arg("slug")
+            .map_err(|_| Error::string("slug is mandatory"))?;
+        let app = apps::Model::find_by_slug(&ctx.db, slug).await?;
+        let d = deployments::Model::enqueue(&ctx.db, app.id, deployments::TRIGGER_MANUAL).await?;
+        let d = deployments::Model::run(&ctx.db, &Settings::from_ctx(ctx)?, d.id).await?;
+        println!(
+            "deployment {} {} {}",
+            d.id,
+            d.status,
+            d.commit.unwrap_or_default()
+        );
+        Ok(())
+    }
+}
