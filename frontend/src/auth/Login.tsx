@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { ApiClientError, post } from "../api/client";
 import { setToken } from "./token";
 
@@ -71,10 +71,6 @@ export function Login() {
         </button>
       </form>
       {error && <p role="alert">{error}</p>}
-      <p>
-        Don&apos;t have an account? <Link to="/register">Sign up</Link>. You
-        will need to verify your email before you can log in.
-      </p>
     </div>
   );
 }

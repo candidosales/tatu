@@ -1,0 +1,66 @@
+# Tatu
+
+Personal deploy tool that replaces Dokploy for one Hetzner server. It runs on the server itself, so no remote queue can block a deploy.
+
+## Scope
+
+What Dokploy does for us today, and nothing more:
+
+- 1 server, N docker compose apps (today: `meilisearch`, `robotnews-api`).
+- Deploy on GitHub push to the tracked branch, plus a manual Deploy button.
+- One domain per app, with HTTPS via Caddy.
+- One `.env` per app, edited in the UI.
+- Deploy log (live) and container log (tail).
+- Docker cleanup: a systemd timer, not Tatu code.
+
+Out of scope: backups, schedules, metrics, multiple servers, teams, rollback UI.
+
+## Stack
+
+- Backend: Loco (SQLite, `BackgroundAsync` workers, JWT auth).
+- Frontend: Vite SPA with TanStack Router and shadcn (Base UI), served by Loco from `frontend/dist`.
+- Proxy: Caddy, config generated from the apps table.
+
+## Model
+
+- `App`: `slug`, `repo_url`, `branch`, `domain`, `port`, `https`, `webhook_secret`.
+- `Deployment`: `app_id`, `trigger` (push or manual), `commit`, `status`, `started_at`, `finished_at`.
+
+The app's directory is derived from its slug as `/srv/tatu/apps/<slug>`. The deploy log path is derived from the deployment id as `/srv/tatu/logs/<id>.log`. No path is ever taken from a request.
+
+## Deploy
+
+`DeployWorker` takes a deployment id and runs, without a shell:
+
+1. `git fetch origin <branch>` then `git reset --hard origin/<branch>`.
+2. `docker compose up -d --build --remove-orphans`.
+
+A per-app lock serializes deploys of the same app. Output streams to the log file and the UI reads it over SSE.
+
+## Security
+
+Tatu holds the keys to the server: whoever controls it can run any container, which means root. Every decision below follows from that.
+
+| Threat | Mitigation |
+|---|---|
+| Forged webhook triggers deploys | HMAC-SHA256 of the raw body with a per-app secret, compared in constant time. The payload is only a trigger: Tatu fetches the configured repo and branch, never a URL or commit from the payload. |
+| Panel takeover from the internet | Caddy exposes only `/hooks/*` publicly. The UI listens on `127.0.0.1` and is reached through an SSH tunnel or Tailscale. Login stays as a second layer. |
+| Extra auth endpoints | Register, verify, forgot, reset and magic link are removed. One user, created with `cargo loco task user:create`. No mailer. |
+| Command injection | Commands are spawned with argument lists, never through a shell. Slugs, branches and repo URLs are validated once when saved (`^[a-z0-9-]+$` for slugs, `git check-ref-format` rules for branches, `git@github.com:` or `https://github.com/` for repos). |
+| Path traversal | Paths come from validated slugs and database ids only. |
+| Secrets leak | `.env` files have mode `0600`. Their values never go to tracing logs or deploy logs. Webhook secrets are shown once, at creation. |
+| Root blast radius | Tatu runs as user `tatu` in the `docker` group under systemd with `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, and `ReadWritePaths=/srv/tatu`. Docker group access is still root-equivalent; the hardening limits everything else. |
+| Git credentials | A read-only deploy key per repo. |
+| Weak JWT | `JWT_SECRET` is required in production, with at least 32 random bytes. |
+| Vulnerable dependencies | `cargo audit` and `pnpm audit` in CI. |
+| Open ports | The firewall allows only 22, 80 and 443. |
+
+### Existing issue to fix during migration
+
+Strapi sends the Meilisearch master key over plain HTTP to `178.156.181.30:7700`. Anyone on the path can read it. Fix: point Strapi at `https://meilisearch.vps-wings.org` and remove the `7700:7700` port mapping.
+
+## Phases
+
+1. **Engine.** Strip auth to login and current. Add models, `DeployWorker`, the webhook endpoint and the CLI task `deploy <slug>`. E2E: push to a local test repo, then the webhook, then the container answers `curl`. The run leaves a log artifact.
+2. **UI.** Pages: Login, Apps, App (deploys, live log, `.env`). Caddyfile generation and reload.
+3. **Migration.** Install Tatu and Caddy on the server, stop Dokploy's Traefik, move `robotnews-api`, then `meilisearch` (and reindex from Strapi), switch the GitHub webhooks, then cancel Dokploy.
