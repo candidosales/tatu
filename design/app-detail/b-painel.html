@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8"><title>B · Painel</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono&display=swap">
+<style>body{font-family:Inter,sans-serif}.mono{font-family:'JetBrains Mono',monospace}</style></head>
+<body class="bg-zinc-50 text-zinc-900 text-sm h-screen flex">
+<aside class="w-60 bg-white border-r border-zinc-200 flex flex-col">
+  <div class="h-14 px-5 flex items-center gap-2 font-semibold"><span class="size-7 rounded-md bg-amber-700 text-white grid place-items-center text-xs">T</span>Tatu</div>
+  <div class="px-3 text-xs text-zinc-500 mt-2 mb-1 px-5">Apps</div>
+  <a class="mx-3 px-3 py-2 rounded-md bg-zinc-100 font-medium flex justify-between">robotnews-api<span class="size-2 rounded-full bg-amber-500 self-center"></span></a>
+  <a class="mx-3 px-3 py-2 rounded-md flex justify-between text-zinc-600">meilisearch<span class="size-2 rounded-full bg-emerald-500 self-center"></span></a>
+  <a class="mx-3 px-3 py-2 rounded-md flex justify-between text-zinc-600">strapi<span class="size-2 rounded-full bg-red-500 self-center"></span></a>
+  <button class="mx-3 mt-2 px-3 py-2 rounded-md border border-dashed border-zinc-300 text-zinc-500 text-left">+ Novo app</button>
+  <div class="mt-auto p-5 text-xs text-zinc-500">admin@tatu.test</div>
+</aside>
+<main class="flex-1 overflow-auto">
+  <div class="max-w-5xl mx-auto p-8">
+    <div class="flex items-start gap-4">
+      <div><h1 class="text-2xl font-semibold">robotnews-api</h1>
+      <p class="text-zinc-500 mt-1">api.robotnews.com.br · <span class="mono text-xs">main</span></p></div>
+      <button class="ml-auto h-9 px-4 rounded-md bg-zinc-900 text-white font-medium">Deploy</button>
+    </div>
+    <div class="flex gap-6 border-b border-zinc-200 mt-6"><a class="pb-2 border-b-2 border-zinc-900 font-medium">Deploys</a><a class="pb-2 text-zinc-500">Variáveis</a><a class="pb-2 text-zinc-500">Domínio</a><a class="pb-2 text-zinc-500">Webhook</a></div>
+    <div class="grid grid-cols-3 gap-4 mt-6">
+      <div class="bg-white rounded-xl border border-zinc-200 p-4"><div class="text-zinc-500 text-xs">Status</div><div class="mt-1 font-semibold text-amber-600">Fazendo deploy</div></div>
+      <div class="bg-white rounded-xl border border-zinc-200 p-4"><div class="text-zinc-500 text-xs">Último sucesso</div><div class="mt-1 font-semibold">há 2 horas</div></div>
+      <div class="bg-white rounded-xl border border-zinc-200 p-4"><div class="text-zinc-500 text-xs">Commit</div><div class="mt-1 font-semibold mono">3f9a1c2</div></div>
+    </div>
+    <div class="bg-white rounded-xl border border-zinc-200 mt-6 overflow-hidden">
+      <div class="px-4 py-3 border-b border-zinc-200 font-medium">Deploy #42 <span class="ml-2 text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">running</span></div>
+      <pre class="mono text-xs leading-6 bg-zinc-950 text-zinc-300 p-4 h-44 overflow-auto">$ git fetch origin -- main
+HEAD is now at 3f9a1c2 feat: cache headlines for 5 min
+$ docker compose -p robotnews-api up -d --build --remove-orphans
+#8 41.2   Compiling robotnews-api v0.9.1</pre>
+    </div>
+    <table class="w-full mt-6 bg-white rounded-xl border border-zinc-200 overflow-hidden">
+      <tr class="text-left text-xs text-zinc-500 border-b border-zinc-200"><th class="p-3">#</th><th>Status</th><th>Origem</th><th>Commit</th><th>Duração</th><th>Quando</th></tr>
+      <tr class="border-b border-zinc-100"><td class="p-3">41</td><td><span class="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">success</span></td><td>push</td><td class="mono text-xs">a81e0d4</td><td>1:12</td><td class="text-zinc-500">há 2h</td></tr>
+      <tr><td class="p-3">40</td><td><span class="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-800">failed</span></td><td>manual</td><td class="mono text-xs">a81e0d4</td><td>0:08</td><td class="text-zinc-500">há 2h</td></tr>
+    </table>
+  </div>
+</main></body></html>

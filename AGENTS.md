@@ -33,6 +33,12 @@ not, read it directly — it is a normal markdown file.
 3. **Fat model, slim controller.** Domain logic on the model; handlers parse,
    call a model method, and render.
 
+## UI changes
+
+Before building any screen, present three design options (rendered mockups,
+not descriptions) and wait for the owner to pick one. Mockups live in
+`design/<screen>/` as static HTML.
+
 ## Before you call it done
 
 ```sh

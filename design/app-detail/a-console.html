@@ -1,0 +1,46 @@
+<!doctype html><html class="dark"><head><meta charset="utf-8"><title>A · Console</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap">
+<style>body{font-family:'JetBrains Mono',monospace}</style></head>
+<body class="bg-[#0d0f0c] text-[#c9d1c4] text-[13px] h-screen flex flex-col">
+<header class="flex items-center gap-6 px-4 h-10 border-b border-[#232821] text-xs">
+  <span class="text-[#e3b85c] font-semibold">tatu</span>
+  <nav class="flex gap-4 text-[#7d8776]"><a class="text-[#c9d1c4]">apps</a><a>logs</a></nav>
+  <span class="ml-auto text-[#7d8776]">admin@tatu · 127.0.0.1</span>
+</header>
+<div class="flex flex-1 min-h-0">
+  <aside class="w-56 border-r border-[#232821] py-2">
+    <div class="px-4 py-1.5 bg-[#1a1e18] text-[#e8eee3] flex justify-between"><span>robotnews-api</span><span class="text-[#8fc77a]">●</span></div>
+    <div class="px-4 py-1.5 flex justify-between"><span>meilisearch</span><span class="text-[#8fc77a]">●</span></div>
+    <div class="px-4 py-1.5 flex justify-between"><span>strapi</span><span class="text-[#e07a5f]">●</span></div>
+    <div class="px-4 py-1.5 text-[#7d8776]">+ new app</div>
+  </aside>
+  <main class="flex-1 flex flex-col min-w-0">
+    <div class="px-5 py-3 border-b border-[#232821] flex items-center gap-4">
+      <div><div class="text-[#e8eee3] text-sm font-semibold">robotnews-api</div>
+      <div class="text-[#7d8776] text-xs">github.com/candidosales/robotnews-api · main · api.robotnews.com.br</div></div>
+      <div class="ml-auto flex gap-2 text-xs">
+        <button class="px-3 py-1.5 border border-[#2e352b]">.env</button>
+        <button class="px-3 py-1.5 border border-[#2e352b]">settings</button>
+        <button class="px-3 py-1.5 bg-[#e3b85c] text-[#0d0f0c] font-semibold">deploy ↵</button></div>
+    </div>
+    <div class="flex flex-1 min-h-0">
+      <div class="w-72 border-r border-[#232821] text-xs">
+        <div class="px-4 py-2 text-[#7d8776]">deployments</div>
+        <div class="px-4 py-2 bg-[#1a1e18]"><span class="text-[#e3b85c]">◐ #42</span> running · push · 3f9a1c2<div class="text-[#7d8776]">agora · 0:41</div></div>
+        <div class="px-4 py-2"><span class="text-[#8fc77a]">✓ #41</span> success · push · a81e0d4<div class="text-[#7d8776]">há 2h · 1:12</div></div>
+        <div class="px-4 py-2"><span class="text-[#e07a5f]">✗ #40</span> failed · manual · a81e0d4<div class="text-[#7d8776]">há 2h · 0:08</div></div>
+        <div class="px-4 py-2"><span class="text-[#8fc77a]">✓ #39</span> success · push · 7c20b9e<div class="text-[#7d8776]">ontem · 1:05</div></div>
+      </div>
+      <pre class="flex-1 p-4 leading-6 text-xs overflow-auto bg-[#090b08]"><span class="text-[#7d8776]">$ git -C /srv/tatu/apps/robotnews-api fetch origin -- main</span>
+From github.com:candidosales/robotnews-api
+ * branch            main       -> FETCH_HEAD
+<span class="text-[#7d8776]">$ git -C /srv/tatu/apps/robotnews-api reset --hard FETCH_HEAD</span>
+HEAD is now at 3f9a1c2 feat: cache headlines for 5 min
+<span class="text-[#7d8776]">$ docker compose -p robotnews-api up -d --build --remove-orphans</span>
+#8 [build 4/6] RUN cargo build --release
+#8 41.2   Compiling robotnews-api v0.9.1
+<span class="text-[#e3b85c]">▍</span></pre>
+    </div>
+  </main>
+</div></body></html>
