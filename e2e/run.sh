@@ -97,7 +97,7 @@ git -C "$WORK/src" push -q "$WORK/repo.git" main
 wait_for v2 && pass "v2 served" || fail "v2 not served"
 
 echo "== secrets on disk"
-[[ $(stat -f %Lp "$WORK/env/$SLUG.env" 2>/dev/null || stat -c %a "$WORK/env/$SLUG.env") == 600 ]] \
+[[ $(stat -c %a "$WORK/env/$SLUG.env" 2>/dev/null || stat -f %Lp "$WORK/env/$SLUG.env") == 600 ]] \
   && pass "env file is 0600" || fail "env file mode"
 
 echo "== deployment log"

@@ -112,71 +112,40 @@ impl Model {
                 .open(&env_file)?;
         }
 
-        let argv =
-            |parts: &[&std::ffi::OsStr]| parts.iter().map(|p| p.to_os_string()).collect::<Vec<_>>();
-        let (dir, branch, repo, slug) = (
-            app_dir.as_os_str(),
-            app.branch.as_ref(),
-            app.repo_url.as_ref(),
-            app.slug.as_ref(),
-        );
-        let mut steps = Vec::new();
-        if app_dir.join(".git").exists() {
-            steps.push(argv(&[
-                "git".as_ref(),
-                "-C".as_ref(),
-                dir,
-                "fetch".as_ref(),
-                "origin".as_ref(),
-                "--".as_ref(),
-                branch,
-            ]));
-            steps.push(argv(&[
-                "git".as_ref(),
-                "-C".as_ref(),
-                dir,
-                "reset".as_ref(),
-                "--hard".as_ref(),
-                "FETCH_HEAD".as_ref(),
-            ]));
+        let utf8 = |p: &std::path::Path| {
+            p.to_str()
+                .map(ToOwned::to_owned)
+                .ok_or_else(|| Error::string("tatu paths must be UTF-8"))
+        };
+        let (dir, env) = (utf8(&app_dir)?, utf8(&env_file)?);
+        let (branch, repo, slug) = (&app.branch, &app.repo_url, &app.slug);
+        let mut steps: Vec<Vec<&str>> = if app_dir.join(".git").exists() {
+            vec![
+                vec!["git", "-C", &dir, "fetch", "origin", "--", branch],
+                vec!["git", "-C", &dir, "reset", "--hard", "FETCH_HEAD"],
+            ]
         } else {
-            steps.push(argv(&[
-                "git".as_ref(),
-                "clone".as_ref(),
-                "--branch".as_ref(),
-                branch,
-                "--".as_ref(),
-                repo,
-                dir,
-            ]));
-        }
-        steps.push(argv(&[
-            "docker".as_ref(),
-            "compose".as_ref(),
-            "--project-directory".as_ref(),
-            dir,
-            "-p".as_ref(),
+            vec![vec!["git", "clone", "--branch", branch, "--", repo, &dir]]
+        };
+        steps.push(vec![
+            "docker",
+            "compose",
+            "--project-directory",
+            &dir,
+            "-p",
             slug,
-            "--env-file".as_ref(),
-            env_file.as_os_str(),
-            "up".as_ref(),
-            "-d".as_ref(),
-            "--build".as_ref(),
-            "--remove-orphans".as_ref(),
-        ]));
+            "--env-file",
+            &env,
+            "up",
+            "-d",
+            "--build",
+            "--remove-orphans",
+        ]);
 
         let mut ok = true;
         for argv in &steps {
-            let argv: &Vec<std::ffi::OsString> = argv;
-            writeln!(
-                &log,
-                "$ {}",
-                argv.iter()
-                    .map(|a| a.to_string_lossy())
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            )?;
-            let status = tokio::process::Command::new(&argv[0])
+            writeln!(&log, "$ {}", argv.join(" "))?;
+            let status = tokio::process::Command::new(argv[0])
                 .args(&argv[1..])
                 .stdin(std::process::Stdio::null())
                 .stdout(log.try_clone()?)

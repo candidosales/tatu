@@ -1,0 +1,27 @@
+# cargo deny check: advisories, licenses, banned crates, crate sources.
+[graph]
+all-features = true
+
+[advisories]
+ignore = [
+  # Unmaintained, no fix upstream; both come in through loco-rs / sea-orm.
+  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; transitive via loco-rs and sea-orm" },
+]
+
+[licenses]
+allow = [
+  "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause",
+  "ISC", "Zlib", "Unicode-3.0", "CC0-1.0", "MPL-2.0", "CDLA-Permissive-2.0", "0BSD", "BSL-1.0",
+]
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
