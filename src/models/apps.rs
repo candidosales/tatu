@@ -95,6 +95,15 @@ impl Model {
     }
 
     /// # Errors
+    /// On database errors.
+    pub async fn all(db: &DatabaseConnection) -> ModelResult<Vec<Self>> {
+        Ok(apps::Entity::find()
+            .order_by_asc(apps::Column::Slug)
+            .all(db)
+            .await?)
+    }
+
+    /// # Errors
     /// `ModelError::EntityNotFound` when no app has this slug.
     pub async fn find_by_slug(db: &DatabaseConnection, slug: &str) -> ModelResult<Self> {
         apps::Entity::find()

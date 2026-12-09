@@ -1,0 +1,69 @@
+use serde::Serialize;
+use ts_rs::TS;
+
+use crate::models::{apps, deployments};
+
+#[derive(Serialize, TS)]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct Deployment {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub status: String,
+    pub trigger: String,
+    pub commit: Option<String>,
+    pub created_at: String,
+    pub started_at: Option<String>,
+    pub finished_at: Option<String>,
+}
+
+impl From<deployments::Model> for Deployment {
+    fn from(d: deployments::Model) -> Self {
+        Self {
+            id: d.id,
+            status: d.status,
+            trigger: d.trigger,
+            commit: d.commit,
+            created_at: d.created_at.to_rfc3339(),
+            started_at: d.started_at.map(|t| t.to_rfc3339()),
+            finished_at: d.finished_at.map(|t| t.to_rfc3339()),
+        }
+    }
+}
+
+#[derive(Serialize, TS)]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct App {
+    pub slug: String,
+    pub repo_url: String,
+    pub branch: String,
+    pub domain: Option<String>,
+    /// Only in the create response: the secret is shown once.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub webhook_secret: Option<String>,
+    /// Newest first.
+    pub deployments: Vec<Deployment>,
+}
+
+impl App {
+    #[must_use]
+    pub fn new(app: apps::Model, deployments: Vec<deployments::Model>) -> Self {
+        Self::build(app, deployments, false)
+    }
+
+    #[must_use]
+    pub fn created(app: apps::Model) -> Self {
+        Self::build(app, vec![], true)
+    }
+
+    fn build(app: apps::Model, deployments: Vec<deployments::Model>, with_secret: bool) -> Self {
+        Self {
+            slug: app.slug,
+            repo_url: app.repo_url,
+            branch: app.branch,
+            domain: app.domain,
+            webhook_secret: with_secret.then_some(app.webhook_secret),
+            deployments: deployments.into_iter().map(Into::into).collect(),
+        }
+    }
+}

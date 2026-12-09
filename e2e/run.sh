@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# End-to-end: signed GitHub webhook -> git clone/fetch -> docker compose up.
+# End-to-end: signed GitHub webhook -> git clone/fetch -> docker compose up,
+# then the web API: session sign-in, CSRF, .env editing, manual deploy, live log.
 # Needs git, docker, curl, openssl. Writes e2e/artifacts/<timestamp>.log.
 set -euo pipefail
 
@@ -41,6 +42,9 @@ services:
   web:
     build: .
     ports: ["127.0.0.1:$APP_PORT:80"]
+    environment:
+      GREETING: \${GREETING:-none}
+    command: ["sh", "-c", "echo \$\$GREETING > /usr/share/nginx/html/env.txt && exec nginx -g 'daemon off;'"]
 COMPOSE
 echo v1 > "$WORK/src/index.html"
 git -C "$WORK/src" add -A && git -C "$WORK/src" -c user.name=e2e -c user.email=e2e@tatu.test commit -qm v1
@@ -95,6 +99,36 @@ git -C "$WORK/src" -c user.name=e2e -c user.email=e2e@tatu.test commit -qam v2
 git -C "$WORK/src" push -q "$WORK/repo.git" main
 [[ $(hook push '{"ref":"refs/heads/main"}') == 202 ]] && pass "push -> 202" || fail "push not 202"
 wait_for v2 && pass "v2 served" || fail "v2 not served"
+
+echo "== web API"
+PW=$(openssl rand -hex 16)
+"$BIN" task user:create email:e2e@tatu.test name:e2e password:"$PW" >/dev/null
+JAR="$WORK/cookies"
+api() { # api <method> <path> [curl args...] -> status code, body on stderr
+  local m=$1 p=$2; shift 2
+  curl -s -o /dev/stderr -w '%{http_code}' -b "$JAR" -c "$JAR" -X "$m" "localhost:$PORT$p" "$@" 2>/dev/null
+}
+[[ $(api GET /api/apps) == 401 ]] && pass "signed out -> 401" || fail "signed out not 401"
+[[ $(api POST /api/session -H 'Content-Type: application/json' -d '{"email":"e2e@tatu.test","password":"wrong"}') == 401 ]] \
+  && pass "wrong password -> 401" || fail "wrong password not 401"
+[[ $(api POST /api/session -H 'Content-Type: application/json' -d "{\"email\":\"e2e@tatu.test\",\"password\":\"$PW\"}") == 204 ]] \
+  && pass "sign in -> 204" || fail "sign in failed"
+grep -q HttpOnly "$JAR" && pass "session cookie is HttpOnly" || fail "session cookie not HttpOnly"
+[[ $(api POST /api/apps/$SLUG/deploy -H 'Origin: https://evil.example' -H 'Sec-Fetch-Site: cross-site') == 403 ]] \
+  && pass "cross-site POST -> 403" || fail "cross-site POST not 403"
+curl -s -b "$JAR" "localhost:$PORT/api/apps" | grep -q "\"slug\":\"$SLUG\"" && pass "apps listed" || fail "apps not listed"
+curl -s -b "$JAR" "localhost:$PORT/api/apps" | grep -q "$SECRET" && fail "webhook secret listed" || pass "webhook secret not listed"
+[[ $(api PUT /api/apps/$SLUG/env -H 'Content-Type: text/plain' --data-binary 'GREETING=v3') == 204 ]] \
+  && pass "env saved" || fail "env not saved"
+[[ $(curl -s -b "$JAR" "localhost:$PORT/api/apps/$SLUG/env") == GREETING=v3 ]] && pass "env read back" || fail "env read back"
+ID=$(curl -s -b "$JAR" -X POST "localhost:$PORT/api/apps/$SLUG/deploy" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+[[ -n $ID ]] && pass "manual deploy #$ID queued" || fail "manual deploy not queued"
+STREAM=$(curl -sN -b "$JAR" --max-time 300 "localhost:$PORT/api/deployments/$ID/log")
+grep -q 'docker compose' <<<"$STREAM" && pass "log streamed" || fail "log not streamed: $STREAM"
+grep -A1 '^event: end' <<<"$STREAM" | grep -q 'data: success' && pass "stream ends with success" || fail "no end event: $STREAM"
+for _ in $(seq 30); do [[ $(curl -s "localhost:$APP_PORT/env.txt" || true) == v3 ]] && break; sleep 1; done
+[[ $(curl -s "localhost:$APP_PORT/env.txt") == v3 ]] && pass ".env reached the app" || fail ".env not applied"
+[[ $(api DELETE /api/session) == 204 && $(api GET /api/apps) == 401 ]] && pass "sign out ends session" || fail "sign out"
 
 echo "== secrets on disk"
 [[ $(stat -c %a "$WORK/env/$SLUG.env" 2>/dev/null || stat -f %Lp "$WORK/env/$SLUG.env") == 600 ]] \

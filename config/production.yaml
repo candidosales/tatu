@@ -42,6 +42,12 @@ server:
     # Serves the frontend build. Hashed files under `assets/` are cached
     # for a year; `index.html` is served for client-side routes and is
     # always revalidated.
+    # Refuses cross-site POST/PUT/DELETE. Webhooks are signed instead.
+    forgery_protection:
+      enable: true
+      mode: header
+      exempt:
+        - /hooks/
     spa:
       enable: true
       must_exist: true
@@ -99,6 +105,12 @@ database:
 
 # Authentication Configuration
 auth:
+  # Browser sign-in. The cookie holds a signed random id; the session lives
+  # in the database, so signing out ends it on the server.
+  session:
+    store: database
+    secret: <%= get_env(name="TATU_SESSION_SECRET") %>
+    secure: true
   # JWT authentication
   jwt:
     # Secret key for token generation and verification. Required: a secret

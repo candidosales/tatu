@@ -1,0 +1,160 @@
+use std::{convert::Infallible, io::Write, os::unix::fs::OpenOptionsExt, time::Duration};
+
+use axum::{
+    http::StatusCode,
+    response::sse::{Event, KeepAlive, Sse},
+};
+use loco_rs::prelude::*;
+use tokio::io::{AsyncReadExt, AsyncSeekExt};
+
+use crate::{
+    data::settings::Settings,
+    dtos::apps::{App, Deployment},
+    models::{apps, deployments, users},
+    workers::deploy::DeployWorker,
+};
+
+const RECENT_DEPLOYMENTS: u64 = 10;
+
+type Signed = CurrentUser<users::Model>;
+
+#[debug_handler]
+async fn list(_: Signed, State(ctx): State<AppContext>) -> Result<Response> {
+    let mut out = Vec::new();
+    for app in apps::Model::all(&ctx.db).await? {
+        let recent =
+            deployments::Model::recent_for_app(&ctx.db, app.id, RECENT_DEPLOYMENTS).await?;
+        out.push(App::new(app, recent));
+    }
+    format::json(out)
+}
+
+#[debug_handler]
+async fn create(
+    _: Signed,
+    State(ctx): State<AppContext>,
+    Json(params): Json<apps::CreateParams>,
+) -> Result<Response> {
+    let app = apps::Model::create(&ctx.db, &params).await?;
+    format::render()
+        .status(StatusCode::CREATED)
+        .json(App::created(app))
+}
+
+#[debug_handler]
+async fn deploy(
+    _: Signed,
+    State(ctx): State<AppContext>,
+    Path(slug): Path<String>,
+) -> Result<Response> {
+    let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
+    let d = DeployWorker::enqueue(&ctx, app.id, deployments::TRIGGER_MANUAL).await?;
+    format::render()
+        .status(StatusCode::ACCEPTED)
+        .json(Deployment::from(d))
+}
+
+#[debug_handler]
+async fn env_show(
+    _: Signed,
+    State(ctx): State<AppContext>,
+    Path(slug): Path<String>,
+) -> Result<Response> {
+    let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
+    let path = Settings::from_ctx(&ctx)?.env_file(&app.slug);
+    let body = match std::fs::read_to_string(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        other => other?,
+    };
+    format::text(&body)
+}
+
+/// Replaces the app's `.env`. Takes effect on the next deploy.
+#[debug_handler]
+async fn env_update(
+    _: Signed,
+    State(ctx): State<AppContext>,
+    Path(slug): Path<String>,
+    body: String,
+) -> Result<Response> {
+    let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
+    let settings = Settings::from_ctx(&ctx)?;
+    std::fs::create_dir_all(&settings.env_dir)?;
+    let path = settings.env_file(&app.slug);
+    // Write a 0600 sibling and rename it over, so a crash never leaves half a file.
+    let tmp = path.with_extension("env.tmp");
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&tmp)?;
+    file.write_all(body.as_bytes())?;
+    file.sync_all()?;
+    std::fs::rename(&tmp, &path)?;
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+/// Streams a deployment's log as it is written. Each `message` event carries
+/// a JSON string chunk; a final `end` event carries the status.
+#[debug_handler]
+async fn log(_: Signed, State(ctx): State<AppContext>, Path(id): Path<i64>) -> Result<Response> {
+    deployments::Model::find_by_id(&ctx.db, id).await?;
+    let path = Settings::from_ctx(&ctx)?.log_file(id);
+
+    let stream = futures_util::stream::unfold(Some(0u64), move |offset| {
+        let (ctx, path) = (ctx.clone(), path.clone());
+        async move {
+            let mut offset = offset?;
+            loop {
+                // Status first: once finished, the file holds every byte.
+                let finished = deployments::Model::find_by_id(&ctx.db, id)
+                    .await
+                    .ok()
+                    .filter(deployments::Model::is_finished);
+                let chunk = read_from(&path, offset).await;
+                // Hold back a UTF-8 sequence cut at the end of the chunk.
+                let valid = match std::str::from_utf8(&chunk) {
+                    Ok(s) => s.len(),
+                    Err(e) if e.error_len().is_none() => e.valid_up_to(),
+                    Err(_) => chunk.len(),
+                };
+                if valid > 0 {
+                    offset += valid as u64;
+                    let text = String::from_utf8_lossy(&chunk[..valid]);
+                    let event = Event::default().json_data(text).ok()?;
+                    return Some((Ok::<_, Infallible>(event), Some(offset)));
+                }
+                if let Some(d) = finished {
+                    return Some((Ok(Event::default().event("end").data(d.status)), None));
+                }
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            }
+        }
+    });
+    Ok(Sse::new(stream)
+        .keep_alive(KeepAlive::default())
+        .into_response())
+}
+
+/// Up to 64 KiB of `path` from `offset`; empty when the file does not exist yet.
+async fn read_from(path: &std::path::Path, offset: u64) -> Vec<u8> {
+    let mut buf = Vec::new();
+    if let Ok(mut file) = tokio::fs::File::open(path).await {
+        if file.seek(std::io::SeekFrom::Start(offset)).await.is_ok() {
+            let _ = file.take(64 * 1024).read_to_end(&mut buf).await;
+        }
+    }
+    buf
+}
+
+pub fn routes() -> Routes {
+    Routes::new()
+        .prefix("/api")
+        .add("/apps", get(list))
+        .add("/apps", post(create))
+        .add("/apps/{slug}/deploy", post(deploy))
+        .add("/apps/{slug}/env", get(env_show))
+        .add("/apps/{slug}/env", put(env_update))
+        .add("/deployments/{id}/log", get(log))
+}

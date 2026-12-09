@@ -8,7 +8,7 @@ use serde::Deserialize;
 
 use crate::{
     models::{apps, deployments},
-    workers::deploy::{DeployWorker, DeployWorkerArgs},
+    workers::deploy::DeployWorker,
 };
 
 #[derive(Deserialize)]
@@ -50,14 +50,7 @@ async fn github(
         return format::json(serde_json::json!({ "ignored": "branch" }));
     }
 
-    let d = deployments::Model::enqueue(&ctx.db, app.id, deployments::TRIGGER_PUSH).await?;
-    DeployWorker::perform_later(
-        &ctx,
-        DeployWorkerArgs {
-            deployment_id: d.id,
-        },
-    )
-    .await?;
+    let d = DeployWorker::enqueue(&ctx, app.id, deployments::TRIGGER_PUSH).await?;
     format::render()
         .status(axum::http::StatusCode::ACCEPTED)
         .json(serde_json::json!({ "deployment_id": d.id }))

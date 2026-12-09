@@ -20,4 +20,14 @@ impl Settings {
     pub fn from_ctx(ctx: &AppContext) -> Result<Self> {
         ctx.config.settings::<Self>()
     }
+
+    #[must_use]
+    pub fn env_file(&self, slug: &str) -> PathBuf {
+        self.env_dir.join(format!("{slug}.env"))
+    }
+
+    #[must_use]
+    pub fn log_file(&self, deployment_id: i64) -> PathBuf {
+        self.logs_dir.join(format!("{deployment_id}.log"))
+    }
 }

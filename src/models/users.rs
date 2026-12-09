@@ -70,6 +70,17 @@ impl Authenticable for Model {
     }
 }
 
+#[async_trait]
+impl SessionUser for Model {
+    async fn find_by_session_id(ctx: &AppContext, id: &str) -> Result<Option<Self>> {
+        match Self::find_by_pid(&ctx.db, id).await {
+            Ok(user) => Ok(Some(user)),
+            Err(ModelError::EntityNotFound) => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+}
+
 impl Model {
     /// finds a user by the provided email
     ///

@@ -54,6 +54,28 @@ impl Model {
             .await?
             .ok_or_else(|| ModelError::EntityNotFound)
     }
+
+    /// Newest first.
+    ///
+    /// # Errors
+    /// On database errors.
+    pub async fn recent_for_app(
+        db: &DatabaseConnection,
+        app_id: i64,
+        limit: u64,
+    ) -> ModelResult<Vec<Self>> {
+        Ok(deployments::Entity::find()
+            .filter(deployments::Column::AppId.eq(app_id))
+            .order_by_desc(deployments::Column::Id)
+            .limit(limit)
+            .all(db)
+            .await?)
+    }
+
+    #[must_use]
+    pub fn is_finished(&self) -> bool {
+        self.status == SUCCESS || self.status == FAILED
+    }
 }
 
 impl ActiveModel {
@@ -101,9 +123,9 @@ impl Model {
         for dir in [&settings.apps_dir, &settings.logs_dir, &settings.env_dir] {
             std::fs::create_dir_all(dir)?;
         }
-        let log = std::fs::File::create(settings.logs_dir.join(format!("{id}.log")))?;
+        let log = std::fs::File::create(settings.log_file(id))?;
         let app_dir = settings.apps_dir.join(&app.slug);
-        let env_file = settings.env_dir.join(format!("{}.env", app.slug));
+        let env_file = settings.env_file(&app.slug);
         if !env_file.exists() {
             std::fs::OpenOptions::new()
                 .write(true)

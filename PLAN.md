@@ -17,7 +17,7 @@ Out of scope: backups, schedules, metrics, multiple servers, teams, rollback UI.
 
 ## Stack
 
-- Backend: Loco (SQLite, `BackgroundAsync` workers, JWT auth).
+- Backend: Loco (SQLite, `BackgroundAsync` workers, session auth: HttpOnly cookie, sessions stored in SQLite).
 - Frontend: Vite SPA with TanStack Router and shadcn (Base UI), served by Loco from `frontend/dist`.
 - Proxy: Caddy, config generated from the apps table.
 
@@ -51,7 +51,8 @@ Tatu holds the keys to the server: whoever controls it can run any container, wh
 | Secrets leak | `.env` files have mode `0600`. Their values never go to tracing logs or deploy logs. Webhook secrets are shown once, at creation. |
 | Root blast radius | Tatu runs as user `tatu` in the `docker` group under systemd with `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, and `ReadWritePaths=/srv/tatu`. Docker group access is still root-equivalent; the hardening limits everything else. |
 | Git credentials | A read-only deploy key per repo. |
-| Weak JWT | `JWT_SECRET` is required in production, with at least 32 random bytes. |
+| Stolen or forged session | The cookie is `HttpOnly`, `SameSite=Lax`, `Secure` in production, and carries only a signed random id. Sessions live in SQLite, so signing out ends them on the server. `TATU_SESSION_SECRET` is required in production, with at least 32 random bytes. |
+| Cross-site requests | Forgery protection refuses cross-site `POST`/`PUT`/`DELETE` (`Sec-Fetch-Site`/`Origin`). `/hooks/*` is exempt and signed instead. |
 | Vulnerable dependencies | `cargo audit` and `pnpm audit` in CI. |
 | Open ports | The firewall allows only 22, 80 and 443. |
 
