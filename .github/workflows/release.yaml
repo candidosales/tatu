@@ -35,6 +35,7 @@ jobs:
           cp target/release/tatu-cli tatu/
           cp -r frontend/dist tatu/web
           cp -r deploy tatu/deploy
+          mkdir tatu/config && cp config/production.yaml tatu/config/
           tar czf tatu-${{ matrix.arch }}.tar.gz tatu
           sha256sum tatu-${{ matrix.arch }}.tar.gz > tatu-${{ matrix.arch }}.tar.gz.sha256
       - uses: actions/upload-artifact@v4

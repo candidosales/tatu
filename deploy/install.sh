@@ -17,6 +17,8 @@ install -d -o tatu -g tatu -m 0755 /srv/tatu
 install -d -o tatu -g tatu -m 0700 /srv/tatu/{apps,logs,env,.ssh}
 install -d -o root -g root -m 0755 /srv/tatu/bin
 install -o root -g root -m 0755 tatu-cli /srv/tatu/bin/tatu-cli
+install -d -o root -g root -m 0755 /srv/tatu/config
+install -o root -g root -m 0644 config/production.yaml /srv/tatu/config/production.yaml
 rm -rf /srv/tatu/web && cp -R web /srv/tatu/web && chmod -R a+rX /srv/tatu/web
 # GitHub's published ed25519 host key fingerprint; refuse anything else.
 if [[ ! -s /srv/tatu/.ssh/known_hosts ]]; then

@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Fixed
 
+- Release tarballs include `config/production.yaml`; without it the service exited at start.
+- `TATU_CADDY_GLOBAL` is quoted in `tatu.env.example`; unquoted, the `tatu` wrapper ran the email as a command.
 - `install.sh` installs Caddy after its override, so Caddy no longer tries port 80 on first start.
 
 ## [0.1.0] - 2026-12-09
