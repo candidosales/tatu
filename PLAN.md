@@ -81,3 +81,12 @@ Releases come from tags (`git tag v0.1.0 && git push --tags`): `.github/workflow
 6. **Webhooks.** Point each GitHub webhook at `https://<TATU_HOOKS_SITE>/hooks/<slug>` with the new secret. Push once to confirm.
 7. **Meilisearch.** Fix the plain-HTTP key leak above while moving it, then reindex from Strapi.
 8. **Cancel Dokploy** after a quiet week.
+
+Done on 2026-12-10. What bit us, for the next server:
+
+- Docker-published ports skip ufw; Caddy on the host does not. `install.sh` now opens 80/443.
+- Tatu runs `docker compose -p <slug>`, so named volumes get a new prefix. Pin existing data volumes with `name:` and `external: true` before the first deploy.
+- `container_name` in a repo's compose collides with Dokploy's container. Turn off Dokploy auto-deploy first, then `docker network disconnect` the Dokploy networks, rename and stop the old container, and deploy.
+- A Dockerfile with `COPY .env*` worked under Dokploy only because Dokploy writes `.env` into the build context, which baked secrets into the image. Pass every variable through `environment:` in compose.
+- A fresh Meilisearch database gets new default API keys; clients holding the old Admin or Search key get 403.
+- Remove Dokploy's `dokploy` line from root's `authorized_keys` and leave Swarm (`docker swarm leave --force`) when done.
