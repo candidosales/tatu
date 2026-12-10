@@ -33,6 +33,7 @@ ssh_revert() {
 
 status() {
   echo "### os"; (. /etc/os-release && echo "$PRETTY_NAME")
+  echo "### host"; hostname
   echo "### ports"; ss -Htlnp
   echo "### ufw"; command -v ufw >/dev/null && ufw status
   echo "### sshd"; sshd -T 2>/dev/null | grep -E '^(port|permitrootlogin|passwordauthentication|maxauthtries) '
@@ -47,7 +48,7 @@ status() {
     echo "### ignore"; fail2ban-client get sshd ignoreip 2>/dev/null
     echo "### banned"; fail2ban-client get sshd banip --with-time 2>/dev/null
   fi
-  echo "### updates"; apt list --upgradable 2>/dev/null | grep -- '-security'
+  echo "### updates"; apt list --upgradable 2>/dev/null | grep upgradable
   echo "### reboot"; [[ -e /var/run/reboot-required ]] && echo yes
   echo "### auto"; command -v unattended-upgrade >/dev/null && { echo installed; apt-config dump APT::Periodic::Unattended-Upgrade; }
   echo "### who"; who
@@ -101,11 +102,12 @@ ban | unban) # ban|unban <ip>
   out=$({ only 1; want "$a" "$IP"; fail2ban-client set sshd "${action}ip" "$a"; } 2>&1) ;;
 kick) # kick <tty>: ends that SSH session
   out=$({ only 1; want "$a" '^pts/[0-9]{1,4}$'; pkill -KILL -t "$a"; } 2>&1) ;;
-upgrade) # security updates only: Docker's own repo stays untouched
-  out=$({
-    command -v unattended-upgrade >/dev/null || apt-get install -y -q unattended-upgrades
-    apt-get update -q && unattended-upgrade
-  } 2>&1) ;;
+upgrade) # every package; streams apt's output as it runs, then the exit code
+  { apt-get update -q && apt-get upgrade -y -q -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold; } 2>&1
+  echo $?
+  exit ;;
+reboot) # answers first, reboots 2 s later
+  out=$(setsid bash -c 'sleep 2; systemctl reboot' </dev/null >/dev/null 2>&1 &) ;;
 auto) # auto yes|no: daily security updates
   out=$({
     only 1; want "$a" '^(yes|no)$'

@@ -58,6 +58,9 @@ export function AppPage() {
         <Link to="/apps/$slug/logs" params={{ slug }} className={tab} activeProps={on}>
           logs
         </Link>
+        <Link to="/apps/$slug/terminal" params={{ slug }} className={tab} activeProps={on}>
+          terminal
+        </Link>
         <Link to="/apps/$slug/variaveis" params={{ slug }} className={tab} activeProps={on}>
           variáveis
         </Link>

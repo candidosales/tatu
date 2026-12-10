@@ -4,6 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+
+- Terminal tab on each app: pick a running service and get a shell inside its container (`docker exec`, bash or sh) in the browser through xterm.js. Shows "Nenhum container rodando." when nothing runs.
+- Servidor › Atualizações lists every pending package and marks the security ones. "Atualizar tudo" runs `apt-get update && apt-get upgrade` and streams apt's output into the card.
+- "Reiniciar servidor": typing the hostname confirms; the page waits for the server to come back and reloads.
+
+### Changed
+
+- The update button now upgrades every package, not only security ones.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added

@@ -9,7 +9,11 @@ import type { Update } from "./Update";
 /**
  * What the server page shows, read in one call to `tatu-root status`.
  */
-export type Security = { os: string, ports: Array<Port>, 
+export type Security = { os: string, 
+/**
+ * The server's hostname: typed to confirm a reboot.
+ */
+host: string, ports: Array<Port>, 
 /**
  * `active` or `inactive`; `None` when ufw is not installed.
  */
@@ -19,7 +23,7 @@ ufw: string | null, ssh: Ssh,
  */
 fail2ban: Fail2ban | null, 
 /**
- * Pending security updates only.
+ * Every pending package update.
  */
 updates: Array<Update>, reboot: boolean, 
 /**

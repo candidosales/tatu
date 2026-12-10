@@ -6,13 +6,15 @@ use ts_rs::TS;
 #[ts(export, export_to = "../frontend/src/bindings/")]
 pub struct Security {
     pub os: String,
+    /// The server's hostname: typed to confirm a reboot.
+    pub host: String,
     pub ports: Vec<Port>,
     /// `active` or `inactive`; `None` when ufw is not installed.
     pub ufw: Option<String>,
     pub ssh: Ssh,
     /// `None` when fail2ban is not installed.
     pub fail2ban: Option<Fail2ban>,
-    /// Pending security updates only.
+    /// Every pending package update.
     pub updates: Vec<Update>,
     pub reboot: bool,
     /// Daily security updates; `None` when unattended-upgrades is not installed.
@@ -86,6 +88,8 @@ pub struct Update {
     pub name: String,
     pub current: String,
     pub new: String,
+    /// Comes from the distribution's security pocket.
+    pub security: bool,
 }
 
 #[derive(Serialize, TS)]

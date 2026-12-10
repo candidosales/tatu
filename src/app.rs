@@ -49,6 +49,7 @@ impl Hooks for App {
         AppRoutes::with_default_routes() // controller routes below
             .add_route(controllers::hooks::routes())
             .add_route(controllers::session::routes())
+            .add_route(controllers::terminal::routes())
             .add_route(controllers::apps::routes())
             .add_route(controllers::security::routes())
             .add_route(controllers::github::routes())

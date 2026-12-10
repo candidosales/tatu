@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, connectGitHub, fetchGitHub, json } from '../api'
 import type { Port } from '../bindings/Port'
 import type { Security } from '../bindings/Security'
-import { Button } from '../ui/kit'
+import { Button, Input } from '../ui/kit'
 
 type Level = 'ok' | 'warn' | 'bad'
 type Action = { action: string } & Record<string, unknown>
@@ -33,10 +33,11 @@ export function Server() {
     refetchInterval: (q) => (q.state.data?.ssh.revert_in != null ? 2000 : false),
   })
   const [open, setOpen] = useState<string>()
+  const [rebooting, setRebooting] = useState(false)
 
   const items =
     s &&
-    [ports(s), updates(s), fail2ban(s), ssh(s), activity(s)].sort(
+    [ports(s), updates(s, () => setRebooting(true)), fail2ban(s), ssh(s), activity(s)].sort(
       (a, b) => rank(a.level) - rank(b.level),
     )
 
@@ -49,9 +50,10 @@ export function Server() {
         <h1 className="font-serif text-3xl font-semibold">Servidor</h1>
         <span className="text-xs text-muted">{s?.os}</span>
       </div>
-      {error && <p className="mt-6 text-bad">{error.message}</p>}
+      {rebooting && <Rebooting />}
+      {!rebooting && error && <p className="mt-6 text-bad">{error.message}</p>}
       {s?.ssh.revert_in != null && <Pending seconds={s.ssh.revert_in} />}
-      <div className="mt-8 space-y-3">
+      <div className={`mt-8 space-y-3 ${rebooting ? 'hidden' : ''}`}>
         {items?.map((it) => (
           <section key={it.key} className="rounded-2xl bg-white ring-1 ring-line">
             <button
@@ -185,49 +187,94 @@ function ports(s: Security) {
   }
 }
 
-function updates(s: Security) {
-  const n = s.updates.length
+function updates(s: Security, onReboot: () => void) {
+  const sec = s.updates.filter((u) => u.security).length
+  const other = s.updates.length - sec
   const parts = [
-    n ? `${n} de segurança` : 'em dia',
+    sec > 0 && `${sec} de segurança`,
+    other > 0 && `${other} ${other === 1 ? 'outra' : 'outras'}`,
+    !s.updates.length && 'em dia',
     s.reboot && 'reinício necessário',
     s.auto_updates !== true && 'automáticas desligadas',
   ].filter(Boolean)
   return {
     key: 'atualizacoes',
     title: 'Atualizações',
-    level: (n || s.reboot || s.auto_updates !== true ? 'warn' : 'ok') as Level,
+    level: (sec || s.reboot || s.auto_updates !== true ? 'warn' : 'ok') as Level,
     state: parts.join(' · '),
-    body: <Updates s={s} />,
+    body: <Updates s={s} onReboot={onReboot} />,
   }
 }
 
-function Updates({ s }: { s: Security }) {
-  const install = useAct()
+function Updates({ s, onReboot }: { s: Security; onReboot: () => void }) {
+  const queryClient = useQueryClient()
   const auto = useAct()
+  const [log, setLog] = useState<string>()
+  const [running, setRunning] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const pre = useRef<HTMLPreElement>(null)
+  useEffect(() => {
+    pre.current?.scrollTo({ top: pre.current.scrollHeight })
+  }, [log])
+
+  async function upgrade() {
+    setRunning(true)
+    setFailed(false)
+    setLog('')
+    let all = ''
+    try {
+      const res = await api('/api/server/security/upgrade', { method: 'POST' })
+      const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader()
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) break
+        all += value
+        setLog(all)
+      }
+      const lines = all.trimEnd().split('\n')
+      const code = lines.pop()
+      setLog(lines.join('\n'))
+      setFailed(code !== '0')
+    } catch (err) {
+      setLog(all + (err instanceof Error ? err.message : String(err)))
+      setFailed(true)
+    }
+    setRunning(false)
+    void queryClient.invalidateQueries({ queryKey: ['security'] })
+  }
+
   return (
     <>
-      {s.updates.length > 0 && (
-        <>
-          <div className="flex justify-end mb-3">
-            <Button
-              ghost
-              disabled={install.isPending}
-              onClick={() => install.mutate({ action: 'upgrade' })}
-            >
-              {install.isPending ? 'Instalando…' : 'Instalar'}
-            </Button>
-          </div>
-          <Table
-            cols={['pacote', 'atual', 'nova']}
-            rows={s.updates.map((u) => [
-              <span className="font-mono">{u.name}</span>,
-              <span className="font-mono text-muted">{u.current}</span>,
-              <span className="font-mono">{u.new}</span>,
-            ])}
-          />
-        </>
+      {log != null ? (
+        <pre
+          ref={pre}
+          className={`font-mono text-xs leading-5 p-4 rounded-xl bg-term text-term-text overflow-auto whitespace-pre-wrap h-56 ${failed ? 'ring-2 ring-bad' : ''}`}
+        >
+          {log || '…'}
+        </pre>
+      ) : (
+        s.updates.length > 0 && (
+          <>
+            <div className="flex justify-end mb-3">
+              <Button ghost onClick={() => void upgrade()}>
+                Atualizar tudo
+              </Button>
+            </div>
+            <Table
+              cols={['pacote', 'atual', 'nova', '']}
+              rows={s.updates.map((u) => [
+                <span className="font-mono">{u.name}</span>,
+                <span className="font-mono text-muted">{u.current}</span>,
+                <span className="font-mono">{u.new}</span>,
+                u.security ? <span className="text-bad">segurança</span> : '',
+              ])}
+            />
+          </>
+        )
       )}
-      <Err m={install} />
+      {log != null && !running && !s.updates.length && !failed && (
+        <p className="mt-3 text-muted">Tudo atualizado.</p>
+      )}
       <label className="mt-4 flex items-center gap-3 text-xs cursor-pointer">
         <Toggle
           on={s.auto_updates === true}
@@ -237,10 +284,85 @@ function Updates({ s }: { s: Security }) {
         Instalar atualizações de segurança sozinho todo dia
       </label>
       <Err m={auto} />
-      {s.reboot && (
-        <p className="mt-4 text-xs text-run">Reinicie o servidor para terminar: sudo reboot</p>
-      )}
+      {!running && <Reboot s={s} onReboot={onReboot} />}
     </>
+  )
+}
+
+function Reboot({ s, onReboot }: { s: Security; onReboot: () => void }) {
+  const [asking, setAsking] = useState(false)
+  const [typed, setTyped] = useState('')
+  const reboot = useMutation({
+    mutationFn: () =>
+      api('/api/server/security', { method: 'POST', ...json({ action: 'reboot' }) }),
+    onSuccess: onReboot,
+  })
+  return (
+    <div className="mt-4 pt-4 border-t border-line">
+      <div className="flex items-center gap-3">
+        {asking ? (
+          <>
+            <span className="text-xs text-muted">
+              digite <span className="font-mono text-ink">{s.host}</span> para reiniciar · apps fora
+              do ar ~1 min
+            </span>
+            <Input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              className="ml-auto !w-36 !py-2 font-mono"
+              autoComplete="off"
+              autoFocus
+            />
+            <Button
+              className="!bg-bad hover:!bg-bad/90"
+              disabled={typed !== s.host || reboot.isPending}
+              onClick={() => reboot.mutate()}
+            >
+              Reiniciar
+            </Button>
+          </>
+        ) : (
+          <>
+            {s.reboot && (
+              <span className="text-run">O kernel novo só vale depois de reiniciar.</span>
+            )}
+            <Button ghost className="ml-auto" onClick={() => setAsking(true)}>
+              Reiniciar servidor
+            </Button>
+          </>
+        )}
+      </div>
+      <Err m={reboot} />
+    </div>
+  )
+}
+
+/** Waits for the server to go down and come back, then reloads the page. */
+function Rebooting() {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    let down = false
+    const start = Date.now()
+    const timer = setInterval(() => {
+      setSeconds(Math.round((Date.now() - start) / 1000))
+      fetch('/_ping', { cache: 'no-store' })
+        .then((r) => {
+          if (r.ok && down) location.reload()
+        })
+        .catch(() => {
+          down = true
+        })
+    }, 3000)
+    return () => clearInterval(timer)
+  }, [])
+  return (
+    <section className="mt-8 rounded-2xl bg-white ring-2 ring-run px-6 py-5 flex items-center gap-3">
+      <span className="size-2.5 rounded-full bg-run animate-pulse" />
+      Reiniciando… o painel volta sozinho. Se o túnel SSH cair, abra de novo.
+      <span className="ml-auto font-mono text-xs text-muted">
+        {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+      </span>
+    </section>
   )
 }
 

@@ -47,6 +47,7 @@ case "$*" in
   "enable --now fail2ban" | "restart fail2ban")
     if fail2ban-client ping >/dev/null 2>&1; then fail2ban-client reload; else fail2ban-client -x start; fi ;;
   "disable --now fail2ban") fail2ban-client stop ;;
+  reboot) touch /tmp/rebooted ;;
   *) echo "systemctl stub: $*" >&2; exit 1 ;;
 esac
 STUB
@@ -78,8 +79,11 @@ path, box = sys.argv[1:]
 class One(socketserver.StreamRequestHandler):
     def handle(self):
         line = self.rfile.read()
-        out = subprocess.run(["docker", "exec", "-i", box, "/srv/tatu/bin/tatu-root"], input=line, capture_output=True).stdout
-        self.wfile.write(out)
+        p = subprocess.Popen(["docker", "exec", "-i", box, "/srv/tatu/bin/tatu-root"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        p.stdin.write(line); p.stdin.close()
+        while chunk := p.stdout.read1(4096):
+            self.wfile.write(chunk); self.wfile.flush()
+        p.wait()
 socketserver.ThreadingUnixStreamServer(path, One).serve_forever()
 PY
 python3 "$WORK/bridge.py" "$TATU_ROOT_SOCKET" "$BOX" &
@@ -194,6 +198,23 @@ echo "== automatic updates"
 [[ $(q .auto_updates) == true ]] && pass "auto updates on" || fail "auto: $(q .auto_updates)"
 [[ $(act '{"action":"auto","on":false}') == 204 ]] && [[ $(q .auto_updates) == false ]] \
   && pass "auto updates off" || fail "auto not off"
+
+echo "== update every package"
+[[ -n $(q .host) ]] && pass "hostname listed: $(q .host)" || fail "no hostname"
+BEFORE=$(q '.updates | length')
+echo "pending updates: $BEFORE"
+TIMES=$(curl -s -o "$WORK/upgrade" -w '%{time_starttransfer} %{time_total}' -b "$JAR" -X POST "localhost:$PORT/api/server/security/upgrade")
+[[ $(tail -1 "$WORK/upgrade") == 0 ]] && grep -q 'Reading package lists' "$WORK/upgrade" \
+  && pass "apt upgrade ran" || fail "upgrade: $(tail -20 "$WORK/upgrade")"
+awk '{exit !($2 - $1 > 1)}' <<<"$TIMES" && pass "output streamed while apt ran ($TIMES)" || fail "output not streamed: $TIMES"
+[[ $(q '.updates | length') == 0 ]] && pass "nothing left to update ($BEFORE before)" || fail "still pending: $(q .updates)"
+[[ $(curl -s -o /dev/null -w '%{http_code}' -X POST "localhost:$PORT/api/server/security/upgrade") == 401 ]] \
+  && pass "upgrade needs sign-in" || fail "upgrade open without sign-in"
+
+echo "== reboot"
+[[ $(act '{"action":"reboot"}') == 204 ]] || fail "reboot: $(cat "$WORK/body")"
+for _ in $(seq 10); do docker exec "$BOX" test -e /tmp/rebooted && break; sleep 0.5; done
+docker exec "$BOX" test -e /tmp/rebooted && pass "reboot asked of systemd after answering" || fail "reboot not run"
 
 echo "== tatu-root down"
 kill "$BRIDGE_PID"; wait "$BRIDGE_PID" 2>/dev/null || true; BRIDGE_PID=; rm -f "$TATU_ROOT_SOCKET"

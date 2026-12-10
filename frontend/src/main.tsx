@@ -15,6 +15,7 @@ import { DeleteApp } from './pages/DeleteApp'
 import { Login } from './pages/Login'
 import { NewApp } from './pages/NewApp'
 import { Server } from './pages/Server'
+import { Terminal } from './pages/Terminal'
 
 const root = createRootRoute({ component: Outlet })
 const app = createRoute({
@@ -31,6 +32,7 @@ const routeTree = root.addChildren([
   app.addChildren([
     createRoute({ getParentRoute: () => app, path: '/', component: Deploys }),
     createRoute({ getParentRoute: () => app, path: '/logs', component: Logs }),
+    createRoute({ getParentRoute: () => app, path: '/terminal', component: Terminal }),
     createRoute({
       getParentRoute: () => app,
       path: '/variaveis',

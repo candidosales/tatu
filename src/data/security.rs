@@ -50,7 +50,7 @@ pub enum Action {
     Kick {
         tty: String,
     },
-    Upgrade,
+    Reboot,
     Auto {
         on: bool,
     },
@@ -82,15 +82,13 @@ impl Action {
             Self::Ban { ip } => format!("ban {ip}"),
             Self::Unban { ip } => format!("unban {ip}"),
             Self::Kick { tty } => format!("kick {tty}"),
-            Self::Upgrade => "upgrade".into(),
+            Self::Reboot => "reboot".into(),
             Self::Auto { on } => format!("auto {}", yn(*on)),
         }
     }
 }
 
-/// Sends one line to `tatu-root` and returns its output. A non-zero exit
-/// becomes a 400 carrying that output, which is the message to show.
-async fn call(settings: &Settings, line: &str) -> Result<String> {
+async fn connect(settings: &Settings, line: &str) -> Result<UnixStream> {
     let socket = &settings.root_socket;
     let mut s = UnixStream::connect(socket).await.map_err(|e| {
         let msg = format!("tatu-root não responde em {}: {e}", socket.display());
@@ -101,6 +99,22 @@ async fn call(settings: &Settings, line: &str) -> Result<String> {
     })?;
     s.write_all(format!("{line}\n").as_bytes()).await?;
     s.shutdown().await?;
+    Ok(s)
+}
+
+/// Runs `apt-get upgrade` and hands back its output as it comes; the last
+/// line is the exit code.
+///
+/// # Errors
+/// When `tatu-root` is not listening.
+pub async fn upgrade(settings: &Settings) -> Result<UnixStream> {
+    connect(settings, "upgrade").await
+}
+
+/// Sends one line to `tatu-root` and returns its output. A non-zero exit
+/// becomes a 400 carrying that output, which is the message to show.
+async fn call(settings: &Settings, line: &str) -> Result<String> {
+    let mut s = connect(settings, line).await?;
     let mut out = String::new();
     tokio::time::timeout(TIMEOUT, s.read_to_string(&mut out))
         .await
@@ -333,6 +347,7 @@ fn parse(out: &str, docker_ps: &str) -> Security {
                 name: w.first()?.split('/').next()?.to_string(),
                 new: w.get(1)?.clone(),
                 current: l.rsplit_once("from: ")?.1.trim_end_matches(']').to_string(),
+                security: w.first()?.contains("-security"),
             })
         })
         .collect();
@@ -396,6 +411,7 @@ fn parse(out: &str, docker_ps: &str) -> Security {
 
     Security {
         os: get("os").first().map_or("", |s| s).to_string(),
+        host: get("host").first().map_or("", |s| s).to_string(),
         ports,
         ufw,
         ssh,

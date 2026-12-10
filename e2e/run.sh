@@ -237,6 +237,16 @@ docker rm -f tatu-e2e-open >/dev/null
 echo "== deployment log"
 cat "$WORK"/logs/*.log | grep '^\$ '
 
+echo "== terminal"
+COOKIE=$(awk 'NF >= 7 {printf "%s=%s; ", $6, $7}' "$JAR")
+term() { node "$ROOT/e2e/terminal.mjs" "ws://localhost:$PORT/api/apps/$SLUG/terminal?service=$1" "$2" "$3"; }
+[[ $(curl -s -b "$JAR" "localhost:$PORT/api/apps/$SLUG/services") == '["web"]' ]] && pass "running services listed" || fail "services"
+OUT=$(term web "$COOKIE" 'stty size; echo TATU_$((6*7)); exit')
+grep -q '31 97' <<<"$OUT" && pass "terminal takes the browser's size" || fail "size: $OUT"
+grep -q 'TATU_42' <<<"$OUT" && pass "shell runs inside the container" || fail "shell: $OUT"
+[[ $(term nope "$COOKIE" true) == ERROR ]] && pass "unknown service refused" || fail "unknown service opened"
+[[ $(term web "" true) == ERROR ]] && pass "terminal needs sign-in" || fail "terminal open without sign-in"
+
 echo "== delete apps"
 [[ $(domain "{\"domain\":\"e2e.localhost\",\"port\":$APP_PORT,\"https\":false}") == 204 ]] \
   && [[ $(via_caddy e2e.localhost /) == v2 ]] && pass "served before delete" || fail "domain not restored"
