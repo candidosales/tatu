@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-10
+
+### Added
+
+- Favicon and Apple touch icon with the armadillo mascot.
+
 ## [0.6.3] - 2026-12-10
 
 ### Changed

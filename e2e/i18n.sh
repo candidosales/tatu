@@ -1,3 +1,7 @@
+for f in favicon.ico apple-touch-icon.png; do
+  curl -sf "$URL/$f" -o "$ART/$f" && [[ $(file -b --mime-type "$ART/$f") == image/* ]] \
+    && pass "$f" || fail "$f missing"
+done
 #!/usr/bin/env bash
 # End-to-end: the panel speaks English and Portuguese. A headless browser signs
 # in, switches the language on /conta, visits every screen and fails if one
@@ -67,6 +71,10 @@ sleep 1
 agent-browser screenshot "$ART/login.png" >/dev/null
 [[ $(agent-browser eval 'document.querySelector("img").naturalWidth') -gt 0 ]] \
   && pass "login art loaded" || fail "login art missing"
+for f in favicon.ico apple-touch-icon.png; do
+  curl -sf "$URL/$f" -o "$ART/$f" && [[ $(file -b --mime-type "$ART/$f") == image/* ]] \
+    && pass "$f" || fail "$f missing"
+done
 . "$ROOT/e2e/signin.sh"
 browser_signin "$URL" e2e@tatu.test i18n-pass-123
 
