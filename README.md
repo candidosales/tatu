@@ -21,7 +21,7 @@
 
 Tatu is a lightweight, self-hosted alternative to Coolify and Dokploy for one developer with one server and a handful of apps. It pulls your repo on every push, runs `docker compose up --build`, puts Caddy with automatic HTTPS in front, and rolls back when a deploy breaks.
 
-Tatu does less on purpose. There is no Swarm, Traefik, Postgres or Redis, and the panel does not run in containers. If your apps already have a Compose file, that is all the platform you need.
+Tatu does less on purpose. There is no Swarm, Traefik, Postgres or Redis, and the panel does not run in containers. A Compose file or a Dockerfile is all the platform your app needs.
 
 ## Why Tatu
 
@@ -47,7 +47,8 @@ The panel is not on the internet. It listens on `127.0.0.1` and you reach it thr
 | Panel on the public internet | **no**, SSH tunnel | yes, port 8000 | yes, port 3000 |
 | Deploy on push (GitHub, GitLab) | ✓ | ✓ | ✓ |
 | Docker Compose | ✓ | ✓ | ✓ |
-| Dockerfile or Nixpacks without Compose | — | ✓ | ✓ |
+| Dockerfile without Compose | ✓ | ✓ | ✓ |
+| Nixpacks or buildpacks | — | ✓ | ✓ |
 | Automatic HTTPS | ✓ Caddy | ✓ | ✓ |
 | Rollback to the last good commit | ✓ automatic | ✓ | ✓ |
 | Two-step sign-in | ✓ required | optional | optional |
@@ -83,6 +84,7 @@ Need clusters, previews or managed databases? Use Coolify or Dokploy. Want one s
   <img src="docs/apps.webp" width="640" alt="Apps screen with five example apps, their domains and deploy history">
 </p>
 
+- **Compose or a Dockerfile.** A repo without a Compose file deploys its Dockerfile as one service on the app's port, with `PORT` set.
 - **Deploy on push** from GitHub or GitLab (gitlab.com or self-hosted), or with a Deploy button. The log streams live.
 - **Rollback.** A deploy that fails to build, exits, or crash-loops is marked failed, and the last working commit comes back up.
 - **Domains with HTTPS** through Caddy and Let's Encrypt.

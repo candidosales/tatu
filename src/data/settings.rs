@@ -51,6 +51,13 @@ impl Settings {
         self.env_dir.join(format!("{slug}.env"))
     }
 
+    /// The Compose file Tatu writes for a repo with only a Dockerfile. It sits
+    /// next to the checkout, so `git reset --hard` leaves it alone.
+    #[must_use]
+    pub fn generated_compose(&self, slug: &str) -> PathBuf {
+        self.apps_dir.join(format!("{slug}.compose.json"))
+    }
+
     #[must_use]
     pub fn key_file(&self, slug: &str) -> PathBuf {
         self.keys_dir.join(slug)

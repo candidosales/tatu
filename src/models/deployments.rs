@@ -143,7 +143,12 @@ pub async fn remove_app(
 
     let ids: Vec<i64> = mine.all(db).await?.into_iter().map(|d| d.id).collect();
     let key = settings.key_file(&app.slug);
-    let mut files = vec![settings.env_file(&app.slug), key.with_extension("pub"), key];
+    let mut files = vec![
+        settings.env_file(&app.slug),
+        settings.generated_compose(&app.slug),
+        key.with_extension("pub"),
+        key,
+    ];
     files.extend(ids.iter().map(|id| settings.log_file(*id)));
     for f in files {
         match std::fs::remove_file(f) {
@@ -226,9 +231,10 @@ impl Model {
                 .map(ToOwned::to_owned)
                 .ok_or_else(|| Error::string("tatu paths must be UTF-8"))
         };
-        let (dir, env) = (utf8(&app_dir)?, utf8(&env_file)?);
+        let generated = settings.generated_compose(&app.slug);
+        let (dir, env, gen) = (utf8(&app_dir)?, utf8(&env_file)?, utf8(&generated)?);
         let (branch, repo, slug) = (&app.branch, &app.repo_url, &app.slug);
-        let mut steps: Vec<Vec<&str>> = if app_dir.join(".git").exists() {
+        let steps: Vec<Vec<&str>> = if app_dir.join(".git").exists() {
             vec![
                 // By URL, not `origin`: the repo URL changes when an app moves to the GitHub App.
                 vec!["git", "-C", &dir, "fetch", repo, "--", branch],
@@ -237,25 +243,6 @@ impl Model {
         } else {
             vec![vec!["git", "clone", "--branch", branch, "--", repo, &dir]]
         };
-        let compose_up = vec![
-            "docker",
-            "compose",
-            "--project-directory",
-            &dir,
-            "-p",
-            slug,
-            "--env-file",
-            &env,
-            "up",
-            "-d",
-            "--build",
-            "--remove-orphans",
-            // Fails when a container exits or turns unhealthy instead of staying up.
-            "--wait",
-            "--wait-timeout",
-            "60",
-        ];
-        steps.push(compose_up.clone());
 
         let ssh = crate::data::keys::git_ssh(settings, slug);
         let git_env = match crate::data::github::git_env_for(db, settings, &app).await {
@@ -294,12 +281,56 @@ impl Model {
             }
             Ok(true)
         };
-        let mut ok = run_steps(&steps).await?;
+        // The repo's own Compose file, or one written here for a lone Dockerfile.
+        let up = async || -> Result<bool> {
+            let mut argv = vec![
+                "docker",
+                "compose",
+                "--project-directory",
+                &dir,
+                "-p",
+                slug,
+                "--env-file",
+                &env,
+            ];
+            let has_compose = [
+                "compose.yaml",
+                "compose.yml",
+                "docker-compose.yaml",
+                "docker-compose.yml",
+            ]
+            .iter()
+            .any(|f| app_dir.join(f).exists());
+            if !has_compose {
+                if !app_dir.join("Dockerfile").exists() {
+                    writeln!(&log, "no compose file or Dockerfile in the repository")?;
+                    return Ok(false);
+                }
+                std::fs::write(&generated, dockerfile_compose(&dir, &env, app.port))?;
+                writeln!(
+                    &log,
+                    "no compose file: building the Dockerfile as service \"app\""
+                )?;
+                argv.extend(["-f", &gen]);
+            }
+            argv.extend([
+                "up",
+                "-d",
+                "--build",
+                "--remove-orphans",
+                // Fails when a container exits or turns unhealthy instead of staying up.
+                "--wait",
+                "--wait-timeout",
+                "60",
+            ]);
+            run_steps(&[argv]).await
+        };
+        let mut ok = run_steps(&steps).await? && up().await?;
         if ok {
             // `--wait` passes a crash loop that is up at that instant: give it time to crash.
-            let before = containers(&dir, slug).await;
+            let before = containers(slug).await;
             tokio::time::sleep(std::time::Duration::from_secs(10)).await;
-            for (name, restarts, status, code) in containers(&dir, slug).await {
+            for (name, restarts, status, code) in containers(slug).await {
                 let restarted = before.iter().any(|(n, r, ..)| *n == name && *r < restarts);
                 if restarted || (status == "exited" && code != "0") {
                     writeln!(&log, "{name} crashed after start: {status} (exit {code})")?;
@@ -330,11 +361,8 @@ impl Model {
             if let Some(good) = last_good {
                 let short = &good[..good.len().min(7)];
                 writeln!(&log, "rolling back to {short}")?;
-                let rollback = vec![
-                    vec!["git", "-C", &dir, "reset", "--hard", &good],
-                    compose_up,
-                ];
-                let back = run_steps(&rollback).await?;
+                let reset = vec!["git", "-C", &dir, "reset", "--hard", &good];
+                let back = run_steps(&[reset]).await? && up().await?;
                 writeln!(
                     &log,
                     "rollback to {short}: {}",
@@ -351,17 +379,9 @@ impl Model {
 }
 
 /// `(service, restart count, status, exit code)` of each container of the app.
-async fn containers(dir: &str, slug: &str) -> Vec<(String, u64, String, String)> {
+async fn containers(slug: &str) -> Vec<(String, u64, String, String)> {
     let Ok(ids) = tokio::process::Command::new("docker")
-        .args([
-            "compose",
-            "--project-directory",
-            dir,
-            "-p",
-            slug,
-            "ps",
-            "-aq",
-        ])
+        .args(["compose", "-p", slug, "ps", "-aq"])
         .output()
         .await
     else {
@@ -395,4 +415,19 @@ async fn containers(dir: &str, slug: &str) -> Vec<(String, u64, String, String)>
             ))
         })
         .collect()
+}
+
+/// Compose file for a repo that has a Dockerfile and no Compose file: one
+/// service, `app`, listening on the app's port. JSON is valid YAML.
+fn dockerfile_compose(dir: &str, env: &str, port: Option<i64>) -> String {
+    let mut app = serde_json::json!({
+        "build": dir,
+        "env_file": [env],
+        "restart": "unless-stopped",
+    });
+    if let Some(port) = port {
+        app["environment"] = serde_json::json!({ "PORT": port.to_string() });
+        app["ports"] = serde_json::json!([format!("127.0.0.1:{port}:{port}")]);
+    }
+    serde_json::json!({ "services": { "app": app } }).to_string()
 }
