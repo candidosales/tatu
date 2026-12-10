@@ -364,5 +364,5 @@ const Line = ({ label, children }: { label: string; children: React.ReactNode })
 
 export function Logs() {
   const { slug } = useApp()
-  return <LiveLog url={`/api/apps/${slug}/logs`} className="h-[32rem]" />
+  return <LiveLog url={`/api/apps/${slug}/logs`} className="h-[32rem]" toolbar />
 }

@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-10
+
 ### Fixed
 
 - The panel no longer stops when Docker restarts (a `docker-ce` upgrade did that mid "Atualizar tudo"): `tatu.service` now `Wants=` Docker instead of `Requires=`, and stops within 5 s.
@@ -86,7 +88,8 @@ First release. Tatu replaces Dokploy for one server: it deploys Docker Compose a
 - Git runs with `BatchMode=yes`, so a rejected key fails within seconds instead of waiting for a password prompt.
 - Inputs are validated at the API: no option-like branches, no `ext::` repos, no Caddyfile injection through domains.
 
-[Unreleased]: https://github.com/candidosales/tatu/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/candidosales/tatu/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/candidosales/tatu/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/candidosales/tatu/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/candidosales/tatu/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/candidosales/tatu/compare/v0.1.1...v0.2.0

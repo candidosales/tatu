@@ -131,6 +131,7 @@ async fn secret_show(
 }
 
 /// Streams the app's container output: the last 300 lines, then follows.
+/// Each line reads `service-1  | <RFC 3339 time> <message>`.
 /// Closing the page drops the stream, which kills `docker compose logs`.
 #[debug_handler]
 async fn app_logs(
@@ -149,6 +150,7 @@ async fn app_logs(
             "--tail",
             "300",
             "--no-color",
+            "--timestamps",
         ])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
