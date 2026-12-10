@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../i18n'
 
 type Level = 'error' | 'warn' | 'info' | 'debug'
@@ -137,16 +137,18 @@ const MAX_LINES = 5000
 
 /**
  * Streams a log over SSE; a deploy log ends with an `end` event that refreshes the apps.
- * `toolbar` adds error/warning jumps and a filter.
+ * `toolbar` adds error/warning jumps and a filter. `fill` stretches the box to the window's bottom.
  */
 export function LiveLog({
   url,
   className = '',
   toolbar = false,
+  fill = false,
 }: {
   url: string
   className?: string
   toolbar?: boolean
+  fill?: boolean
 }) {
   const [text, setText] = useState('')
   const [q, setQ] = useState('')
@@ -154,6 +156,18 @@ export function LiveLog({
   const stick = useRef(true)
   const cursor = useRef<Record<string, number>>({})
   const queryClient = useQueryClient()
+
+  useLayoutEffect(() => {
+    if (!fill) return
+    const size = () => {
+      const b = box.current!
+      const top = b.getBoundingClientRect().top + window.scrollY
+      b.style.height = `${Math.max(240, window.innerHeight - top - 24)}px`
+    }
+    size()
+    window.addEventListener('resize', size)
+    return () => window.removeEventListener('resize', size)
+  }, [fill])
 
   useEffect(() => {
     const source = new EventSource(url)
@@ -180,13 +194,26 @@ export function LiveLog({
   const errors = lines.filter((l) => l.level === 'error').length
   const warns = lines.filter((l) => l.level === 'warn').length
 
-  // Follow new lines only while the reader sits at the bottom.
+  // Follow new lines only while the reader sits at the bottom. Watching the content's size,
+  // not the line count, also catches late reflows (web font load, wrap) and a resized box.
+  const rows = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (stick.current) box.current?.scrollTo({ top: box.current.scrollHeight })
-  }, [shown])
+    const b = box.current!
+    const follow = new ResizeObserver(() => {
+      if (stick.current) b.scrollTop = b.scrollHeight
+    })
+    follow.observe(rows.current!)
+    follow.observe(b)
+    return () => follow.disconnect()
+  }, [])
+  // Our own jump to the bottom reports its scroll a frame late, when more lines may have
+  // landed; only a move up lets go, so that late event cannot.
+  const last = useRef(0)
   const onScroll = () => {
     const b = box.current!
-    stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40
+    const bottom = b.scrollHeight - b.scrollTop - b.clientHeight < 40
+    stick.current = b.scrollTop < last.current ? bottom : stick.current || bottom
+    last.current = b.scrollTop
   }
 
   const jump = (level: Level) => {
@@ -248,31 +275,33 @@ export function LiveLog({
           onMouseUp={copy}
           className={`font-mono text-xs leading-5 py-3 rounded-xl bg-term text-term-text overflow-auto ${className}`}
         >
-          {shown.length === 0 && <div className="px-4">…</div>}
-          {shown.map((l, i) => (
-            <div
-              key={i}
-              data-level={l.level}
-              className={`px-4 py-0.5 hover:bg-white/5 ${l.time ? 'grid grid-cols-[4rem_2.75rem_1fr] gap-3' : ''} ${l.level ? ROW_CLS[l.level] : ''}`}
-            >
-              {l.time && (
-                <>
-                  <span className="text-muted" title={l.when}>
-                    {l.time}
-                  </span>
-                  <span className={l.level ? LEVEL_CLS[l.level] : ''}>{l.label}</span>
-                </>
-              )}
-              <span className="whitespace-pre-wrap wrap-anywhere">
-                {many && <span className="text-muted">{l.service} </span>}
-                {l.segs.map((s, j) => (
-                  <span key={j} className={s.cls}>
-                    {s.text}
-                  </span>
-                ))}
-              </span>
-            </div>
-          ))}
+          <div ref={rows}>
+            {shown.length === 0 && <div className="px-4">…</div>}
+            {shown.map((l, i) => (
+              <div
+                key={i}
+                data-level={l.level}
+                className={`px-4 py-0.5 hover:bg-white/5 ${l.time ? 'grid grid-cols-[4rem_2.75rem_1fr] gap-3' : ''} ${l.level ? ROW_CLS[l.level] : ''}`}
+              >
+                {l.time && (
+                  <>
+                    <span className="text-muted" title={l.when}>
+                      {l.time}
+                    </span>
+                    <span className={l.level ? LEVEL_CLS[l.level] : ''}>{l.label}</span>
+                  </>
+                )}
+                <span className="whitespace-pre-wrap wrap-anywhere">
+                  {many && <span className="text-muted">{l.service} </span>}
+                  {l.segs.map((s, j) => (
+                    <span key={j} className={s.cls}>
+                      {s.text}
+                    </span>
+                  ))}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>

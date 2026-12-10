@@ -4,6 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-10
+
+### Changed
+
+- The logs tab fills the window down to its bottom edge, so a short window still shows the newest line.
+
+### Fixed
+
+- Logs open at the newest line. A chunk landing while the box scrolled down no longer stops it from following.
+
 ## [0.5.1] - 2026-12-10
 
 ### Changed

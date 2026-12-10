@@ -63,7 +63,7 @@ cd "$ROOT"
 SERVER_PID=$!
 for _ in $(seq 60); do curl -sf "$URL/_ping" >/dev/null && break; sleep 0.5; done
 agent-browser open "$URL/" >/dev/null
-agent-browser set viewport 1280 1000 >/dev/null
+agent-browser set viewport 1280 720 >/dev/null
 agent-browser eval "localStorage.setItem('lang', 'pt')" >/dev/null
 . "$ROOT/e2e/signin.sh"
 browser_signin "$URL" e2e@tatu.test logview-pass-123
@@ -76,6 +76,11 @@ agent-browser open "$URL/apps/logview/logs" >/dev/null
 sleep 5
 TEXT=$(agent-browser get text body)
 agent-browser screenshot "$ART.png" >/dev/null
+GAP=$(agent-browser eval "(() => { const b = document.querySelector('.bg-term'); return b.scrollHeight > b.clientHeight ? Math.round(b.scrollHeight - b.scrollTop - b.clientHeight) : 'short' })()")
+echo "bottom gap: $GAP"
+LEFT=$(agent-browser eval "Math.round(innerHeight - document.querySelector('.bg-term').getBoundingClientRect().bottom)")
+(( LEFT >= 0 && LEFT <= 40 )) && pass "box ends at the window bottom ($LEFT px left)" || fail "box does not fill the window ($LEFT px left)"
+[[ "$GAP" == 0 ]] && pass "opens at the newest line" || fail "not at the bottom (gap $GAP)"
 
 grep -q '\[0m\|\[2m\|\[32m' <<<"$TEXT" && fail "ANSI codes leaked" || pass "no ANSI codes in page"
 grep -q 'search-1  |' <<<"$TEXT" && fail "docker prefix shown" || pass "docker prefix stripped"
