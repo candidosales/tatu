@@ -5,6 +5,7 @@
 <h1 align="center">tatu</h1>
 
 <p align="center">
+  A lightweight alternative to Coolify and Dokploy.<br>
   Push to git, your Docker Compose app is live. One server, one binary, 54 MB of RAM.
 </p>
 
@@ -18,7 +19,9 @@
   <img src="docs/login.webp" width="720" alt="Tatu sign-in page">
 </p>
 
-Tatu is a self-hosted deploy panel for a single Linux server, built for one developer running a handful of apps. It pulls your repo on every push, runs `docker compose up --build`, puts Caddy with automatic HTTPS in front, and rolls back when a deploy breaks. A lightweight alternative to Dokploy and Coolify, without Swarm, Traefik, Postgres or a panel that runs in containers.
+Tatu is a lightweight, self-hosted alternative to Coolify and Dokploy for one developer with one server and a handful of apps. It pulls your repo on every push, runs `docker compose up --build`, puts Caddy with automatic HTTPS in front, and rolls back when a deploy breaks.
+
+Tatu does less on purpose. There is no Swarm, Traefik, Postgres or Redis, and the panel does not run in containers. If your apps already have a Compose file, that is all the platform you need.
 
 ## Why Tatu
 
@@ -34,6 +37,27 @@ Measured on a fresh Ubuntu 24.04 host with 2 CPUs and 4 GB, nothing deployed. Fu
 | Ports open to the internet at install | **none** | 80, 443, 3000, 2377, 7946 |
 
 The panel is not on the internet. It listens on `127.0.0.1` and you reach it through an SSH tunnel. Publicly, Caddy serves only `/hooks/*` and the domains of your apps.
+
+## Compared
+
+| | Tatu | Coolify | Dokploy |
+|---|---|---|---|
+| What it installs | one Rust binary + Caddy | Laravel app, Postgres, Redis, proxy | Next.js app, Postgres, Redis, Traefik, Swarm |
+| Minimum RAM (per its docs) | **512 MB** | 2 GB | 2 GB |
+| Panel on the public internet | **no**, SSH tunnel | yes, port 8000 | yes, port 3000 |
+| Deploy on push (GitHub, GitLab) | ✓ | ✓ | ✓ |
+| Docker Compose | ✓ | ✓ | ✓ |
+| Dockerfile or Nixpacks without Compose | — | ✓ | ✓ |
+| Automatic HTTPS | ✓ Caddy | ✓ | ✓ |
+| Rollback to the last good commit | ✓ automatic | ✓ | ✓ |
+| Two-step sign-in | ✓ required | optional | optional |
+| Multiple servers | — | ✓ | ✓ |
+| Preview deploys per pull request | — | ✓ | ✓ |
+| One-click services and databases | — | ✓ | ✓ |
+| Database backups | — | ✓ | ✓ |
+| Teams and roles | — | ✓ | ✓ |
+
+Need clusters, previews or managed databases? Use Coolify or Dokploy. Want one small server to deploy your Compose apps and stay out of the way? Use Tatu.
 
 ## Architecture
 
