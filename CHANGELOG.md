@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-10
+
+### Changed
+
+- Favicon armadillo faces right, like the other mascot drawings.
+
 ## [0.6.4] - 2026-12-10
 
 ### Added
