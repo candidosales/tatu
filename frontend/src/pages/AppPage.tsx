@@ -71,6 +71,15 @@ export function AppPage() {
       <div className="mt-6">
         <Outlet />
       </div>
+      <div className="mt-16 pt-4 border-t border-line flex">
+        <Link
+          to="/apps/$slug/apagar"
+          params={{ slug }}
+          className="ml-auto text-xs text-bad underline underline-offset-4"
+        >
+          Apagar app
+        </Link>
+      </div>
     </div>
   )
 }

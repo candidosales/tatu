@@ -331,11 +331,30 @@ async fn domain_update(
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
+#[derive(serde::Deserialize)]
+struct RemoveParams {
+    #[serde(default)]
+    volumes: bool,
+}
+
+#[debug_handler]
+async fn remove(
+    _: Signed,
+    State(ctx): State<AppContext>,
+    Path(slug): Path<String>,
+    Json(params): Json<RemoveParams>,
+) -> Result<Response> {
+    let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
+    deployments::remove_app(&ctx, &Settings::from_ctx(&ctx)?, app, params.volumes).await?;
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api")
         .add("/apps", get(list))
         .add("/apps", post(create))
+        .add("/apps/{slug}", delete(remove))
         .add("/apps/{slug}/deploy", post(deploy))
         .add("/apps/{slug}/env", get(env_show))
         .add("/apps/{slug}/env", put(env_update))

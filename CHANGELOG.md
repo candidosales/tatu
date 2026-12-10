@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+
+- Apagar app: a link at the bottom of the app page opens `/apps/{slug}/apagar`. Typing the slug enables the button. It stops the containers, removes the Caddy site, code, `.env`, deploy key, deploy logs and history. Named volumes stay unless "Apagar também os volumes" is checked. Refused while a deploy is queued or running; if `docker compose down` or Caddy fails, nothing is deleted. Deploy-key apps link to GitHub's webhook settings, since GitHub keeps the webhook and key.
+
 ## [0.2.0] - 2026-12-10
 
 ### Added

@@ -78,6 +78,91 @@ impl Model {
     }
 }
 
+/// Stops the app's containers and deletes everything Tatu keeps for it:
+/// its Caddy site, code, `.env`, deploy key, deploy logs and rows. Named
+/// volumes go only with `volumes`; `external: true` volumes always stay.
+/// Holds the deploy lock so no deploy runs meanwhile.
+///
+/// # Errors
+/// When a deploy is queued or running, or `docker compose down` fails. Nothing
+/// is deleted then, so it can be retried.
+pub async fn remove_app(
+    ctx: &loco_rs::app::AppContext,
+    settings: &Settings,
+    app: apps::Model,
+    volumes: bool,
+) -> Result<()> {
+    let db = &ctx.db;
+    let mine = deployments::Entity::find().filter(deployments::Column::AppId.eq(app.id));
+    let active = mine
+        .clone()
+        .filter(deployments::Column::Status.is_in([QUEUED, RUNNING]))
+        .count(db)
+        .await?;
+    if active > 0 {
+        return Err(Error::BadRequest(
+            "deploy em andamento. Espere terminar.".into(),
+        ));
+    }
+    let _guard = DEPLOY_LOCK.lock().await;
+
+    let mut down = vec![
+        "compose",
+        "-p",
+        &app.slug,
+        "down",
+        "--rmi",
+        "local",
+        "--remove-orphans",
+    ];
+    if volumes {
+        down.push("--volumes");
+    }
+    let out = tokio::process::Command::new("docker")
+        .args(&down)
+        .output()
+        .await?;
+    if !out.status.success() {
+        return Err(Error::BadRequest(format!(
+            "docker compose down falhou: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        )));
+    }
+
+    let others: Vec<_> = apps::Model::all(db)
+        .await?
+        .into_iter()
+        .filter(|a| a.id != app.id)
+        .collect();
+    crate::data::caddy::apply(
+        settings,
+        &crate::data::caddy::render(ctx, settings, &others),
+    )
+    .await?;
+
+    let ids: Vec<i64> = mine.all(db).await?.into_iter().map(|d| d.id).collect();
+    let key = settings.key_file(&app.slug);
+    let mut files = vec![settings.env_file(&app.slug), key.with_extension("pub"), key];
+    files.extend(ids.iter().map(|id| settings.log_file(*id)));
+    for f in files {
+        match std::fs::remove_file(f) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+            _ => {}
+        }
+    }
+    match std::fs::remove_dir_all(settings.apps_dir.join(&app.slug)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+        _ => {}
+    }
+
+    deployments::Entity::delete_many()
+        .filter(deployments::Column::AppId.eq(app.id))
+        .exec(db)
+        .await?;
+    app.into_active_model().delete(db).await?;
+    Ok(())
+}
+
 impl ActiveModel {
     /// # Errors
     /// On database errors.

@@ -26,6 +26,7 @@ cleanup() {
   [[ -n "${CADDY_PID:-}" ]] && kill "$CADDY_PID" 2>/dev/null || true
   docker rm -f tatu-e2e-open >/dev/null 2>&1 || true
   docker compose -p "$SLUG" --project-directory "$WORK/apps/$SLUG" down --rmi local -v >/dev/null 2>&1 || true
+  docker volume rm "${SLUG}_data" >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -50,6 +51,9 @@ services:
     environment:
       GREETING: \${GREETING:-none}
     command: ["sh", "-c", "echo \$\$GREETING > /usr/share/nginx/html/env.txt && exec nginx -g 'daemon off;'"]
+    volumes: ["data:/data"]
+volumes:
+  data:
 COMPOSE
 echo v1 > "$WORK/src/index.html"
 git -C "$WORK/src" add -A && git -C "$WORK/src" -c user.name=e2e -c user.email=e2e@tatu.test commit -qm v1
@@ -145,6 +149,8 @@ grep -q 'web-1' <<<"$LOGS" && pass "app logs streamed" || fail "app logs not str
 [[ $(api PUT /api/apps/$SLUG/env -H 'Content-Type: text/plain' --data-binary 'GREETING=v3') == 204 ]] \
   && pass "env saved" || fail "env not saved"
 [[ $(curl -s -b "$JAR" "localhost:$PORT/api/apps/$SLUG/env") == GREETING=v3 ]] && pass "env read back" || fail "env read back"
+[[ $(stat -c %a "$WORK/env/$SLUG.env" 2>/dev/null || stat -f %Lp "$WORK/env/$SLUG.env") == 600 ]] \
+  && pass "env file is 0600" || fail "env file mode"
 ID=$(curl -s -b "$JAR" -X POST "localhost:$PORT/api/apps/$SLUG/deploy" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
 [[ -n $ID ]] && pass "manual deploy #$ID queued" || fail "manual deploy not queued"
 STREAM=$(curl -sN -b "$JAR" --max-time 300 "localhost:$PORT/api/deployments/$ID/log")
@@ -228,12 +234,26 @@ grep -q 'tatu-e2e-open aberto para a internet na porta 18081' <<<"$SERVER" \
 grep -q "$SLUG.*aberto" <<<"$SERVER" && fail "loopback port flagged" || pass "loopback port not flagged"
 docker rm -f tatu-e2e-open >/dev/null
 
-[[ $(api DELETE /api/session) == 204 && $(api GET /api/apps) == 401 ]] && pass "sign out ends session" || fail "sign out"
-
-echo "== secrets on disk"
-[[ $(stat -c %a "$WORK/env/$SLUG.env" 2>/dev/null || stat -f %Lp "$WORK/env/$SLUG.env") == 600 ]] \
-  && pass "env file is 0600" || fail "env file mode"
-
 echo "== deployment log"
 cat "$WORK"/logs/*.log | grep '^\$ '
+
+echo "== delete apps"
+[[ $(domain "{\"domain\":\"e2e.localhost\",\"port\":$APP_PORT,\"https\":false}") == 204 ]] \
+  && [[ $(via_caddy e2e.localhost /) == v2 ]] && pass "served before delete" || fail "domain not restored"
+remove() { api DELETE "/api/apps/$1" -H 'Content-Type: application/json' -d "{\"volumes\":$2}"; }
+[[ $(remove nope false) == 404 ]] && pass "unknown app -> 404" || fail "unknown app delete not 404"
+[[ $(remove e2e-key false) == 204 ]] && [[ ! -e "$WORK/keys/e2e-key" && ! -e "$WORK/keys/e2e-key.pub" ]] \
+  && pass "never-deployed app deleted with its key" || fail "never-deployed app delete"
+[[ $(remove "$SLUG" false) == 204 ]] && pass "deployed app deleted" || fail "deployed app delete"
+[[ -z $(docker ps -aq --filter "label=com.docker.compose.project=$SLUG") ]] && pass "containers gone" || fail "containers left"
+docker volume inspect "${SLUG}_data" >/dev/null 2>&1 && pass "volume kept" || fail "volume deleted without asking"
+[[ $(via_caddy e2e.localhost /) != v2 ]] && ! grep -q e2e.localhost "$TATU_CADDYFILE" \
+  && pass "caddy site gone" || fail "caddy still serves deleted app"
+[[ ! -e "$WORK/apps/$SLUG" && ! -e "$WORK/env/$SLUG.env" && -z $(command ls "$WORK/logs") ]] \
+  && pass "code, env and logs gone" || fail "files left: $(command ls -R "$WORK/apps" "$WORK/env" "$WORK/logs")"
+curl -s -b "$JAR" "localhost:$PORT/api/apps" | grep -q "\"slug\":\"$SLUG\"" && fail "app still listed" || pass "app not listed"
+[[ $(hook push '{"ref":"refs/heads/main"}') == 401 ]] && pass "deleted app's hook -> 401" || fail "deleted app's hook still works"
+
+[[ $(api DELETE /api/session) == 204 && $(api GET /api/apps) == 401 ]] && pass "sign out ends session" || fail "sign out"
+
 echo "ALL PASSED"
