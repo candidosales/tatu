@@ -56,6 +56,11 @@ start_host() {
   until host "$1" 'docker info >/dev/null 2>&1'; do sleep 1; done
 }
 
+# dokploy/dokploy is only on Docker Hub, not on the mirror: pull it once here.
+preload() { # host image
+  docker pull -q "$2" >/dev/null && docker save "$2" | docker exec -i "bench-$1" docker load -q >/dev/null
+}
+
 
 # Memory as the kernel charges it to the whole host, minus reclaimable file cache
 # (same rule `docker stats` uses).
@@ -88,6 +93,7 @@ docker rm -fv bench-baseline >/dev/null
 echo "== dokploy"
 curl -sSL https://dokploy.com/install.sh -o "$WORK/dokploy-install.sh"
 start_host dokploy
+preload dokploy dokploy/dokploy:latest
 t0=$(date +%s)
 host dokploy 'bash /work/dokploy-install.sh' > "$WORK/dokploy-install.log" 2>&1
 t1=$(date +%s)
@@ -117,10 +123,10 @@ printf '%s\n' "${results[@]}" | jq -s --arg arch "$TARCH" --arg date "$(date -u 
 
 jq -r '
   (.runs | map({(.name): .}) | add) as $r
-  | def row(label; f; unit): "| \(label) | \($r.tatu | f)\(unit) | \($r.dokploy | f)\(unit) | \($r.baseline | f)\(unit) |";
+  | def row(name; f; unit): "| \(name) | \($r.tatu | f)\(unit) | \($r.dokploy | f)\(unit) | \($r.baseline | f)\(unit) |";
   "# Tatu vs Dokploy, idle footprint (\(.arch), \(.date))\n",
   "Fresh install of each on its own \(.host). Measured \(.settle_s)s after install, CPU averaged over \(.cpu_window_s)s. Baseline is the same host with only Docker running.\n",
-  "| | Tatu \($r.tatu.version) | Dokploy \($r.dokploy.version) | Docker only |",
+  "| | Tatu \($r.tatu.version) | Dokploy \($r.dokploy.version | sub(".*:"; "")) | Docker only |",
   "|---|---|---|---|",
   row("RAM, whole host"; .mem_mb; " MB"),
   row("RAM above Docker baseline"; .mem_mb - $r.baseline.mem_mb; " MB"),
@@ -136,6 +142,6 @@ jq -r '
   ($r | to_entries[] | "- \(.key): `\(.value.listening)`"),
   "",
   "Per component:\n",
-  ($r | to_entries[] | "- \(.key): \(.value.parts)")
+  ($r | to_entries[] | "- \(.key): \(.value.parts | gsub("\n"; " ") | ltrimstr(" "))")
 ' "$OUT.json" > "$OUT.md"
 cat "$OUT.md"
