@@ -1,0 +1,231 @@
+<!doctype html>
+<!-- Architecture figure for the README. Render: open with #light or #dark at 1440x860, device scale 2. -->
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f4efe6; --card: #fbf8f2; --sub: #f1ebe0; --ink: #2b2620; --muted: #8a7f70; --line: #d8cdbb; --dot: #e3d9c8;
+    --caddy: #3f7f8c; --caddy-bg: #e8f0f0; --core: #c07a1f; --core-bg: #fbf0df;
+    --apps: #5f8f4f; --apps-bg: #ebf2e6; --root: #7a5aa6; --root-bg: #f0eaf6; --src: #8a7f70;
+  }
+  .dark {
+    --bg: #1b1814; --card: #24201b; --sub: #2b2620; --ink: #f1eadf; --muted: #a39886; --line: #3d362d; --dot: #2a251f;
+    --caddy: #6fb3c0; --caddy-bg: #1f2a2b; --core: #e0a24a; --core-bg: #2d2416;
+    --apps: #8cc078; --apps-bg: #1f2a1c; --root: #b293de; --root-bg: #261f30; --src: #a39886;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1440px; height: 860px; background: var(--bg); color: var(--ink); font: 13px/1.35 Inter, sans-serif;
+    background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 16px 16px; position: relative; overflow: hidden; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .abs { position: absolute; }
+  .frame { left: 20px; top: 20px; right: 20px; bottom: 20px; border: 1px solid var(--line); background: var(--bg); }
+  .head { left: 20px; right: 20px; top: 20px; height: 72px; border-bottom: 1px solid var(--line); display: flex; align-items: center; padding: 0 24px; gap: 14px; }
+  .head img { width: 40px; height: 40px; border-radius: 10px; }
+  .word { font: 600 30px Fraunces, serif; }
+  .tag { color: var(--muted); font-size: 15px; padding-left: 14px; border-left: 1px solid var(--line); }
+  .fig { margin-left: auto; display: flex; gap: 14px; align-items: center; letter-spacing: .12em; font-size: 12px; color: var(--muted); }
+  .fig b { border: 1px solid var(--line); padding: 5px 10px; color: var(--ink); font-weight: 500; background: var(--card); }
+  .col { top: 112px; font-size: 12px; letter-spacing: .16em; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 8px; display: flex; justify-content: space-between; }
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .box h3 { font-size: 15px; font-weight: 600; }
+  .box p { color: var(--muted); margin-top: 3px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { font: 11.5px 'JetBrains Mono', monospace; border: 1px solid var(--line); background: var(--sub); border-radius: 5px; padding: 3px 7px; white-space: nowrap; }
+  .foot { font: 11.5px 'JetBrains Mono', monospace; color: var(--muted); border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 8px; display: flex; justify-content: space-between; }
+  .group { border-radius: 12px; border: 1.5px solid var(--c); background: var(--cb); }
+  .group > .title { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--c); }
+  .group > .title h2 { font-size: 16px; font-weight: 600; }
+  .num { font: 500 13px 'JetBrains Mono', monospace; color: var(--c); border: 1px solid var(--c); border-radius: 5px; padding: 2px 6px; background: var(--card); }
+  .path { margin-left: auto; font: 12px 'JetBrains Mono', monospace; color: var(--src); border: 1px solid var(--line); border-radius: 5px; padding: 2px 7px; background: var(--card); }
+  .inner { position: absolute; left: 14px; right: 14px; }
+  .inner .box { padding: 11px 14px; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; }
+  .row .file { font: 11.5px 'JetBrains Mono', monospace; color: var(--src); }
+  .label { font: 11px 'JetBrains Mono', monospace; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; position: absolute; white-space: nowrap; }
+  .sect { font-size: 11px; letter-spacing: .14em; color: var(--muted); margin: 2px 0 8px; }
+  .route { display: flex; justify-content: space-between; font: 12px 'JetBrains Mono', monospace; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; margin-bottom: 6px; }
+  .route span:last-child { color: var(--muted); }
+  .steps { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 8px; }
+  .step { display: flex; gap: 10px; align-items: center; font: 12px 'JetBrains Mono', monospace; background: var(--sub); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+  .step i { font-style: normal; color: var(--core); width: 14px; }
+  .step span:last-child { margin-left: auto; color: var(--muted); font-family: Inter, sans-serif; font-size: 11.5px; }
+  .legend { left: 20px; right: 20px; bottom: 20px; height: 48px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 22px; padding: 0 24px; font: 12px 'JetBrains Mono', monospace; color: var(--muted); }
+  .legend .sq { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .legend .right { margin-left: auto; letter-spacing: .1em; }
+  svg { position: absolute; inset: 0; pointer-events: none; }
+  .corner { position: absolute; width: 14px; height: 14px; border-color: var(--ink); border-style: solid; }
+  ul.fp { list-style: none; padding: 0; margin-top: 8px; }
+  ul.fp li { padding: 3px 0; display: flex; justify-content: space-between; }
+  ul.fp li b { font-weight: 600; }
+</style>
+</head>
+<body>
+<script>if (location.hash === '#dark') document.documentElement.classList.add('dark')</script>
+<div class="abs frame"></div>
+<div class="corner" style="left:14px;top:14px;border-width:2px 0 0 2px"></div>
+<div class="corner" style="right:14px;top:14px;border-width:2px 2px 0 0"></div>
+<div class="corner" style="left:14px;bottom:14px;border-width:0 0 2px 2px"></div>
+<div class="corner" style="right:14px;bottom:14px;border-width:0 2px 2px 0"></div>
+
+<div class="abs head">
+  <img src="icone.png" alt="">
+  <span class="word">tatu</span>
+  <span class="tag">Self-hosted deploys for one server</span>
+  <div class="fig mono"><b>FIG. 01</b>SYSTEM ARCHITECTURE · ONE BINARY + CADDY</div>
+</div>
+
+<div class="abs col mono" style="left:44px;width:220px">A · TRIGGERS</div>
+<div class="abs col mono" style="left:316px;width:250px">B · EDGE</div>
+<div class="abs col mono" style="left:618px;width:362px"><span>C · TATU</span><span>127.0.0.1:5150</span></div>
+<div class="abs col mono" style="left:1054px;width:342px">D · YOUR SERVER</div>
+
+<!-- A -->
+<div class="abs box" style="left:44px;top:150px;width:220px">
+  <h3>GitHub</h3><p>GitHub App · deploy key</p>
+  <div class="chips"><span class="chip">push</span><span class="chip">HMAC-SHA256</span></div>
+</div>
+<div class="abs box" style="left:44px;top:276px;width:220px">
+  <h3>GitLab</h3><p>gitlab.com or self-hosted</p>
+  <div class="chips"><span class="chip">push</span><span class="chip">X-Gitlab-Token</span></div>
+</div>
+<div class="abs box" style="left:44px;top:420px;width:220px">
+  <h3>You</h3><p>Browser, sign-in with TOTP</p>
+  <div class="foot"><span>ssh -L 5150</span><span>:22</span></div>
+</div>
+<div class="abs box" style="left:44px;top:536px;width:220px">
+  <h3>Coding agent</h3><p>Claude, Cursor, any MCP client</p>
+  <div class="foot"><span>Bearer token</span><span>/mcp</span></div>
+</div>
+<div class="abs box" style="left:44px;top:660px;width:220px;height:116px;border-style:dashed;background:transparent">
+  <div class="sect mono">IDLE FOOTPRINT</div>
+  <ul class="fp"><li>RAM<b>54 MB</b></li><li>Disk<b>61 MB</b></li><li>Install<b>6 s</b></li></ul>
+</div>
+
+<!-- B -->
+<div class="abs group" style="--c:var(--caddy);--cb:var(--caddy-bg);left:316px;top:150px;width:250px;height:322px">
+  <div class="title"><span class="num">04</span><h2>Caddy</h2><span class="path">:80 :443</span></div>
+  <div class="inner" style="top:62px">
+    <div class="sect mono">PUBLIC ROUTES</div>
+    <div class="route"><span>/hooks/*</span><span>→ tatu</span></div>
+    <div class="route"><span>shop.acme.dev</span><span>→ app</span></div>
+    <div class="route"><span>api.acme.dev</span><span>→ app</span></div>
+    <div class="sect mono" style="margin-top:12px">CONFIG</div>
+    <div class="chips" style="margin-top:0"><span class="chip">Caddyfile.next</span><span class="chip">reload</span><span class="chip">swap</span></div>
+    <p style="color:var(--muted);font-size:12px;margin-top:8px">Automatic HTTPS · Let's Encrypt</p>
+  </div>
+</div>
+<div class="abs box" style="left:316px;top:500px;width:250px">
+  <h3>SSH tunnel</h3><p>The panel never faces the internet.</p>
+  <div class="chips"><span class="chip">127.0.0.1 only</span><span class="chip">port 22</span></div>
+</div>
+
+<!-- C -->
+<div class="abs group" style="--c:var(--core);--cb:var(--core-bg);left:618px;top:150px;width:362px;height:626px">
+  <div class="title"><span class="num">01–03 · 06</span><h2>tatu-cli</h2><span class="path">src/</span></div>
+  <div class="inner" style="top:62px">
+    <div class="box">
+      <div class="row"><h3><span class="num" style="--c:var(--core);font-size:11px">03</span> Webhooks</h3><span class="file">hooks.rs</span></div>
+      <p>Verify signature, then enqueue. Repo and branch come from the database.</p>
+    </div>
+  </div>
+  <div class="abs label" style="left:190px;top:160px">enqueue</div>
+  <div class="inner" style="top:196px">
+    <div class="box">
+      <div class="row"><h3><span class="num" style="--c:var(--core);font-size:11px">02</span> Deploy worker</h3><span class="file">workers/deploy.rs</span></div>
+      <div class="steps">
+        <div class="step"><i>1</i><span>git fetch · reset --hard</span><span>deploy key</span></div>
+        <div class="step"><i>2</i><span>compose up --build --wait</span><span>live log</span></div>
+        <div class="step"><i>3</i><span>crash check +10 s</span><span>restarts, exits</span></div>
+        <div class="step"><i>↺</i><span>reset to last good commit</span><span>on failure</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="inner" style="top:420px">
+    <div class="box">
+      <div class="row"><h3><span class="num" style="--c:var(--core);font-size:11px">01</span> Panel + API</h3><span class="file">controllers/</span></div>
+      <div class="chips"><span class="chip">React SPA</span><span class="chip">sessions</span><span class="chip">TOTP</span><span class="chip">en · pt</span></div>
+    </div>
+  </div>
+  <div class="inner" style="top:516px">
+    <div class="box" style="display:flex;gap:12px;align-items:center">
+      <div style="flex:1"><div class="row"><h3><span class="num" style="--c:var(--core);font-size:11px">06</span> MCP</h3><span class="file">mcp.rs</span></div>
+      <p style="font-family:'JetBrains Mono',monospace;font-size:11.5px">list_apps · deploy · logs</p></div>
+      <div style="border-left:1px solid var(--line);padding-left:12px"><h3 style="font-size:14px">SQLite</h3><p style="font-size:11.5px">apps · deploys</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- D -->
+<div class="abs group" style="--c:var(--apps);--cb:var(--apps-bg);left:1054px;top:150px;width:342px;height:300px">
+  <div class="title"><h2>Compose apps</h2><span class="path">/srv/tatu/apps</span></div>
+  <div class="inner" style="top:62px">
+    <div class="chips" style="margin-top:0;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div class="box" style="padding:9px 12px"><b style="font-weight:600">storefront</b><p class="mono" style="font-size:11px">web · db</p></div>
+      <div class="box" style="padding:9px 12px"><b style="font-weight:600">api</b><p class="mono" style="font-size:11px">api · redis</p></div>
+      <div class="box" style="padding:9px 12px"><b style="font-weight:600">blog</b><p class="mono" style="font-size:11px">web</p></div>
+      <div class="box" style="padding:9px 12px"><b style="font-weight:600">worker</b><p class="mono" style="font-size:11px">queue</p></div>
+    </div>
+    <div class="sect mono" style="margin-top:14px">PER APP</div>
+    <div class="chips" style="margin-top:0"><span class="chip">.env 0600</span><span class="chip">ed25519 deploy key</span><span class="chip">logs</span><span class="chip">terminal</span></div>
+  </div>
+</div>
+<div class="abs group" style="--c:var(--root);--cb:var(--root-bg);left:1054px;top:486px;width:342px;height:290px">
+  <div class="title"><span class="num">05</span><h2>tatu-root</h2><span class="path">deploy/tatu-root</span></div>
+  <div class="inner" style="top:62px">
+    <div class="box">
+      <div class="row"><h3>Unix socket, runs as root</h3></div>
+      <p class="mono" style="font-size:11.5px">/run/tatu-root.sock · group tatu</p>
+    </div>
+    <div class="sect mono" style="margin-top:12px">FIXED ACTIONS</div>
+    <div class="chips" style="margin-top:0"><span class="chip">ufw</span><span class="chip">fail2ban</span><span class="chip">sshd</span><span class="chip">apt upgrade</span><span class="chip">reboot</span></div>
+    <p style="color:var(--muted);font-size:12px;margin-top:10px">Every argument checked. The panel itself runs as user tatu.</p>
+  </div>
+</div>
+
+<svg viewBox="0 0 1440 860">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
+  </defs>
+  <g fill="none" stroke-width="2" marker-end="url(#a)">
+    <!-- A -> Caddy -->
+    <path d="M264 200H290V215H314" stroke="var(--caddy)"/>
+    <path d="M264 326H290V250H314" stroke="var(--caddy)"/>
+    <!-- Caddy /hooks -> webhooks -->
+    <path d="M566 232H616" stroke="var(--caddy)"/>
+    <!-- Caddy domains -> apps, over the top -->
+    <path d="M440 150V142H1225V148" stroke="var(--caddy)" stroke-dasharray="6 5"/>
+    <!-- You, agent -> tunnel -->
+    <path d="M264 470H290V540H314" stroke="var(--muted)"/>
+    <path d="M264 586H290V565H314" stroke="var(--muted)"/>
+    <!-- tunnel -> panel, mcp -->
+    <path d="M566 540H592V612H616" stroke="var(--muted)"/>
+    <path d="M566 565H580V705H616" stroke="var(--muted)"/>
+    <!-- worker -> apps -->
+    <path d="M980 380H1030V330H1052" stroke="var(--core)"/>
+    <!-- tatu -> caddy config -->
+    <path d="M618 420H568" stroke="var(--core)" stroke-dasharray="6 5"/>
+    <!-- panel -> tatu-root -->
+    <path d="M980 612H1030V600H1052" stroke="var(--root)"/>
+    <!-- webhooks -> worker -->
+    <path d="M800 300V342" stroke="var(--core)"/>
+  </g>
+  <g fill="var(--caddy)"><circle cx="264" cy="200" r="3.5"/><circle cx="264" cy="326" r="3.5"/></g>
+</svg>
+<div class="label" style="left:985px;top:390px;color:var(--core)">compose</div>
+<div class="label" style="left:572px;top:398px;color:var(--core)">Caddyfile</div>
+<div class="label" style="left:991px;top:622px;color:var(--root)">socket</div>
+<div class="label" style="left:700px;top:132px;color:var(--caddy)">HTTPS → app domains</div>
+<div class="label" style="left:572px;top:210px;color:var(--caddy)">signed</div>
+
+<div class="abs legend">
+  <span><span class="sq" style="background:var(--caddy)"></span>04 Caddy</span>
+  <span><span class="sq" style="background:var(--core)"></span>01–03 · 06 tatu</span>
+  <span><span class="sq" style="background:var(--apps)"></span>Compose apps</span>
+  <span><span class="sq" style="background:var(--root)"></span>05 root helper</span>
+  <span>— request &nbsp; - - - config / proxy</span>
+  <span class="right">NO SWARM · NO TRAEFIK · NO POSTGRES</span>
+</div>
+</body>
+</html>

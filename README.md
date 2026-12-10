@@ -37,20 +37,12 @@ The panel is not on the internet. It listens on `127.0.0.1` and you reach it thr
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  git["GitHub / GitLab"] -- "signed push webhook" --> caddy
-  you["You"] -- "SSH tunnel" --> tatu
-  agent["Coding agent"] -- "MCP over the tunnel" --> tatu
-  subgraph server["Your server"]
-    caddy["Caddy<br/>:80 :443"] -- "/hooks/*" --> tatu["tatu<br/>127.0.0.1:5150"]
-    caddy -- "app domains" --> apps
-    tatu -- "git fetch + compose up" --> apps["Docker Compose apps"]
-    tatu -- "writes Caddyfile, reloads" --> caddy
-    tatu -- "one line per action" --> root["tatu-root<br/>socket"]
-    tatu --- db[("SQLite")]
-  end
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.webp">
+    <img alt="Tatu architecture: GitHub and GitLab push through Caddy to tatu, which deploys Docker Compose apps; you and coding agents reach the panel over an SSH tunnel" src="docs/architecture-light.webp" width="100%">
+  </picture>
+</p>
 
 ## Components
 
@@ -62,6 +54,10 @@ flowchart LR
 6. **MCP server (`src/controllers/mcp.rs`)**: `list_apps`, `app_status`, `deploy`, `deployment_log` and `container_logs` for coding agents, with a bearer token.
 
 ## Features
+
+<p align="center">
+  <img src="docs/apps.webp" width="640" alt="Apps screen with five example apps, their domains and deploy history">
+</p>
 
 - **Deploy on push** from GitHub or GitLab (gitlab.com or self-hosted), or with a Deploy button. The log streams live.
 - **Rollback.** A deploy that fails to build, exits, or crash-loops is marked failed, and the last working commit comes back up.
