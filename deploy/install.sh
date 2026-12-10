@@ -37,6 +37,15 @@ if [[ ! -e /srv/tatu/tatu.env ]]; then
   chmod 0600 /srv/tatu/tatu.env
 fi
 
+# `tatu task ...` runs the CLI as user tatu with the service's environment.
+cat > /usr/local/bin/tatu <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+set -a; . /srv/tatu/tatu.env; set +a
+cd /srv/tatu && LOCO_ENV=production exec runuser -u tatu -- /srv/tatu/bin/tatu-cli "$@"
+SH
+chmod 0755 /usr/local/bin/tatu
+
 install -d /etc/systemd/system/caddy.service.d
 install -m 0644 deploy/caddy-override.conf /etc/systemd/system/caddy.service.d/tatu.conf
 install -m 0644 deploy/tatu.service /etc/systemd/system/tatu.service
