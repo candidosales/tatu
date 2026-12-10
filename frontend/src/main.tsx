@@ -23,6 +23,8 @@ const app = createRoute({
   getParentRoute: () => root,
   path: '/apps/$slug',
   component: AppPage,
+  validateSearch: (s: Record<string, unknown>): { service?: string } =>
+    typeof s.service === 'string' ? { service: s.service } : {},
 })
 const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: '/', component: Apps }),

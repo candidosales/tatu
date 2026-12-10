@@ -1,50 +1,29 @@
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal as XTerm } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
-import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { api } from '../api'
 import { t } from '../i18n'
 import { Button } from '../ui/kit'
-import { useApp } from './AppPage'
+import { useService } from './AppPage'
 
 export function Terminal() {
-  const { slug } = useApp()
-  const { data: services } = useQuery({
-    queryKey: ['services', slug],
-    queryFn: (): Promise<string[]> => api(`/api/apps/${slug}/services`).then((r) => r.json()),
-  })
-  const [picked, setPicked] = useState<string>()
+  const { slug, services, service } = useService()
   const [session, setSession] = useState(0)
   if (!services) return null
-  if (!services.length) {
+  if (service?.state !== 'running') {
     return (
       <section className="rounded-2xl bg-white ring-1 ring-line px-6 py-5">
         {t.terminal.noContainers}
       </section>
     )
   }
-  const service = picked && services.includes(picked) ? picked : services[0]
   return (
-    <>
-      {services.length > 1 && (
-        <select
-          value={service}
-          onChange={(e) => setPicked(e.target.value)}
-          className="mb-3 rounded-full ring-1 ring-line bg-white px-4 py-2"
-        >
-          {services.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-      )}
-      <Shell
-        key={`${service}-${session}`}
-        slug={slug}
-        service={service}
-        reopen={() => setSession((n) => n + 1)}
-      />
-    </>
+    <Shell
+      key={`${service.name}-${session}`}
+      slug={slug}
+      service={service.name}
+      reopen={() => setSession((n) => n + 1)}
+    />
   )
 }
 

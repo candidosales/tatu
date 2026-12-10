@@ -92,3 +92,16 @@ impl App {
         }
     }
 }
+
+/// One Compose service of an app, from its newest container.
+#[derive(Serialize, TS)]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct Service {
+    pub name: String,
+    /// Docker's state: `running`, `exited`, `restarting`, …
+    pub state: String,
+    /// Set when the container stopped with a nonzero code.
+    pub exit_code: Option<i32>,
+    /// The first port published on the host.
+    pub port: Option<u16>,
+}

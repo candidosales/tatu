@@ -1,7 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, Outlet, useParams } from '@tanstack/react-router'
+import { Link, Outlet, useLocation, useParams, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
-import { ago, api, deploy, fetchApps, fetchGitHub, isActive } from '../api'
+import {
+  ago,
+  api,
+  deploy,
+  fetchApps,
+  fetchGitHub,
+  fetchServices,
+  isActive,
+  type Service,
+} from '../api'
 import { t } from '../i18n'
 import { DeployKeyForm, githubRepo, WebhookForm } from '../ui/github'
 import { LiveLog } from '../ui/LiveLog'
@@ -17,8 +26,65 @@ export function useApp() {
   return { slug, app: data?.find((a) => a.slug === slug) }
 }
 
+const down = (s: Service) => s.exit_code !== null || s.state === 'restarting' || s.state === 'dead'
+
+/** The app's services and the one logs and terminal show: the `?service=` in
+ * the URL, else a service that is down, else the one on the app's port. */
+export function useService() {
+  const { slug, app } = useApp()
+  const { service: wanted } = useSearch({ strict: false }) as { service?: string }
+  const { data: services } = useQuery({
+    queryKey: ['services', slug],
+    queryFn: () => fetchServices(slug),
+    refetchInterval: 5000,
+  })
+  const service =
+    services?.find((s) => s.name === wanted) ??
+    services?.find(down) ??
+    services?.find((s) => s.port === app?.port) ??
+    services?.[0]
+  return { slug, services, service }
+}
+
+function Services() {
+  const { slug, services, service } = useService()
+  const path = useLocation().pathname
+  const scoped = path.endsWith('/logs') || path.endsWith('/terminal')
+  if (!services || services.length < 2) return null
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      {services.map((s) => {
+        const on = scoped && s.name === service?.name
+        const dot = down(s) ? 'bg-bad' : s.state === 'running' ? 'bg-ok' : 'bg-line'
+        return (
+          <Link
+            key={s.name}
+            to={path.endsWith('/terminal') ? '/apps/$slug/terminal' : '/apps/$slug/logs'}
+            params={{ slug }}
+            search={{ service: s.name }}
+            className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg text-xs ${
+              on ? 'bg-ink text-sand' : 'bg-white ring-1 ring-line hover:ring-ink'
+            }`}
+          >
+            <span className={`size-2 rounded-full ${dot}`} />
+            {s.name}
+            {s.exit_code !== null ? (
+              <span className={`font-mono ${on ? 'opacity-70' : 'text-bad'}`}>
+                exit {s.exit_code}
+              </span>
+            ) : (
+              s.port && <span className="font-mono opacity-70">:{s.port}</span>
+            )}
+          </Link>
+        )
+      })}
+    </div>
+  )
+}
+
 export function AppPage() {
   const { slug, app } = useApp()
+  const { service } = useSearch({ strict: false }) as { service?: string }
   const queryClient = useQueryClient()
   const run = useMutation({
     mutationFn: () => deploy(slug),
@@ -46,6 +112,7 @@ export function AppPage() {
           Deploy
         </Button>
       </div>
+      <Services />
       <nav className="mt-6 flex gap-5 text-muted border-b border-line">
         <Link
           to="/apps/$slug"
@@ -56,10 +123,22 @@ export function AppPage() {
         >
           {t.app.tabs.deploys}
         </Link>
-        <Link to="/apps/$slug/logs" params={{ slug }} className={tab} activeProps={on}>
+        <Link
+          to="/apps/$slug/logs"
+          params={{ slug }}
+          search={{ service }}
+          className={tab}
+          activeProps={on}
+        >
           {t.app.tabs.logs}
         </Link>
-        <Link to="/apps/$slug/terminal" params={{ slug }} className={tab} activeProps={on}>
+        <Link
+          to="/apps/$slug/terminal"
+          params={{ slug }}
+          search={{ service }}
+          className={tab}
+          activeProps={on}
+        >
           {t.app.tabs.terminal}
         </Link>
         <Link to="/apps/$slug/variaveis" params={{ slug }} className={tab} activeProps={on}>
@@ -365,6 +444,8 @@ const Line = ({ label, children }: { label: string; children: React.ReactNode })
 )
 
 export function Logs() {
-  const { slug } = useApp()
-  return <LiveLog url={`/api/apps/${slug}/logs`} toolbar fill />
+  const { slug, services, service } = useService()
+  if (!services) return null
+  const url = `/api/apps/${slug}/logs${service ? `?service=${encodeURIComponent(service.name)}` : ''}`
+  return <LiveLog key={url} url={url} toolbar fill />
 }

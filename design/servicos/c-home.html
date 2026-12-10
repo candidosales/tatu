@@ -1,0 +1,47 @@
+<!doctype html><html><head><title>C · Serviços na lista de apps</title><meta charset="utf-8">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style type="text/tailwindcss">
+@theme{--font-sans:system-ui,sans-serif;--font-serif:Fraunces,serif;--font-mono:ui-monospace,'SF Mono',Menlo,monospace;
+--color-sand:#f4efe6;--color-ink:#2b2620;--color-muted:#8a7f70;--color-line:#e5dccd;--color-ok:#6b9a5b;--color-run:#c98a2b;--color-bad:#c25b45;--color-term:#1f1b16;--color-term-text:#d9cfbf}
+body{@apply bg-sand text-ink text-sm antialiased}
+.dot{@apply size-2.5 rounded-full shrink-0 inline-block}
+.tab{@apply pb-3 -mb-px border-b-2 border-transparent}
+.on{@apply text-ink font-medium border-ink}
+.btn{@apply h-8 px-3 rounded-lg ring-1 ring-line bg-white text-xs hover:ring-ink}
+</style></head><body>
+<div class="max-w-3xl mx-auto py-10 px-6">
+<header class="flex items-baseline mb-8"><h1 class="font-serif text-3xl font-semibold">tatu</h1><a class="ml-auto text-muted text-xs">servidor</a><a class="ml-4 text-muted text-xs">conta</a><a class="ml-4 text-muted text-xs">sair</a></header>
+<div class="space-y-3">
+  <div class="rounded-2xl bg-white ring-1 ring-line">
+    <div class="px-5 py-4 flex items-center gap-3">
+      <span class="dot bg-ok"></span><span class="font-serif text-lg font-semibold">storefront</span><span class="text-xs text-muted">shop.acme.dev</span>
+      <span class="ml-auto text-xs text-muted">no ar há 4 min</span><button class="btn">Deploy</button>
+    </div>
+    <div class="px-5 pb-4 flex flex-wrap gap-2">
+      <span class="inline-flex items-center gap-2 h-7 px-2.5 rounded-lg bg-sand text-xs"><span class="dot bg-ok size-2"></span>web<span class="font-mono text-muted">:8080</span></span>
+      <span class="inline-flex items-center gap-2 h-7 px-2.5 rounded-lg bg-sand text-xs"><span class="dot bg-ok size-2"></span>worker</span>
+      <span class="inline-flex items-center gap-2 h-7 px-2.5 rounded-lg bg-sand text-xs"><span class="dot bg-ok size-2"></span>db<span class="font-mono text-muted">postgres:17</span></span>
+      <span class="inline-flex items-center gap-2 h-7 px-2.5 rounded-lg bg-bad/10 text-bad text-xs"><span class="dot bg-bad size-2"></span>migrate<span class="font-mono">exit 1</span></span>
+    </div>
+  </div>
+  <div class="rounded-2xl bg-white ring-1 ring-line">
+    <div class="px-5 py-4 flex items-center gap-3">
+      <span class="dot bg-bad"></span><span class="font-serif text-lg font-semibold">api</span><span class="text-xs text-muted">api.acme.dev</span>
+      <span class="ml-auto text-xs text-bad">falhou há 12 min</span><button class="btn">Deploy</button>
+    </div>
+    <div class="px-5 pb-4 flex flex-wrap gap-2">
+      <span class="inline-flex items-center gap-2 h-7 px-2.5 rounded-lg bg-sand text-xs"><span class="dot bg-ok size-2"></span>api<span class="font-mono text-muted">:3000</span></span>
+      <span class="inline-flex items-center gap-2 h-7 px-2.5 rounded-lg bg-sand text-xs"><span class="dot bg-ok size-2"></span>redis<span class="font-mono text-muted">redis:7</span></span>
+    </div>
+  </div>
+  <div class="rounded-2xl bg-white ring-1 ring-line">
+    <div class="px-5 py-4 flex items-center gap-3">
+      <span class="dot bg-ok"></span><span class="font-serif text-lg font-semibold">status-page</span><span class="text-xs text-muted">status.acme.dev</span>
+      <span class="ml-auto text-xs text-muted">há 6 dias</span><button class="btn">Deploy</button>
+    </div>
+    <div class="px-5 pb-4 flex flex-wrap gap-2">
+      <span class="inline-flex items-center gap-2 h-7 px-2.5 rounded-lg bg-sand text-xs"><span class="dot bg-ok size-2"></span>Dockerfile<span class="font-mono text-muted">:8080</span></span>
+    </div>
+  </div>
+</div></div></body></html>

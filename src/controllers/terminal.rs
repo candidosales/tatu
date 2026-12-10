@@ -11,6 +11,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::{
     data::server,
+    dtos::apps::Service,
     models::{apps, users},
 };
 
@@ -32,6 +33,7 @@ async fn containers(slug: &str) -> Vec<(String, String)> {
     all
 }
 
+/// Every service of the app, stopped ones included, in name order.
 #[debug_handler]
 async fn services(
     _: Signed,
@@ -39,13 +41,42 @@ async fn services(
     Path(slug): Path<String>,
 ) -> Result<Response> {
     let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
-    let mut names: Vec<_> = containers(&app.slug)
-        .await
-        .into_iter()
-        .map(|(s, _)| s)
+    let filter = format!("label=com.docker.compose.project={}", app.slug);
+    let format = "{{.Label \"com.docker.compose.service\"}}\t{{.State}}\t{{.Status}}\t{{.Ports}}";
+    let out = server::output(
+        "docker",
+        &["ps", "-a", "--filter", &filter, "--format", format],
+    )
+    .await
+    .unwrap_or_default();
+    let mut all: Vec<Service> = out
+        .lines()
+        .filter_map(|l| {
+            let mut f = l.splitn(4, '\t');
+            let (name, state, status) = (f.next()?, f.next()?, f.next()?);
+            // `Exited (1) 3 minutes ago`
+            let exit_code = status
+                .strip_prefix("Exited (")
+                .and_then(|r| r.split_once(')'))
+                .and_then(|(c, _)| c.parse().ok())
+                .filter(|c| *c != 0);
+            // `127.0.0.1:8080->8080/tcp, …`
+            let port = f
+                .next()
+                .unwrap_or_default()
+                .split(", ")
+                .find_map(|p| p.split_once("->")?.0.rsplit(':').next()?.parse().ok());
+            Some(Service {
+                name: name.to_string(),
+                state: state.to_string(),
+                exit_code,
+                port,
+            })
+        })
         .collect();
-    names.dedup();
-    format::json(names)
+    all.sort_by(|a, b| a.name.cmp(&b.name));
+    all.dedup_by(|a, b| a.name == b.name);
+    format::json(all)
 }
 
 #[derive(Deserialize)]

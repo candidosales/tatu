@@ -10,6 +10,7 @@ export type { Key } from './bindings/Key'
 export type { GitHub } from './bindings/GitHub'
 export type { GitLab }
 export type { Repo } from './bindings/Repo'
+export type { Service } from './bindings/Service'
 
 export class HttpError extends Error {
   constructor(
@@ -49,6 +50,9 @@ export const json = (body: unknown): RequestInit => ({
 })
 
 export const fetchApps = (): Promise<App[]> => api('/api/apps').then((r) => r.json())
+
+export const fetchServices = (slug: string): Promise<import('./bindings/Service').Service[]> =>
+  api(`/api/apps/${slug}/services`).then((r) => r.json())
 
 export const deploy = (slug: string) => api(`/api/apps/${slug}/deploy`, { method: 'POST' })
 
