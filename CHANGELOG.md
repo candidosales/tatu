@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+
+- A failed clone test links straight to the repo's "Add deploy key" page on GitHub.
+
 ### Fixed
 
 - Release tarballs include `config/production.yaml`; without it the service exited at start.

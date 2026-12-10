@@ -274,7 +274,7 @@ export function GitHub() {
           <p className="text-xs text-muted">Sem chave. Repositórios públicos não precisam.</p>
         )}
         <div className="flex items-center gap-4">
-          <CloneTest slug={slug} ghost />
+          <CloneTest slug={slug} repo={repo} ghost />
           <button
             type="button"
             disabled={newKey.isPending}

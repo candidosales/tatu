@@ -41,7 +41,15 @@ export function useKey(slug: string) {
 }
 
 /** "Testar clone": asks the remote for the branch with the app's key. */
-export function CloneTest({ slug, ghost }: { slug: string; ghost?: boolean }) {
+export function CloneTest({
+  slug,
+  repo,
+  ghost,
+}: {
+  slug: string
+  repo: string | null
+  ghost?: boolean
+}) {
   const test = useMutation({
     mutationFn: (): Promise<CloneCheck> =>
       api(`/api/apps/${slug}/check`, { method: 'POST' }).then((r) => r.json()),
@@ -65,6 +73,16 @@ export function CloneTest({ slug, ghost }: { slug: string; ghost?: boolean }) {
         >
           {r.ok ? `✓ ${r.message.slice(0, 7)}` : r.message}
         </span>
+      )}
+      {r && !r.ok && repo && (
+        <a
+          className="shrink-0 text-xs underline text-bad"
+          href={`https://github.com/${repo}/settings/keys/new`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Adicionar no GitHub ↗
+        </a>
       )}
     </div>
   )

@@ -107,7 +107,7 @@ function Connect({ app }: { app: App }) {
         {key?.public_key && (
           <Field label="Key · sem marcar Allow write access" value={key.public_key} dark />
         )}
-        <CloneTest slug={app.slug} />
+        <CloneTest slug={app.slug} repo={repo} />
       </section>
       <section className="mt-8 space-y-3">
         <Step n={2}>
