@@ -15,7 +15,19 @@ Each panel ran alone on a fresh Ubuntu 24.04 host with its own dockerd, limited 
 | Install until the panel answers | 6 s | 77 s | — |
 | Listening publicly | nothing | 80, 443, 3000, 2377, 7946 | — |
 
-Results:
+## Requirements
+
+| | Tatu | Dokploy |
+|---|---|---|
+| Minimum RAM | 512 MB plus what the apps and their builds use | 2 GB |
+| Minimum disk | 100 MB plus app images | 30 GB |
+| OS | Linux with systemd and apt (Ubuntu or Debian), x86_64 or aarch64 | Linux, installed by its script |
+| Needs installed first | Docker with Compose | nothing, the script installs Docker |
+| Ports it opens | none until a domain exists; then 80 and 443 | 80, 443, 3000, plus Swarm 2377 and 7946 |
+
+Dokploy's figures come from its docs, which ask for 2 GB of RAM and 30 GB of disk so Docker builds do not freeze the server. Tatu's figures come from the measurement below: the panel uses 54 MB of RAM and 61 MB of disk. The rest of the server is left for the apps. A Docker build takes the same memory under either panel, so the build of the largest app sets the real minimum.
+
+## Results
 
 - **RAM:** Dokploy adds about 600 MB to the host (Node panel, Postgres and Traefik in Swarm). Tatu adds about 54 MB, for its binary and Caddy.
 - **CPU at idle:** Dokploy uses 1.37% of a core; Tatu uses 0.60%.
