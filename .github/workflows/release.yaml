@@ -9,18 +9,15 @@ permissions:
 
 jobs:
   build:
-    strategy:
-      matrix:
-        include:
-          - runner: ubuntu-24.04
-            arch: x86_64
-          - runner: ubuntu-24.04-arm
-            arch: aarch64
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      # Tags can't read each other's caches, only main's: CI's warm-release fills it.
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release
+          save-if: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -36,12 +33,12 @@ jobs:
           cp -r frontend/dist tatu/web
           cp -r deploy tatu/deploy
           mkdir tatu/config && cp config/production.yaml tatu/config/
-          tar czf tatu-${{ matrix.arch }}.tar.gz tatu
-          sha256sum tatu-${{ matrix.arch }}.tar.gz > tatu-${{ matrix.arch }}.tar.gz.sha256
+          tar czf tatu-x86_64.tar.gz tatu
+          sha256sum tatu-x86_64.tar.gz > tatu-x86_64.tar.gz.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: tatu-${{ matrix.arch }}
-          path: tatu-${{ matrix.arch }}.tar.gz*
+          name: tatu-x86_64
+          path: tatu-x86_64.tar.gz*
 
   publish:
     needs: build

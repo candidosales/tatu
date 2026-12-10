@@ -51,3 +51,15 @@ jobs:
         with:
           name: e2e-log
           path: e2e/artifacts/
+
+  # Fills the release cache on main so tag builds (release.yaml) start warm.
+  warm-release:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release
+      - run: cargo build --release --locked

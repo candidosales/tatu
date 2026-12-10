@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed
+
+- Releases build x86_64 only, from a release cache CI keeps warm on main.
+
 ## [0.4.1] - 2026-12-10
 
 ### Fixed
