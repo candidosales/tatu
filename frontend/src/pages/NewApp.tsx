@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ago, api, connectGitHub, fetchGitHub, json, type App, type Repo } from '../api'
+import { t } from '../i18n'
 import { DeployKeyForm, WebhookForm } from '../ui/github'
 import { Button, Input } from '../ui/kit'
 
@@ -16,13 +17,13 @@ export function NewApp() {
       onClick={() => setManual(!manual)}
       className="mt-6 text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
     >
-      {manual ? 'escolher do GitHub' : 'usar outro git (URL + deploy key)'}
+      {manual ? t.newApp.pickFromGitHub : t.newApp.otherGit}
     </button>
   )
   return (
     <div className="max-w-2xl mx-auto py-10 px-6">
       <Link to="/" className="text-xs text-muted hover:text-ink">
-        ← apps
+        {t.nav.back}
       </Link>
       {!gh ? null : manual ? (
         <Manual>{other}</Manual>
@@ -30,10 +31,10 @@ export function NewApp() {
         <Picker>{other}</Picker>
       ) : (
         <>
-          <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">Novo app</h1>
+          <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">{t.newApp.title}</h1>
           <div className="rounded-2xl bg-white ring-1 ring-line px-6 py-8 text-center">
-            <p className="mb-5">Conecte o GitHub para escolher o repositório.</p>
-            <Button onClick={() => void connectGitHub()}>Conectar GitHub</Button>
+            <p className="mb-5">{t.newApp.connectPrompt}</p>
+            <Button onClick={() => void connectGitHub()}>{t.newApp.connect}</Button>
           </div>
           {other}
         </>
@@ -95,11 +96,11 @@ function Picker({ children }: { children: React.ReactNode }) {
   const shown = repos.data?.filter((r) => r.full_name.toLowerCase().includes(q.toLowerCase()))
   return (
     <>
-      <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">Novo app</h1>
+      <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">{t.newApp.title}</h1>
       {!repo ? (
         <>
           <Input
-            placeholder="buscar repositório"
+            placeholder={t.newApp.search}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             autoFocus
@@ -114,7 +115,7 @@ function Picker({ children }: { children: React.ReactNode }) {
                   className="w-full px-5 py-3 flex items-center gap-3 text-left cursor-pointer hover:bg-sand"
                 >
                   <span className="font-mono text-sm">{r.full_name}</span>
-                  {r.private && <span className="text-xs text-muted">privado</span>}
+                  {r.private && <span className="text-xs text-muted">{t.newApp.private}</span>}
                   {r.pushed_at && (
                     <span className="ml-auto text-xs text-muted">{ago(r.pushed_at)}</span>
                   )}
@@ -122,7 +123,7 @@ function Picker({ children }: { children: React.ReactNode }) {
               </li>
             ))}
             {shown?.length === 0 && (
-              <li className="px-5 py-3 text-xs text-muted">nenhum repositório</li>
+              <li className="px-5 py-3 text-xs text-muted">{t.newApp.noRepos}</li>
             )}
           </ul>
         </>
@@ -135,11 +136,11 @@ function Picker({ children }: { children: React.ReactNode }) {
               onClick={() => setRepo(undefined)}
               className="ml-auto text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
             >
-              trocar
+              {t.newApp.change}
             </button>
           </div>
           <label className={label}>
-            nome
+            {t.newApp.name}
             <Input
               value={slug}
               onChange={(e) => setSlug(e.target.value)}
@@ -161,7 +162,7 @@ function Picker({ children }: { children: React.ReactNode }) {
             </select>
           </label>
           {error && <p className="text-bad text-xs">{error}</p>}
-          <Button disabled={busy}>Criar e fazer deploy</Button>
+          <Button disabled={busy}>{t.newApp.createAndDeploy}</Button>
         </form>
       )}
       {children}
@@ -198,10 +199,10 @@ function Manual({ children }: { children: React.ReactNode }) {
   if (created) return <Connect app={created} />
   return (
     <>
-      <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">Novo app</h1>
+      <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">{t.newApp.title}</h1>
       <form onSubmit={submit} className="space-y-4">
         <label className={label}>
-          nome
+          {t.newApp.name}
           <Input
             name="slug"
             className="mt-1 text-sm text-ink"
@@ -212,11 +213,11 @@ function Manual({ children }: { children: React.ReactNode }) {
           />
         </label>
         <label className={label}>
-          repositório
+          {t.newApp.repository}
           <Input
             name="repo_url"
             className="mt-1 font-mono text-ink"
-            placeholder="git@github.com:usuario/repo.git"
+            placeholder={t.newApp.repoPlaceholder}
             required
           />
         </label>
@@ -225,7 +226,7 @@ function Manual({ children }: { children: React.ReactNode }) {
           <Input name="branch" className="mt-1 font-mono text-ink" defaultValue="main" required />
         </label>
         {error && <p className="text-bad text-xs">{error}</p>}
-        <Button disabled={busy}>Criar</Button>
+        <Button disabled={busy}>{t.newApp.create}</Button>
       </form>
       {children}
     </>
@@ -236,14 +237,14 @@ function Manual({ children }: { children: React.ReactNode }) {
 function Connect({ app }: { app: App }) {
   return (
     <>
-      <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">Conecte ao GitHub</h1>
+      <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">{t.newApp.connectTitle}</h1>
       <div className="space-y-4">
         <DeployKeyForm app={app} />
         <WebhookForm app={app} secret={app.webhook_secret} />
       </div>
       <div className="mt-10 flex justify-end">
         <Link to="/apps/$slug" params={{ slug: app.slug }}>
-          <Button>Ir para o app</Button>
+          <Button>{t.newApp.goToApp}</Button>
         </Link>
       </div>
     </>

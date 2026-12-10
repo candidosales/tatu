@@ -4,19 +4,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, connectGitHub, fetchGitHub, json } from '../api'
 import type { Port } from '../bindings/Port'
 import type { Security } from '../bindings/Security'
+import { t } from '../i18n'
 import { Button, Input } from '../ui/kit'
 
 type Level = 'ok' | 'warn' | 'bad'
 type Action = { action: string } & Record<string, unknown>
 
 const exposed = (p: Port) => p.reach !== 'local' && p.reach !== 'blocked' && !p.expected
-const REACH: Record<string, string> = {
-  local: 'só local',
-  blocked: 'ufw bloqueia',
-  allowed: 'ufw libera',
-  docker: 'docker ignora o ufw',
-  open: 'sem firewall',
-}
 
 function useAct() {
   const queryClient = useQueryClient()
@@ -44,10 +38,10 @@ export function Server() {
   return (
     <div className="max-w-3xl mx-auto py-10 px-6">
       <Link to="/" className="text-xs text-muted hover:text-ink">
-        ← apps
+        {t.nav.back}
       </Link>
       <div className="mt-3 flex items-baseline gap-4">
-        <h1 className="font-serif text-3xl font-semibold">Servidor</h1>
+        <h1 className="font-serif text-3xl font-semibold">{t.server.title}</h1>
         <span className="text-xs text-muted">{s?.os}</span>
       </div>
       {rebooting && <Rebooting />}
@@ -81,15 +75,17 @@ function GitHubCard() {
     <section className="rounded-2xl bg-white ring-1 ring-line px-5 py-4 flex items-center gap-3">
       <Status level={gh.connected ? 'ok' : 'warn'} />
       <span className="font-medium">GitHub</span>
-      <span className="text-xs text-muted">{gh.connected ? 'conectado' : 'não conectado'}</span>
+      <span className="text-xs text-muted">
+        {gh.connected ? t.server.github.connected : t.server.github.notConnected}
+      </span>
       <span className="ml-auto">
         {gh.manage_url ? (
           <a href={gh.manage_url} target="_blank" rel="noreferrer" className="text-xs underline">
-            Gerenciar acesso ↗
+            {t.server.github.manage}
           </a>
         ) : (
           <Button ghost onClick={() => void connectGitHub()}>
-            Conectar
+            {t.server.github.connect}
           </Button>
         )}
       </span>
@@ -120,13 +116,11 @@ function Pending({ seconds }: { seconds: number }) {
   return (
     <div className="mt-6 rounded-2xl bg-white ring-2 ring-run px-5 py-4 flex items-center gap-4">
       <div className="flex-1">
-        <div className="font-medium">Abra um novo terminal e entre com ssh.</div>
-        <div className="text-xs text-muted">
-          Sem confirmar, o SSH volta como estava em {seconds} s.
-        </div>
+        <div className="font-medium">{t.server.pending.title}</div>
+        <div className="text-xs text-muted">{t.server.pending.revert(seconds)}</div>
       </div>
       <Button disabled={act.isPending} onClick={() => act.mutate({ action: 'ssh-confirm' })}>
-        Entrei, confirmar
+        {t.server.pending.confirm}
       </Button>
     </div>
   )
@@ -137,17 +131,24 @@ function Pending({ seconds }: { seconds: number }) {
 function ports(s: Security) {
   const bad = s.ports.filter(exposed)
   const ufw =
-    s.ufw == null ? 'ufw não instalado' : s.ufw === 'active' ? 'ufw ativo' : 'ufw desligado'
+    s.ufw == null
+      ? t.server.ports.ufwMissing
+      : s.ufw === 'active'
+        ? t.server.ports.ufwOn
+        : t.server.ports.ufwOff
   return {
     key: 'portas',
-    title: 'Portas abertas',
+    title: t.server.ports.title,
     level: (bad.length ? 'bad' : s.ufw === 'active' ? 'ok' : 'warn') as Level,
     state: bad.length
-      ? `${bad.map((p) => p.port).join(', ')} ${bad.length > 1 ? 'expostas' : 'exposta'}`
-      : `só ${s.ports
-          .filter((p) => p.reach !== 'local' && p.reach !== 'blocked')
-          .map((p) => p.port)
-          .join(', ')} · ${ufw}`,
+      ? t.server.ports.exposedState(bad.map((p) => p.port).join(', '), bad.length)
+      : t.server.ports.onlyState(
+          s.ports
+            .filter((p) => p.reach !== 'local' && p.reach !== 'blocked')
+            .map((p) => p.port)
+            .join(', '),
+          ufw,
+        ),
     body: (
       <>
         {bad.map((p) => (
@@ -155,29 +156,29 @@ function ports(s: Security) {
             key={p.port}
             className="rounded-xl bg-bad/8 ring-1 ring-bad/30 px-4 py-3 text-xs mb-3"
           >
-            <b>{p.port} está aberta para a internet.</b>{' '}
+            <b>{t.server.ports.isOpen(p.port)}</b>{' '}
             {p.reach === 'docker' ? (
               <>
-                O Docker passa por cima do ufw. No compose:{' '}
+                {t.server.ports.dockerBypass}{' '}
                 <code className="font-mono">"127.0.0.1:{p.port}:…"</code>
               </>
             ) : p.reach === 'allowed' ? (
               <code className="font-mono">ufw delete allow {p.port}</code>
             ) : (
-              'Não há firewall ativo.'
+              t.server.ports.noFirewall
             )}
           </div>
         ))}
         <Table
-          cols={['porta', 'processo', '', '']}
+          cols={[...t.server.ports.cols, '', '']}
           rows={s.ports.map((p) => [
             <span className="font-mono">{p.port}</span>,
             p.process,
-            <span className="text-muted">{REACH[p.reach]}</span>,
+            <span className="text-muted">{t.server.reach[p.reach]}</span>,
             exposed(p) ? (
-              <span className="text-bad font-medium">exposta</span>
+              <span className="text-bad font-medium">{t.server.ports.exposed}</span>
             ) : (
-              <span className="text-ok">ok</span>
+              <span className="text-ok">{t.server.ports.ok}</span>
             ),
           ])}
         />
@@ -191,15 +192,15 @@ function updates(s: Security, onReboot: () => void) {
   const sec = s.updates.filter((u) => u.security).length
   const other = s.updates.length - sec
   const parts = [
-    sec > 0 && `${sec} de segurança`,
-    other > 0 && `${other} ${other === 1 ? 'outra' : 'outras'}`,
-    !s.updates.length && 'em dia',
-    s.reboot && 'reinício necessário',
-    s.auto_updates !== true && 'automáticas desligadas',
+    sec > 0 && t.server.updates.security(sec),
+    other > 0 && t.server.updates.other(other),
+    !s.updates.length && t.server.updates.upToDate,
+    s.reboot && t.server.updates.rebootNeeded,
+    s.auto_updates !== true && t.server.updates.autoOff,
   ].filter(Boolean)
   return {
     key: 'atualizacoes',
-    title: 'Atualizações',
+    title: t.server.updates.title,
     level: (sec || s.reboot || s.auto_updates !== true ? 'warn' : 'ok') as Level,
     state: parts.join(' · '),
     body: <Updates s={s} onReboot={onReboot} />,
@@ -267,22 +268,22 @@ function Updates({ s, onReboot }: { s: Security; onReboot: () => void }) {
         <div className={log != null ? 'mt-4' : ''}>
           <div className="flex justify-end mb-3">
             <Button ghost onClick={upgrade}>
-              Atualizar tudo
+              {t.server.updates.updateAll}
             </Button>
           </div>
           <Table
-            cols={['pacote', 'atual', 'nova', '']}
+            cols={[...t.server.updates.cols, '']}
             rows={s.updates.map((u) => [
               <span className="font-mono">{u.name}</span>,
               <span className="font-mono text-muted">{u.current}</span>,
               <span className="font-mono">{u.new}</span>,
-              u.security ? <span className="text-bad">segurança</span> : '',
+              u.security ? <span className="text-bad">{t.server.updates.securityTag}</span> : '',
             ])}
           />
         </div>
       )}
       {log != null && !running && !s.updates.length && !failed && (
-        <p className="mt-3 text-muted">Tudo atualizado.</p>
+        <p className="mt-3 text-muted">{t.server.updates.allUpdated}</p>
       )}
       <label className="mt-4 flex items-center gap-3 text-xs cursor-pointer">
         <Toggle
@@ -290,7 +291,7 @@ function Updates({ s, onReboot }: { s: Security; onReboot: () => void }) {
           disabled={auto.isPending}
           onChange={(on) => auto.mutate({ action: 'auto', on })}
         />
-        Instalar atualizações de segurança sozinho todo dia
+        {t.server.updates.auto}
       </label>
       <Err m={auto} />
       {!running && <Reboot s={s} onReboot={onReboot} />}
@@ -312,8 +313,8 @@ function Reboot({ s, onReboot }: { s: Security; onReboot: () => void }) {
         {asking ? (
           <>
             <span className="text-xs text-muted">
-              digite <span className="font-mono text-ink">{s.host}</span> para reiniciar · apps fora
-              do ar ~1 min
+              {t.server.reboot.typeHost[0]} <span className="font-mono text-ink">{s.host}</span>{' '}
+              {t.server.reboot.typeHost[1]}
             </span>
             <Input
               value={typed}
@@ -327,16 +328,14 @@ function Reboot({ s, onReboot }: { s: Security; onReboot: () => void }) {
               disabled={typed !== s.host || reboot.isPending}
               onClick={() => reboot.mutate()}
             >
-              Reiniciar
+              {t.server.reboot.reboot}
             </Button>
           </>
         ) : (
           <>
-            {s.reboot && (
-              <span className="text-run">O kernel novo só vale depois de reiniciar.</span>
-            )}
+            {s.reboot && <span className="text-run">{t.server.reboot.kernel}</span>}
             <Button ghost className="ml-auto" onClick={() => setAsking(true)}>
-              Reiniciar servidor
+              {t.server.reboot.rebootServer}
             </Button>
           </>
         )}
@@ -367,7 +366,7 @@ function Rebooting() {
   return (
     <section className="mt-8 rounded-2xl bg-white ring-2 ring-run px-6 py-5 flex items-center gap-3">
       <span className="size-2.5 rounded-full bg-run animate-pulse" />
-      Reiniciando… o painel volta sozinho. Se o túnel SSH cair, abra de novo.
+      {t.server.reboot.rebooting}
       <span className="ml-auto font-mono text-xs text-muted">
         {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
       </span>
@@ -382,10 +381,10 @@ function fail2ban(s: Security) {
     title: 'Fail2ban',
     level: (f?.active ? 'ok' : 'warn') as Level,
     state: !f
-      ? 'não instalado'
+      ? t.server.fail2ban.notInstalled
       : !f.active
-        ? 'desligado'
-        : `${f.banned.length} ${f.banned.length === 1 ? 'IP banido' : 'IPs banidos'} · ${f.max_retry} tentativas em ${f.find_min} min`,
+        ? t.server.fail2ban.off
+        : t.server.fail2ban.state(f.banned.length, f.max_retry, f.find_min),
     body: <Fail2banBody s={s} />,
   }
 }
@@ -409,7 +408,7 @@ function Fail2banBody({ s }: { s: Security }) {
           disabled={install.isPending}
           onClick={() => install.mutate({ action: 'f2b-install' })}
         >
-          {install.isPending ? 'Instalando…' : 'Instalar e ligar'}
+          {install.isPending ? t.server.fail2ban.installing : t.server.fail2ban.install}
         </Button>
         <Err m={install} />
       </>
@@ -417,36 +416,36 @@ function Fail2banBody({ s }: { s: Security }) {
   return (
     <>
       <div className="divide-y divide-line">
-        <Row label="Ligado">
+        <Row label={t.server.fail2ban.on}>
           <Toggle
             on={f.active}
             disabled={enable.isPending}
             onChange={(on) => enable.mutate({ action: 'f2b-enable', on })}
           />
         </Row>
-        <Row label="Tentativas">
+        <Row label={t.server.fail2ban.tries}>
           <Num value={retry} onChange={setRetry} />
-          <span className="text-xs text-muted">em</span>
+          <span className="text-xs text-muted">{t.server.fail2ban.in}</span>
           <Num value={find} onChange={setFind} />
-          <span className="text-xs text-muted">min</span>
+          <span className="text-xs text-muted">{t.server.fail2ban.min}</span>
         </Row>
-        <Row label="Banir por">
+        <Row label={t.server.fail2ban.banFor}>
           {!forever && (
             <>
               <Num value={ban} onChange={setBan} />
-              <span className="text-xs text-muted">min</span>
+              <span className="text-xs text-muted">{t.server.fail2ban.min}</span>
             </>
           )}
           <Seg
             options={[
-              ['tempo', false],
-              ['sempre', true],
+              [t.server.fail2ban.time, false],
+              [t.server.fail2ban.forever, true],
             ]}
             value={forever}
             onChange={setForever}
           />
         </Row>
-        <Row label="Nunca banir">
+        <Row label={t.server.fail2ban.neverBan}>
           <input
             value={ignore}
             onChange={(e) => setIgnore(e.target.value)}
@@ -469,18 +468,20 @@ function Fail2banBody({ s }: { s: Security }) {
             })
           }
         >
-          Aplicar
+          {t.kit.apply}
         </Button>
       </div>
       {f.banned.length > 0 && (
         <>
-          <h3 className="mt-8 mb-2 text-xs font-medium">Banidos</h3>
+          <h3 className="mt-8 mb-2 text-xs font-medium">{t.server.fail2ban.banned}</h3>
           <Table
-            cols={['IP', 'até', '']}
+            cols={[...t.server.fail2ban.cols, '']}
             rows={f.banned.map((b) => [
               <span className="font-mono">{b.ip}</span>,
               <span className="text-muted">{b.until}</span>,
-              <Small onClick={() => unban.mutate({ action: 'unban', ip: b.ip })}>Desbanir</Small>,
+              <Small onClick={() => unban.mutate({ action: 'unban', ip: b.ip })}>
+                {t.server.fail2ban.unban}
+              </Small>,
             ])}
           />
           <Err m={unban} />
@@ -491,9 +492,9 @@ function Fail2banBody({ s }: { s: Security }) {
 }
 
 const ROOT: [string, string][] = [
-  ['só chave', 'prohibit-password'],
-  ['senha', 'yes'],
-  ['bloqueado', 'no'],
+  [t.server.ssh.keyOnly, 'prohibit-password'],
+  [t.server.ssh.password, 'yes'],
+  [t.server.ssh.blocked, 'no'],
 ]
 
 function ssh(s: Security) {
@@ -503,7 +504,11 @@ function ssh(s: Security) {
     key: 'ssh',
     title: 'SSH',
     level: (x.password || x.root === 'yes' || x.revert_in != null ? 'warn' : 'ok') as Level,
-    state: `${x.password ? 'senha ligada' : 'só chave'} · root ${root} · ${x.keys.length} ${x.keys.length === 1 ? 'chave' : 'chaves'}`,
+    state: t.server.ssh.state(
+      x.password ? t.server.ssh.passwordOn : t.server.ssh.keyOnly,
+      root,
+      x.keys.length,
+    ),
     body: <SshBody s={s} />,
   }
 }
@@ -518,48 +523,47 @@ function SshBody({ s }: { s: Security }) {
   return (
     <>
       <div className="divide-y divide-line">
-        <Row label="Login por senha">
+        <Row label={t.server.ssh.passwordLogin}>
           <Seg
             options={[
-              ['ligado', true],
-              ['desligado', false],
+              [t.server.ssh.on, true],
+              [t.server.ssh.off, false],
             ]}
             value={password}
             onChange={setPassword}
           />
         </Row>
-        <Row label="Login root">
+        <Row label={t.server.ssh.rootLogin}>
           <Seg options={ROOT.map(([l, v]) => [l, v])} value={root} onChange={setRoot} />
         </Row>
-        <Row label="Tentativas por conexão">
+        <Row label={t.server.ssh.triesPerConnection}>
           <Num value={tries} onChange={setTries} />
         </Row>
       </div>
       <div className="mt-3 flex items-center justify-end gap-3">
         <Err m={save} />
-        <span className="text-xs text-muted">Se você perder o acesso, volta sozinho em 60 s.</span>
+        <span className="text-xs text-muted">{t.server.ssh.revertHint}</span>
         <Button
           disabled={save.isPending || x.revert_in != null}
           onClick={() => save.mutate({ action: 'ssh', password, root, max_tries: tries })}
         >
-          Aplicar
+          {t.kit.apply}
         </Button>
       </div>
-      <h3 className="mt-8 mb-2 text-xs font-medium">Chaves que entram como root</h3>
+      <h3 className="mt-8 mb-2 text-xs font-medium">{t.server.ssh.rootKeys}</h3>
       <Table
-        cols={['tipo', 'fingerprint', 'nome', '']}
+        cols={[...t.server.ssh.cols, '']}
         rows={x.keys.map((k) => [
           k.kind,
           <span className="font-mono">{k.fingerprint}</span>,
           <span className="text-muted">{k.comment}</span>,
           <Small
             onClick={() =>
-              confirm(
-                `Remover a chave ${k.comment || k.fingerprint}? Quem usa ela não entra mais.`,
-              ) && remove.mutate({ action: 'key-remove', fingerprint: k.fingerprint })
+              confirm(t.server.ssh.confirmRemove(k.comment || k.fingerprint)) &&
+              remove.mutate({ action: 'key-remove', fingerprint: k.fingerprint })
             }
           >
-            Remover
+            {t.server.ssh.remove}
           </Small>,
         ])}
       />
@@ -573,9 +577,9 @@ function activity(s: Security) {
   const n = s.sessions.length
   return {
     key: 'acessos',
-    title: 'Acessos',
+    title: t.server.activity.title,
     level: 'ok' as Level,
-    state: `${n} ${n === 1 ? 'conectado' : 'conectados'} · ${fails} falhas em 24 h`,
+    state: t.server.activity.state(n, fails),
     body: <Activity s={s} />,
   }
 }
@@ -586,15 +590,17 @@ function Activity({ s }: { s: Security }) {
   const banned = new Set(s.fail2ban?.banned.map((b) => b.ip))
   return (
     <>
-      <h3 className="mb-2 text-xs font-medium">Conectados agora</h3>
+      <h3 className="mb-2 text-xs font-medium">{t.server.activity.connectedNow}</h3>
       <Table
-        cols={['usuário', 'de', 'desde', '']}
+        cols={[...t.server.activity.cols, '']}
         rows={s.sessions.map((x) => [
           x.user,
           <span className="font-mono">{x.from || x.tty}</span>,
           <span className="text-muted">{x.since}</span>,
           <span className="flex gap-2 justify-end">
-            <Small onClick={() => act.mutate({ action: 'kick', tty: x.tty })}>Derrubar</Small>
+            <Small onClick={() => act.mutate({ action: 'kick', tty: x.tty })}>
+              {t.server.activity.kick}
+            </Small>
             {canBan && x.from && (
               <Small
                 bad
@@ -604,23 +610,25 @@ function Activity({ s }: { s: Security }) {
                     .then(() => act.mutate({ action: 'kick', tty: x.tty }))
                 }
               >
-                Derrubar e banir
+                {t.server.activity.kickAndBan}
               </Small>
             )}
           </span>,
         ])}
       />
-      <h3 className="mt-8 mb-2 text-xs font-medium">Tentativas falhas · 24 h</h3>
+      <h3 className="mt-8 mb-2 text-xs font-medium">{t.server.activity.failed}</h3>
       <Table
-        cols={['IP', 'tentativas', 'usuários tentados', '']}
+        cols={[...t.server.activity.failedCols, '']}
         rows={s.failed.map((f) => [
           <span className="font-mono">{f.ip}</span>,
           f.count,
           <span className="font-mono text-muted">{f.users.slice(0, 4).join(', ')}</span>,
           banned.has(f.ip) ? (
-            <span className="text-muted">banido</span>
+            <span className="text-muted">{t.server.activity.bannedTag}</span>
           ) : canBan ? (
-            <Small onClick={() => act.mutate({ action: 'ban', ip: f.ip })}>Banir</Small>
+            <Small onClick={() => act.mutate({ action: 'ban', ip: f.ip })}>
+              {t.server.activity.ban}
+            </Small>
           ) : null,
         ])}
       />
@@ -632,7 +640,7 @@ function Activity({ s }: { s: Security }) {
 // ---------- small pieces
 
 function Table({ cols, rows }: { cols: string[]; rows: ReactNode[][] }) {
-  if (!rows.length) return <p className="text-xs text-muted">nenhum</p>
+  if (!rows.length) return <p className="text-xs text-muted">{t.kit.none}</p>
   return (
     <table className="w-full text-xs">
       <thead className="text-muted">

@@ -62,20 +62,16 @@ cd "$ROOT"
 "$BIN" start >"$WORK/server.log" 2>&1 &
 SERVER_PID=$!
 for _ in $(seq 60); do curl -sf "$URL/_ping" >/dev/null && break; sleep 0.5; done
-J="$WORK/jar"
-curl -s -c "$J" -X POST "$URL/api/session" -H 'Content-Type: application/json' \
-  -d '{"email":"e2e@tatu.test","password":"logview-pass-123"}' >/dev/null
-curl -s -b "$J" -X POST "$URL/api/apps/logview/deploy" -H "Origin: $URL" >/dev/null
+agent-browser open "$URL/" >/dev/null
+agent-browser set viewport 1280 1000 >/dev/null
+agent-browser eval "localStorage.setItem('lang', 'pt')" >/dev/null
+. "$ROOT/e2e/signin.sh"
+browser_signin "$URL" e2e@tatu.test logview-pass-123
+agent-browser eval "fetch('/api/apps/logview/deploy', { method: 'POST' }).then((r) => r.status)" >/dev/null
 for _ in $(seq 120); do docker compose -p logview ps -q 2>/dev/null | grep -q . && break; sleep 1; done
 sleep 5
 
 echo "== browser"
-agent-browser open "$URL/" >/dev/null
-agent-browser set viewport 1280 1000 >/dev/null
-agent-browser fill 'input[placeholder=email]' e2e@tatu.test >/dev/null
-agent-browser fill 'input[type=password]' logview-pass-123 >/dev/null
-agent-browser press Enter >/dev/null
-sleep 1.5
 agent-browser open "$URL/apps/logview/logs" >/dev/null
 sleep 5
 TEXT=$(agent-browser get text body)

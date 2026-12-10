@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Outlet, useParams } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ago, api, deploy, fetchApps, fetchGitHub, isActive } from '../api'
+import { t } from '../i18n'
 import { DeployKeyForm, githubRepo, WebhookForm } from '../ui/github'
 import { LiveLog } from '../ui/LiveLog'
 import { Button, Dot, Eye, Input, MASK } from '../ui/kit'
@@ -30,7 +31,7 @@ export function AppPage() {
   return (
     <div className="max-w-3xl mx-auto py-10 px-6">
       <Link to="/" className="text-xs text-muted hover:text-ink">
-        ← apps
+        {t.nav.back}
       </Link>
       <div className="mt-3 flex items-center gap-4">
         <h1 className="font-serif text-3xl font-semibold">{slug}</h1>
@@ -53,22 +54,22 @@ export function AppPage() {
           className={tab}
           activeProps={on}
         >
-          deploys
+          {t.app.tabs.deploys}
         </Link>
         <Link to="/apps/$slug/logs" params={{ slug }} className={tab} activeProps={on}>
-          logs
+          {t.app.tabs.logs}
         </Link>
         <Link to="/apps/$slug/terminal" params={{ slug }} className={tab} activeProps={on}>
-          terminal
+          {t.app.tabs.terminal}
         </Link>
         <Link to="/apps/$slug/variaveis" params={{ slug }} className={tab} activeProps={on}>
-          variáveis
+          {t.app.tabs.env}
         </Link>
         <Link to="/apps/$slug/dominio" params={{ slug }} className={tab} activeProps={on}>
-          domínio
+          {t.app.tabs.domain}
         </Link>
         <Link to="/apps/$slug/github" params={{ slug }} className={tab} activeProps={on}>
-          github
+          {t.app.tabs.github}
         </Link>
       </nav>
       <div className="mt-6">
@@ -80,7 +81,7 @@ export function AppPage() {
           params={{ slug }}
           className="ml-auto text-xs text-bad underline underline-offset-4"
         >
-          Apagar app
+          {t.app.deleteApp}
         </Link>
       </div>
     </div>
@@ -91,7 +92,7 @@ export function Deploys() {
   const { app } = useApp()
   const [picked, setPicked] = useState<number>()
   if (!app) return null
-  if (app.deployments.length === 0) return <p className="text-muted">Nenhum deploy ainda.</p>
+  if (app.deployments.length === 0) return <p className="text-muted">{t.app.noDeploys}</p>
   const shown = picked ?? app.deployments[0].id
 
   return (
@@ -148,7 +149,7 @@ export function Env() {
   return (
     <div>
       <div className="flex items-center gap-3 mb-3">
-        <span className="text-xs text-muted">{lines.length} variáveis</span>
+        <span className="text-xs text-muted">{t.app.envCount(lines.length)}</span>
         <span className="ml-auto">
           <Eye open={shown} onClick={() => setShown(!shown)} />
         </span>
@@ -159,7 +160,7 @@ export function Env() {
           onChange={(e) => setDraft(e.target.value)}
           spellCheck={false}
           rows={14}
-          placeholder="NOME=valor"
+          placeholder={t.app.envPlaceholder}
           autoFocus
           className="w-full font-mono text-xs leading-7 p-4 rounded-xl bg-term text-term-text outline-none"
         />
@@ -179,24 +180,24 @@ export function Env() {
               )
             })
           ) : (
-            <span className="opacity-60">NOME=valor</span>
+            <span className="opacity-60">{t.app.envPlaceholder}</span>
           )}
         </button>
       )}
       {save.error && <p className="text-bad text-xs mt-2">{String(save.error.message)}</p>}
       <div className="mt-4 flex gap-2 justify-end items-center">
         {save.isSuccess && draft === undefined && (
-          <span className="text-xs text-ok mr-2">salvo</span>
+          <span className="text-xs text-ok mr-2">{t.kit.saved}</span>
         )}
         <Button
           ghost
           disabled={save.isPending || draft === undefined}
           onClick={() => save.mutate(false)}
         >
-          Salvar
+          {t.kit.save}
         </Button>
         <Button disabled={save.isPending || draft === undefined} onClick={() => save.mutate(true)}>
-          Salvar e fazer deploy
+          {t.app.saveAndDeploy}
         </Button>
       </div>
     </div>
@@ -251,16 +252,16 @@ export function Domain() {
     >
       <div className="grid grid-cols-[1fr_8rem] gap-3">
         <label className="block text-xs text-muted">
-          domínio
+          {t.app.domain}
           <Input
             className="mt-1 font-mono text-xs text-ink"
-            placeholder="app.exemplo.com"
+            placeholder={t.app.domainPlaceholder}
             value={form.domain}
             onChange={(e) => edit({ domain: e.target.value })}
           />
         </label>
         <label className="block text-xs text-muted">
-          porta local
+          {t.app.localPort}
           <Input
             className="mt-1 font-mono text-xs text-ink"
             inputMode="numeric"
@@ -278,7 +279,7 @@ export function Domain() {
           onChange={(e) => edit({ https: e.target.checked })}
         />
         <span className="w-9 h-5 rounded-full bg-line peer-checked:bg-ok peer-focus-visible:ring-2 ring-ink relative after:absolute after:top-0.5 after:left-0.5 peer-checked:after:left-4.5 after:size-4 after:rounded-full after:bg-white after:transition-all" />
-        HTTPS automático
+        {t.app.autoHttps}
       </label>
       {domain && form.port && (
         <pre className="mt-6 font-mono text-xs leading-6 p-4 rounded-xl bg-term text-term-text">
@@ -289,7 +290,7 @@ export function Domain() {
         <p className="mt-3 text-bad text-xs font-mono whitespace-pre-wrap">{save.error.message}</p>
       )}
       <div className="mt-6 flex gap-2 justify-end items-center">
-        {save.isSuccess && !draft && <span className="text-xs text-ok mr-2">salvo</span>}
+        {save.isSuccess && !draft && <span className="text-xs text-ok mr-2">{t.kit.saved}</span>}
         {app.domain && (
           <Button
             ghost
@@ -297,11 +298,11 @@ export function Domain() {
             disabled={save.isPending}
             onClick={() => save.mutate({ domain: null, port: null, https: form.https })}
           >
-            Remover domínio
+            {t.app.removeDomain}
           </Button>
         )}
         <Button type="submit" disabled={save.isPending || !domain}>
-          Salvar
+          {t.kit.save}
         </Button>
       </div>
     </form>
@@ -321,7 +322,7 @@ export function GitHub() {
     const push = app.deployments.find((d) => d.trigger === 'push')
     return (
       <section className="rounded-2xl bg-white ring-1 ring-line px-5 divide-y divide-line">
-        <Line label="repositório">
+        <Line label={t.app.repository}>
           <a
             href={`https://github.com/${app.github_repo}`}
             target="_blank"
@@ -331,10 +332,10 @@ export function GitHub() {
             {app.github_repo} ↗
           </a>
         </Line>
-        <Line label="branch">
+        <Line label={t.app.branch}>
           <span className="font-mono">{app.branch}</span>
         </Line>
-        <Line label="último push">{push ? ago(push.created_at) : '—'}</Line>
+        <Line label={t.app.lastPush}>{push ? ago(push.created_at) : '—'}</Line>
       </section>
     )
   }
@@ -342,10 +343,10 @@ export function GitHub() {
     <div className="space-y-4">
       {gh?.connected && githubRepo(app.repo_url) && (
         <div className="rounded-2xl bg-white ring-2 ring-run px-5 py-4 flex items-center gap-4">
-          <span className="flex-1 font-medium">Passar para o GitHub App</span>
+          <span className="flex-1 font-medium">{t.app.migrate}</span>
           {migrate.error && <span className="text-xs text-bad">{migrate.error.message}</span>}
           <Button disabled={migrate.isPending} onClick={() => migrate.mutate()}>
-            Passar
+            {t.app.migrateButton}
           </Button>
         </div>
       )}

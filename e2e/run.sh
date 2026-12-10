@@ -135,8 +135,9 @@ api() { # api <method> <path> [curl args...] -> status code, body on stderr
 [[ $(api GET /api/apps) == 401 ]] && pass "signed out -> 401" || fail "signed out not 401"
 [[ $(api POST /api/session -H 'Content-Type: application/json' -d '{"email":"e2e@tatu.test","password":"wrong"}') == 401 ]] \
   && pass "wrong password -> 401" || fail "wrong password not 401"
-[[ $(api POST /api/session -H 'Content-Type: application/json' -d "{\"email\":\"e2e@tatu.test\",\"password\":\"$PW\"}") == 204 ]] \
-  && pass "sign in -> 204" || fail "sign in failed"
+. "$ROOT/e2e/signin.sh"
+[[ $(signin "$JAR" "localhost:$PORT" e2e@tatu.test "$PW") == 204 ]] \
+  && pass "sign in with code -> 204" || fail "sign in failed"
 grep -q HttpOnly "$JAR" && pass "session cookie is HttpOnly" || fail "session cookie not HttpOnly"
 [[ $(api POST /api/apps/$SLUG/deploy -H 'Origin: https://evil.example' -H 'Sec-Fetch-Site: cross-site') == 403 ]] \
   && pass "cross-site POST -> 403" || fail "cross-site POST not 403"
@@ -207,7 +208,7 @@ grep -q '"ok":false' <<<"$(curl -s -b "$JAR" -X POST "localhost:$PORT/api/apps/e
   && pass "missing branch reported" || fail "missing branch not reported"
 create e2e-private git@github.com:candidosales/tatu.git main >/dev/null
 T0=$SECONDS
-grep -q "GitHub recusou a chave" <<<"$(curl -s -b "$JAR" --max-time 30 -X POST "localhost:$PORT/api/apps/e2e-private/check")" \
+grep -q "key_refused" <<<"$(curl -s -b "$JAR" --max-time 30 -X POST "localhost:$PORT/api/apps/e2e-private/check")" \
   && (( SECONDS - T0 < 25 )) && pass "unauthorized ssh repo fails without hanging" || fail "ssh check hung or passed"
 NEWKEY=$(curl -s -b "$JAR" -X POST "localhost:$PORT/api/apps/e2e-key/key")
 [[ $NEWKEY != "$KEY" ]] && grep -q ssh-ed25519 <<<"$NEWKEY" && pass "key rotated" || fail "key not rotated"
@@ -226,12 +227,12 @@ echo "== server checks"
 docker run -d --rm --name tatu-e2e-open -p 18081:80 nginx:alpine >/dev/null
 SERVER=$(curl -s -b "$JAR" "localhost:$PORT/api/server")
 echo "$SERVER"
-grep -q '"level":"ok","title":"Docker ' <<<"$SERVER" && pass "docker check" || fail "docker check"
-grep -q '"level":"ok","title":"Caddy' <<<"$SERVER" && pass "caddy check" || fail "caddy check"
-grep -q '"title":"Disco ' <<<"$SERVER" && pass "disk check" || fail "disk check"
-grep -q 'tatu-e2e-open aberto para a internet na porta 18081' <<<"$SERVER" \
+grep -q '"level":"ok","code":"docker"' <<<"$SERVER" && pass "docker check" || fail "docker check"
+grep -q '"level":"ok","code":"caddy"' <<<"$SERVER" && pass "caddy check" || fail "caddy check"
+grep -q '"code":"disk' <<<"$SERVER" && pass "disk check" || fail "disk check"
+grep -q '"code":"port_open","args":\["tatu-e2e-open","18081"\]' <<<"$SERVER" \
   && grep -q '127.0.0.1:18081:80' <<<"$SERVER" && pass "public container port flagged with fix" || fail "public port not flagged"
-grep -q "$SLUG.*aberto" <<<"$SERVER" && fail "loopback port flagged" || pass "loopback port not flagged"
+grep -q "port_open[^}]*$SLUG" <<<"$SERVER" && fail "loopback port flagged" || pass "loopback port not flagged"
 docker rm -f tatu-e2e-open >/dev/null
 
 echo "== deployment log"

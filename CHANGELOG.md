@@ -4,8 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-10
+
+### Added
+
+- Two-step sign-in (TOTP), mandatory. After the password, a code from an authenticator app; the first sign-in shows a QR code to add Tatu to the app. Five wrong codes end the attempt; a used code is refused. Lost phone: `tatu task user:totp_reset email:...`.
+- MCP server at `/mcp` (streamable HTTP) for coding agents: `list_apps`, `app_status`, `deploy`, `deployment_log`, `container_logs`. Auth with `Authorization: Bearer <token>`; the token and a ready config live on the new Conta page, which can also replace it. No tool reads or writes `.env`.
+- The panel speaks English and Portuguese. Pick the language on Conta; it defaults to the browser's.
+
 ### Changed
 
+- Existing sessions end on upgrade: every user signs in again and sets up the authenticator app.
+- Backend and `tatu-root` errors reach the panel as codes the panel translates.
 - Releases build x86_64 only, from a release cache CI keeps warm on main.
 
 ## [0.4.1] - 2026-12-10

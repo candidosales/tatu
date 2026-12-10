@@ -45,7 +45,7 @@ impl Hooks for App {
         Ok(vec![])
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
+    fn routes(ctx: &AppContext) -> AppRoutes {
         AppRoutes::with_default_routes() // controller routes below
             .add_route(controllers::hooks::routes())
             .add_route(controllers::session::routes())
@@ -53,6 +53,7 @@ impl Hooks for App {
             .add_route(controllers::apps::routes())
             .add_route(controllers::security::routes())
             .add_route(controllers::github::routes())
+            .add_route(controllers::mcp::routes(ctx))
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
         queue.register(DeployWorker::build(ctx)).await?;
@@ -61,6 +62,7 @@ impl Hooks for App {
 
     #[allow(unused_variables)]
     fn register_tasks(tasks: &mut Tasks) {
+        tasks.register(tasks::user_totp_reset::UserTotpReset);
         // tasks-inject (do not remove)
         tasks.register(tasks::user_create::UserCreate);
         tasks.register(tasks::user_delete::UserDelete);

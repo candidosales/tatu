@@ -103,7 +103,8 @@ wait_deploy() { # wait_deploy <slug> -> final status of the newest deployment
 }
 
 [[ $(code GET /api/github) == 401 ]] && pass "signed out -> 401" || fail "github status open signed out"
-[[ $(code POST /api/session -H 'Content-Type: application/json' -d "{\"email\":\"e2e@tatu.test\",\"password\":\"$PW\"}") == 204 ]] \
+. "$ROOT/e2e/signin.sh"
+[[ $(signin "$JAR" "localhost:$PORT" e2e@tatu.test "$PW") == 204 ]] \
   && pass "sign in" || fail "sign in failed"
 
 echo "== create the GitHub App (manifest flow)"

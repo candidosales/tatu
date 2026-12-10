@@ -91,7 +91,7 @@ impl Action {
 async fn connect(settings: &Settings, line: &str) -> Result<UnixStream> {
     let socket = &settings.root_socket;
     let mut s = UnixStream::connect(socket).await.map_err(|e| {
-        let msg = format!("tatu-root não responde em {}: {e}", socket.display());
+        let msg = format!("tatu_root_down: {}: {e}", socket.display());
         Error::CustomError(
             axum::http::StatusCode::SERVICE_UNAVAILABLE,
             loco_rs::controller::ErrorDetail::new("unavailable", &msg),
@@ -119,7 +119,7 @@ async fn call(settings: &Settings, line: &str) -> Result<String> {
     let mut out = String::new();
     tokio::time::timeout(TIMEOUT, s.read_to_string(&mut out))
         .await
-        .map_err(|_| Error::string("tatu-root demorou demais"))??;
+        .map_err(|_| Error::string("tatu_root_timeout"))??;
     let out = out.trim_end_matches('\n');
     let (text, code) = out.rsplit_once('\n').unwrap_or(("", out));
     if code == "0" {

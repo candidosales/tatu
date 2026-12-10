@@ -48,10 +48,7 @@ async fn create(
         .await
         .is_ok()
     {
-        return Err(Error::BadRequest(format!(
-            "já existe um app chamado {}",
-            params.slug
-        )));
+        return Err(Error::BadRequest(format!("app_exists: {}", params.slug)));
     }
     let app = apps::Model::create(&ctx.db, &params).await?;
     // A GitHub App app is ready to deploy; a deploy-key app first needs its key on GitHub.
@@ -309,7 +306,7 @@ async fn domain_update(
         (None, _) => None,
         (Some(_), None) => return Err(Error::BadRequest("port is required".into())),
         (Some(_), Some(p)) if caddy::is_reserved_port(&ctx, p) => {
-            return Err(Error::BadRequest(format!("port {p} is reserved")));
+            return Err(Error::BadRequest(format!("port_reserved: {p}")));
         }
         (Some(_), p) => p,
     };

@@ -13,6 +13,7 @@ import { AppPage, Deploys, Domain, Env, GitHub, Logs } from './pages/AppPage'
 import { Apps } from './pages/Apps'
 import { DeleteApp } from './pages/DeleteApp'
 import { Login } from './pages/Login'
+import { Account } from './pages/Account'
 import { NewApp } from './pages/NewApp'
 import { Server } from './pages/Server'
 import { Terminal } from './pages/Terminal'
@@ -28,6 +29,7 @@ const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: '/login', component: Login }),
   createRoute({ getParentRoute: () => root, path: '/novo', component: NewApp }),
   createRoute({ getParentRoute: () => root, path: '/servidor', component: Server }),
+  createRoute({ getParentRoute: () => root, path: '/conta', component: Account }),
   createRoute({ getParentRoute: () => root, path: '/apps/$slug/apagar', component: DeleteApp }),
   app.addChildren([
     createRoute({ getParentRoute: () => app, path: '/', component: Deploys }),

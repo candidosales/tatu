@@ -109,7 +109,8 @@ status() { [[ $(api GET /api/server/security) == 200 ]] || fail "status: $(cat "
 q() { status | jq -r "$1"; }
 
 [[ $(api GET /api/server/security) == 401 ]] && pass "signed out -> 401" || fail "signed out not 401"
-[[ $(api POST /api/session "{\"email\":\"e2e@tatu.test\",\"password\":\"$PW\"}") == 204 ]] || fail "sign in failed"
+. "$ROOT/e2e/signin.sh"
+[[ $(signin "$JAR" "localhost:$PORT" e2e@tatu.test "$PW") == 204 ]] || fail "sign in failed"
 
 echo "== status"
 S=$(status)
@@ -138,7 +139,7 @@ S=$(status)
 grep -q 'Permission denied (publickey)' < <("${SSH[@]}" -o PreferredAuthentications=password,keyboard-interactive root@127.0.0.1 true 2>&1) \
   && pass "password login refused by sshd" || fail "password still offered"
 "${SSH[@]}" -i "$WORK/id_main" root@127.0.0.1 true && pass "key login still works" || fail "key login broke"
-[[ $(act '{"action":"ssh","password":true,"root":"no","max_tries":4}') == 400 ]] && grep -q confirme "$WORK/body" \
+[[ $(act '{"action":"ssh","password":true,"root":"no","max_tries":4}') == 400 ]] && grep -q ssh_pending "$WORK/body" \
   && pass "second change waits for confirm" || fail "second change not blocked"
 [[ $(act '{"action":"ssh-confirm"}') == 204 ]] || fail "confirm"
 [[ $(q .ssh.revert_in) == null ]] && pass "confirmed" || fail "still pending"
@@ -156,7 +157,7 @@ SPARE=$(ssh-keygen -lf "$WORK/id_spare.pub" | awk '{print $2}')
 MAIN=$(ssh-keygen -lf "$WORK/id_main.pub" | awk '{print $2}')
 [[ $(act "{\"action\":\"key-remove\",\"fingerprint\":\"$SPARE\"}") == 204 ]] || fail "key-remove: $(cat "$WORK/body")"
 "${SSH[@]}" -i "$WORK/id_spare" -o IdentitiesOnly=yes root@127.0.0.1 true 2>/dev/null && fail "removed key still enters" || pass "removed key refused"
-[[ $(act "{\"action\":\"key-remove\",\"fingerprint\":\"$MAIN\"}") == 400 ]] && grep -q 'última' "$WORK/body" \
+[[ $(act "{\"action\":\"key-remove\",\"fingerprint\":\"$MAIN\"}") == 400 ]] && grep -q 'last_key' "$WORK/body" \
   && pass "last key kept" || fail "last key removable"
 
 echo "== failed logins"
@@ -224,7 +225,7 @@ docker exec "$BOX" test -e /tmp/rebooted && pass "reboot asked of systemd after 
 
 echo "== tatu-root down"
 kill "$BRIDGE_PID"; wait "$BRIDGE_PID" 2>/dev/null || true; BRIDGE_PID=; rm -f "$TATU_ROOT_SOCKET"
-[[ $(api GET /api/server/security) == 503 ]] && grep -q 'tatu-root' "$WORK/body" \
+[[ $(api GET /api/server/security) == 503 ]] && grep -q 'tatu_root_down' "$WORK/body" \
   && pass "missing helper named in error" || fail "helper down: $(cat "$WORK/body")"
 
 echo "== done ($IP seen as attacker)"

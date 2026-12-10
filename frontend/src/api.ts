@@ -1,4 +1,5 @@
 import type { App } from './bindings/App'
+import { t, tr } from './i18n'
 
 export type { App }
 export type { Check } from './bindings/Check'
@@ -17,10 +18,10 @@ export class HttpError extends Error {
   }
 }
 
-/** Same-origin fetch. A 401 outside sign-in sends the browser to /login. */
+/** Same-origin fetch. A 401 outside the sign-in steps sends the browser to /login. */
 export async function api(path: string, init: RequestInit = {}): Promise<Response> {
   const res = await fetch(path, { credentials: 'same-origin', ...init })
-  if (res.status === 401 && path !== '/api/session') {
+  if (res.status === 401 && !(init.method === 'POST' && path.startsWith('/api/session'))) {
     window.location.assign('/login')
   }
   if (!res.ok) {
@@ -28,7 +29,10 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
     let message = text
     try {
       const body = JSON.parse(text)
-      message = body.description ?? body.error ?? text
+      // Validation errors come as `{ errors: { field: [...] } }`; the field names a message.
+      message = body.errors
+        ? Object.keys(body.errors).map(tr).join('\n')
+        : tr(body.description ?? body.error ?? text)
     } catch {
       // plain-text body
     }
@@ -48,7 +52,7 @@ export const deploy = (slug: string) => api(`/api/apps/${slug}/deploy`, { method
 
 export const isActive = (status: string) => status === 'queued' || status === 'running'
 
-const rtf = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' })
+const rtf = new Intl.RelativeTimeFormat(t.locale, { numeric: 'auto' })
 export function ago(iso: string): string {
   const s = (new Date(iso).getTime() - Date.now()) / 1000
   for (const [unit, size] of [
@@ -58,7 +62,7 @@ export function ago(iso: string): string {
   ] as const) {
     if (Math.abs(s) >= size) return rtf.format(Math.round(s / size), unit)
   }
-  return 'agora'
+  return t.kit.now
 }
 
 export const fetchGitHub = (): Promise<import('./bindings/GitHub').GitHub> =>

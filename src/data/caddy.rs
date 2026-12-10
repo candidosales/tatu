@@ -68,7 +68,7 @@ pub async fn apply(settings: &Settings, text: &str) -> Result<()> {
         Ok(o) => {
             let err = String::from_utf8_lossy(&o.stderr);
             Some(if err.contains("address already in use") {
-                "as portas 80/443 já estão em uso por outro programa (o Traefik do Dokploy?). Pare-o e salve de novo.".into()
+                "ports_in_use".into()
             } else {
                 error_message(&err)
             })

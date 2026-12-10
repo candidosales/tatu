@@ -4,6 +4,7 @@ import '@xterm/xterm/css/xterm.css'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
+import { t } from '../i18n'
 import { Button } from '../ui/kit'
 import { useApp } from './AppPage'
 
@@ -19,7 +20,7 @@ export function Terminal() {
   if (!services.length) {
     return (
       <section className="rounded-2xl bg-white ring-1 ring-line px-6 py-5">
-        Nenhum container rodando.
+        {t.terminal.noContainers}
       </section>
     )
   }
@@ -96,8 +97,8 @@ function Shell({ slug, service, reopen }: { slug: string; service: string; reope
       <div ref={box} className="h-[28rem]" />
       {closed && (
         <div className="absolute inset-0 rounded-2xl bg-term/80 flex items-center justify-center gap-4 text-term-text">
-          Sessão encerrada.
-          <Button onClick={reopen}>Abrir de novo</Button>
+          {t.terminal.closed}
+          <Button onClick={reopen}>{t.terminal.reopen}</Button>
         </div>
       )}
     </div>

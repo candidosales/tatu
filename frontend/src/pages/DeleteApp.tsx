@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { api, isActive, json } from '../api'
+import { t } from '../i18n'
 import { githubRepo } from '../ui/github'
 import { Button, Input } from '../ui/kit'
 import { useApp } from './AppPage'
@@ -35,12 +36,12 @@ export function DeleteApp() {
       <Link to="/apps/$slug" params={{ slug }} className="text-xs text-muted hover:text-ink">
         ← {slug}
       </Link>
-      <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">Apagar {slug}</h1>
+      <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">{t.remove.title(slug)}</h1>
       {!app ? null : deploy && isActive(deploy.status) ? (
         <section className="rounded-2xl bg-white ring-2 ring-run px-6 py-5 flex items-center gap-4">
-          <span className="flex-1">Deploy em andamento. Espere terminar.</span>
+          <span className="flex-1">{t.remove.deploying}</span>
           <Link to="/apps/$slug" params={{ slug }} className="text-xs underline">
-            ver log
+            {t.remove.seeLog}
           </Link>
         </section>
       ) : (
@@ -48,24 +49,26 @@ export function DeleteApp() {
           <section className="rounded-2xl bg-white ring-1 ring-line px-6 py-5">
             <ul className="divide-y divide-line">
               <li className="py-2">
-                Para os containers <span className="font-mono text-xs">{slug}</span>
+                {t.remove.stopsContainers} <span className="font-mono text-xs">{slug}</span>
               </li>
               {app.domain && (
                 <li className="py-2">
-                  Tira <span className="font-mono text-xs">{app.domain}</span> do Caddy
+                  {t.remove.removesDomain[0]}{' '}
+                  <span className="font-mono text-xs">{app.domain}</span>{' '}
+                  {t.remove.removesDomain[1]}
                 </li>
               )}
-              <li className="py-2">Apaga código, variáveis, deploy key e histórico de deploys</li>
+              <li className="py-2">{t.remove.deletesData}</li>
               {repo && (
                 <li className="py-2 flex gap-3">
-                  Webhook e deploy key no GitHub ficam: apague lá
+                  {t.remove.githubLeftovers}
                   <a
                     href={`${repo}/settings/hooks`}
                     target="_blank"
                     rel="noreferrer"
                     className="ml-auto text-xs underline"
                   >
-                    abrir ↗
+                    {t.remove.open}
                   </a>
                 </li>
               )}
@@ -78,13 +81,14 @@ export function DeleteApp() {
                 className="mt-1 accent-bad"
               />
               <span>
-                Apagar também os volumes
+                {t.remove.volumes}
                 <br />
-                <span className="text-xs text-muted">dados do banco somem para sempre</span>
+                <span className="text-xs text-muted">{t.remove.volumesHint}</span>
               </span>
             </label>
             <label className="block mt-5 text-xs text-muted">
-              digite <span className="font-mono text-ink">{slug}</span> para confirmar
+              {t.remove.typeToConfirm[0]} <span className="font-mono text-ink">{slug}</span>{' '}
+              {t.remove.typeToConfirm[1]}
               <Input
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
@@ -100,7 +104,7 @@ export function DeleteApp() {
               disabled={typed !== slug || busy}
               onClick={() => void remove()}
             >
-              {busy ? 'Apagando…' : 'Apagar app'}
+              {busy ? t.remove.deleting : t.app.deleteApp}
             </Button>
           </div>
         </>

@@ -6,8 +6,9 @@ use ts_rs::TS;
 pub struct Check {
     /// `ok`, `warn` or `bad`.
     pub level: &'static str,
-    pub title: String,
-    pub detail: Option<String>,
+    /// What was checked; the frontend turns it and `args` into text.
+    pub code: &'static str,
+    pub args: Vec<String>,
     /// A command or config line that resolves the problem.
     pub fix: Option<String>,
 }

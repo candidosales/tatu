@@ -66,7 +66,7 @@ async fn call<T: DeserializeOwned>(
     let res = req
         .send()
         .await
-        .map_err(|e| Error::BadRequest(format!("GitHub não respondeu: {e}")))?;
+        .map_err(|e| Error::BadRequest(format!("github_unreachable: {e}")))?;
     let status = res.status();
     if !status.is_success() {
         let body = res.text().await.unwrap_or_default();
@@ -76,7 +76,7 @@ async fn call<T: DeserializeOwned>(
     }
     res.json()
         .await
-        .map_err(|e| Error::BadRequest(format!("resposta do GitHub inesperada: {e}")))
+        .map_err(|e| Error::BadRequest(format!("github_bad_response: {e}")))
 }
 
 /// The JWT that authenticates as the app itself, valid for 9 minutes.
@@ -152,7 +152,7 @@ pub async fn token(settings: &Settings, app: &github::Model) -> Result<String> {
     }
     let id = app
         .installation_id
-        .ok_or_else(|| Error::BadRequest("GitHub App não instalado".into()))?;
+        .ok_or_else(|| Error::BadRequest("github_not_installed".into()))?;
     let t: Token = call(
         settings,
         reqwest::Method::POST,
@@ -245,6 +245,6 @@ pub async fn git_env_for(
     }
     let gh = github::Model::current(db)
         .await?
-        .ok_or_else(|| Error::BadRequest("GitHub App não conectado".into()))?;
+        .ok_or_else(|| Error::BadRequest("github_not_connected".into()))?;
     Ok(git_env(settings, &token(settings, &gh).await?))
 }

@@ -24,7 +24,7 @@ async fn connected(ctx: &AppContext) -> Result<gh::Model> {
     gh::Model::current(&ctx.db)
         .await?
         .filter(|g| g.installation_id.is_some())
-        .ok_or_else(|| Error::BadRequest("GitHub não conectado".into()))
+        .ok_or_else(|| Error::BadRequest("github_not_connected".into()))
 }
 
 #[debug_handler]
@@ -57,7 +57,7 @@ async fn manifest(
     Query(q): Query<ManifestQuery>,
 ) -> Result<Response> {
     if !ORIGIN_RE.is_match(&q.origin) {
-        return Err(Error::BadRequest("origem inválida".into()));
+        return Err(Error::BadRequest("bad_origin".into()));
     }
     let settings = Settings::from_ctx(&ctx)?;
     let manifest = serde_json::json!({
@@ -90,7 +90,7 @@ async fn created(
     Query(q): Query<CreatedQuery>,
 ) -> Result<Response> {
     if !CODE_RE.is_match(&q.code) {
-        return Err(Error::BadRequest("código inválido".into()));
+        return Err(Error::BadRequest("bad_code".into()));
     }
     let settings = Settings::from_ctx(&ctx)?;
     let c = github::convert(&settings, &q.code).await?;
@@ -143,7 +143,7 @@ async fn branches(
     Query(q): Query<BranchesQuery>,
 ) -> Result<Response> {
     if !github::REPO_RE.is_match(&q.repo) {
-        return Err(Error::BadRequest("repositório inválido".into()));
+        return Err(Error::BadRequest("bad_repo".into()));
     }
     let settings = Settings::from_ctx(&ctx)?;
     let token = github::token(&settings, &connected(&ctx).await?).await?;
@@ -162,17 +162,13 @@ async fn migrate(
     let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
     let name = app
         .github_name()
-        .ok_or_else(|| Error::BadRequest("o repositório não está no GitHub".into()))?;
+        .ok_or_else(|| Error::BadRequest("repo_not_github".into()))?;
     let token = github::token(&settings, &connected(&ctx).await?).await?;
     let repo = github::repos(&settings, &token)
         .await?
         .into_iter()
         .find(|r| r.full_name.eq_ignore_ascii_case(&name))
-        .ok_or_else(|| {
-            Error::BadRequest(format!(
-                "o GitHub App não tem acesso a {name}. Dê acesso no GitHub."
-            ))
-        })?;
+        .ok_or_else(|| Error::BadRequest(format!("github_no_access: {name}")))?;
     let url = settings.github_clone_url(&repo.full_name);
     let app = app.use_github(&ctx.db, repo.full_name, url).await?;
     let key = settings.key_file(&app.slug);

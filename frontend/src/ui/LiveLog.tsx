@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { t } from '../i18n'
 
 type Level = 'error' | 'warn' | 'info' | 'debug'
 type Seg = { text: string; cls: string }
@@ -110,8 +111,8 @@ function parse(raw: string): Line {
   if (d) {
     const date = new Date(d[2].slice(0, 23) + 'Z')
     line.service = d[1]
-    line.time = date.toLocaleTimeString('pt-BR', { hour12: false })
-    line.when = date.toLocaleString('pt-BR')
+    line.time = date.toLocaleTimeString(t.locale, { hour12: false })
+    line.when = date.toLocaleString(t.locale)
     cut(d[0].length)
   }
   // The app's own timestamp repeats Docker's.
@@ -216,7 +217,7 @@ export function LiveLog({
               onClick={() => jump('error')}
               className="px-3 py-1 rounded-full bg-bad text-white"
             >
-              {errors} {errors === 1 ? 'erro' : 'erros'} ↓
+              {t.log.errors(errors)} ↓
             </button>
           )}
           {warns > 0 && (
@@ -224,13 +225,13 @@ export function LiveLog({
               onClick={() => jump('warn')}
               className="px-3 py-1 rounded-full bg-run text-white"
             >
-              {warns} {warns === 1 ? 'aviso' : 'avisos'} ↓
+              {t.log.warnings(warns)} ↓
             </button>
           )}
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="filtrar"
+            placeholder={t.log.filter}
             className="ml-auto w-56 rounded-full px-4 py-1.5 bg-white ring-1 ring-line outline-none focus:ring-ink"
           />
         </div>
@@ -238,7 +239,7 @@ export function LiveLog({
       <div className="relative">
         {copied && (
           <span className="absolute z-10 top-3 right-4 px-3 py-1 rounded-full bg-sand text-ink text-xs">
-            Copiado
+            {t.kit.copied}
           </span>
         )}
         <div

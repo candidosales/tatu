@@ -6,6 +6,7 @@ mod m20220101_000001_users;
 mod m20261209_232659_apps;
 mod m20261209_232733_deployments;
 mod m20261210_000001_github;
+mod m20261210_055903_add_totp_to_users;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -16,6 +17,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261209_232659_apps::Migration),
             Box::new(m20261209_232733_deployments::Migration),
             Box::new(m20261210_000001_github::Migration),
+            Box::new(m20261210_055903_add_totp_to_users::Migration),
             // inject-above (do not remove this comment)
         ]
     }

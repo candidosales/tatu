@@ -4,7 +4,11 @@ export type Check = {
 /**
  * `ok`, `warn` or `bad`.
  */
-level: string, title: string, detail: string | null, 
+level: string, 
+/**
+ * What was checked; the frontend turns it and `args` into text.
+ */
+code: string, args: Array<string>, 
 /**
  * A command or config line that resolves the problem.
  */

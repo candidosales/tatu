@@ -73,6 +73,8 @@ impl Authenticable for Model {
 impl SessionUser for Model {
     async fn find_by_session_id(ctx: &AppContext, id: &str) -> Result<Option<Self>> {
         match Self::find_by_pid(&ctx.db, id).await {
+            // No session without two-factor: also ends sessions from before it was required.
+            Ok(user) if user.totp_secret.is_none() => Ok(None),
             Ok(user) => Ok(Some(user)),
             Err(ModelError::EntityNotFound) => Ok(None),
             Err(e) => Err(e.into()),
@@ -222,6 +224,28 @@ impl Model {
             .one(db)
             .await?;
         user.ok_or_else(|| ModelError::EntityNotFound)
+    }
+
+    /// Checks a one-time code against `secret`, refusing a code already used, and on
+    /// success saves `secret` (enrolling the user if new). `None` when the code is wrong.
+    ///
+    /// # Errors
+    /// When the database update fails.
+    pub async fn confirm_totp(
+        self,
+        db: &DatabaseConnection,
+        secret: &str,
+        code: &str,
+    ) -> ModelResult<Option<Self>> {
+        let Some(step) = crate::data::totp::verify(secret, code, chrono::Utc::now().timestamp())
+            .filter(|&s| Some(s) > self.totp_last_step)
+        else {
+            return Ok(None);
+        };
+        let mut user = self.into_active_model();
+        user.totp_secret = ActiveValue::set(Some(secret.to_string()));
+        user.totp_last_step = ActiveValue::set(Some(step));
+        Ok(Some(user.update(db).await?))
     }
 
     /// Verifies whether the provided plain password matches the hashed password
@@ -376,6 +400,15 @@ impl ActiveModel {
     pub async fn clear_magic_link(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
         self.magic_link_token = ActiveValue::set(None);
         self.magic_link_expiration = ActiveValue::set(None);
+        self.update(db).await.map_err(ModelError::from)
+    }
+
+    /// New MCP token; the old one stops working.
+    ///
+    /// # Errors
+    /// - Returns an error if database update fails
+    pub async fn rotate_api_key(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
+        self.api_key = ActiveValue::set(format!("lo-{}", Uuid::new_v4()));
         self.update(db).await.map_err(ModelError::from)
     }
 }

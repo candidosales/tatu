@@ -17,7 +17,7 @@ UPLOG=/var/log/tatu-upgrade.log
 UPPID=/run/tatu-upgrade.pid
 
 die() { echo "$*"; exit 2; }
-want() { [[ $1 =~ $2 ]] || die "valor inválido: $1"; }
+want() { [[ $1 =~ $2 ]] || die "bad_value: $1"; }
 only() { # only <n>: the action takes exactly n arguments
   local n
   n=$(wc -w <<<"$a $b $c $rest")
@@ -66,10 +66,10 @@ status) out=$(status 2>&1) ;;
 ssh) # ssh <password yes|no> <root prohibit-password|yes|no> <max auth tries>
   out=$({
     only 3; want "$a" '^(yes|no)$'; want "$b" '^(prohibit-password|yes|no)$'; want "$c" '^([1-9]|10)$'
-    [[ -e $PENDING ]] && die "confirme ou espere a mudança anterior voltar"
+    [[ -e $PENDING ]] && die "ssh_pending"
     if [[ -e $DROPIN ]]; then cp -a "$DROPIN" "$DROPIN.prev"; else rm -f "$DROPIN.prev"; fi
     printf 'PasswordAuthentication %s\nKbdInteractiveAuthentication no\nPermitRootLogin %s\nMaxAuthTries %s\n' "$a" "$b" "$c" > "$DROPIN"
-    ssh_reload || { ssh_revert >/dev/null; die "sshd recusou a configuração"; }
+    ssh_reload || { ssh_revert >/dev/null; die "sshd_refused"; }
     echo $(( $(date +%s) + REVERT_AFTER )) > "$PENDING"
     # Undone unless confirmed: a broken setting must not lock the owner out.
     setsid bash -c "sleep $REVERT_AFTER; [[ -e $PENDING ]] && '$0' <<<ssh-revert" </dev/null >/dev/null 2>&1 &
@@ -82,8 +82,8 @@ key-remove) # key-remove <SHA256 fingerprint>
     keep=$(while IFS= read -r line; do
       [[ $(ssh-keygen -lf - <<<"$line" 2>/dev/null | awk '{print $2}') == "$a" ]] || echo "$line"
     done < "$KEYS")
-    [[ $(grep -c . <<<"$keep") -lt $(grep -c . "$KEYS") ]] || die "chave não encontrada"
-    grep -q '^[^#]' <<<"$keep" || die "é a última chave: sem ela ninguém entra"
+    [[ $(grep -c . <<<"$keep") -lt $(grep -c . "$KEYS") ]] || die "key_not_found"
+    grep -q '^[^#]' <<<"$keep" || die "last_key"
     printf '%s\n' "$keep" > "$KEYS"
   } 2>&1) ;;
 f2b-install) out=$({ apt-get update -q && apt-get install -y -q fail2ban && systemctl enable --now fail2ban; } 2>&1) ;;
@@ -125,7 +125,7 @@ auto) # auto yes|no: daily security updates
     n=$([[ $a == yes ]] && echo 1 || echo 0)
     printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "%s";\n' "$n" > "$AUTO"
   } 2>&1) ;;
-*) out="ação desconhecida: ${action:-}"; false ;;
+*) out="unknown_action: ${action:-}"; false ;;
 esac
 rc=$?
 printf '%s\n%d\n' "$out" "$rc"

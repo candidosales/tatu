@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ago, api, type App, type CloneCheck, type Key } from '../api'
+import { t, tr } from '../i18n'
 import { Button, Copy, Eye, MASK } from './kit'
 
 /** `https://github.com/owner/repo` for a GitHub remote, else null. */
@@ -57,14 +58,14 @@ export function CloneTest({
         disabled={test.isPending}
         onClick={() => test.mutate()}
       >
-        {test.isPending ? 'Testando…' : 'Testar clone'}
+        {test.isPending ? t.github.testing : t.github.testClone}
       </Button>
       {r && (
         <span
           className={`text-xs font-mono truncate ${r.ok ? 'text-ok' : 'text-bad'}`}
           title={r.message}
         >
-          {r.ok ? `✓ ${r.message.slice(0, 7)}` : r.message}
+          {r.ok ? `✓ ${r.message.slice(0, 7)}` : tr(r.message)}
         </span>
       )}
       {r && !r.ok && repo && (
@@ -74,7 +75,7 @@ export function CloneTest({
           target="_blank"
           rel="noreferrer"
         >
-          Adicionar no GitHub ↗
+          {t.github.addOnGitHub}
         </a>
       )}
     </div>
@@ -154,14 +155,14 @@ export function DeployKeyForm({ app }: { app: App }) {
   if (key && !key.public_key)
     return (
       <Card done title="Deploy key" href={null}>
-        <Row label="Repositório público">
-          <Default>não precisa de chave.</Default>
+        <Row label={t.github.publicRepo}>
+          <Default>{t.github.noKeyNeeded}</Default>
           <button
             type="button"
             onClick={() => newKey.mutate()}
             className="ml-auto text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
           >
-            Gerar chave
+            {t.github.generateKey}
           </button>
         </Row>
       </Card>
@@ -175,12 +176,10 @@ export function DeployKeyForm({ app }: { app: App }) {
         <button
           type="button"
           disabled={newKey.isPending}
-          onClick={() =>
-            window.confirm('A chave atual para de funcionar. Trocar?') && newKey.mutate()
-          }
+          onClick={() => window.confirm(t.github.confirmRotateKey) && newKey.mutate()}
           className="text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
         >
-          Trocar chave
+          {t.github.rotateKey}
         </button>
       }
     >
@@ -193,7 +192,7 @@ export function DeployKeyForm({ app }: { app: App }) {
         {key?.public_key && <Copy text={key.public_key} />}
       </Row>
       <Row label="Allow write access">
-        <Default>deixe desmarcado</Default>
+        <Default>{t.github.leaveUnchecked}</Default>
       </Row>
       <div className="py-4">
         <CloneTest slug={app.slug} repo={repo} ghost onOk={() => setTested(true)} />
@@ -225,7 +224,7 @@ export function WebhookForm({ app, secret: given }: { app: App; secret?: string 
       href={repo && `${repo}/settings/hooks/new`}
       aside={
         <span className={`text-xs ${push ? 'text-ok' : 'text-run'}`}>
-          {push ? `último push ${ago(push.created_at)}` : 'aguardando o primeiro push'}
+          {push ? t.github.lastPushAgo(ago(push.created_at)) : t.github.waitingPush}
         </span>
       }
     >
@@ -234,7 +233,7 @@ export function WebhookForm({ app, secret: given }: { app: App; secret?: string 
         <Copy text={app.webhook_url} />
       </Row>
       <Row label="Content type">
-        <Default>qualquer um</Default>
+        <Default>{t.github.anyType}</Default>
       </Row>
       <Row label="Secret">
         <Value>{shown && secret ? secret : MASK}</Value>
@@ -242,19 +241,19 @@ export function WebhookForm({ app, secret: given }: { app: App; secret?: string 
         <Copy text={load} />
       </Row>
       <Row label="SSL, events, Active">
-        <Default>deixe o padrão</Default>
+        <Default>{t.github.leaveDefault}</Default>
         <button
           type="button"
           disabled={rotate.isPending}
           onClick={() =>
-            window.confirm('Pushes com o secret atual passam a ser recusados. Gerar novo?') &&
+            window.confirm(t.github.confirmRotateSecret) &&
             rotate.mutate(undefined, {
               onSuccess: (b) => (setSecret(b.webhook_secret), setShown(true)),
             })
           }
           className="ml-auto text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
         >
-          Trocar secret
+          {t.github.rotateSecret}
         </button>
       </Row>
     </Card>

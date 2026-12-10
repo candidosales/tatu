@@ -2,7 +2,7 @@
 
 [package]
 name = "tatu"
-version = "0.4.1"
+version = "0.5.0"
 edition = "2021"
 publish = false
 default-run = "tatu-cli"
@@ -52,6 +52,8 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 ring = "0.17"
 base64 = "0.22"
 pty-process = { version = "0.5.4", features = ["async"] }
+qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
+rmcp = { version = "3.13.0", features = ["server", "macros", "transport-streamable-http-server"] }
 
 [[bin]]
 name = "tatu-cli"

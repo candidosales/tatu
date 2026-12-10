@@ -22,11 +22,11 @@ pub async fn output(cmd: &str, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-const fn check(level: &'static str, title: String) -> Check {
+fn check(level: &'static str, code: &'static str, args: &[&str]) -> Check {
     Check {
         level,
-        title,
-        detail: None,
+        code,
+        args: args.iter().map(ToString::to_string).collect(),
         fix: None,
     }
 }
@@ -35,10 +35,10 @@ pub async fn run() -> Vec<Check> {
     let mut checks = Vec::new();
 
     match output("docker", &["version", "--format", "{{.Server.Version}}"]).await {
-        Some(v) => checks.push(check("ok", format!("Docker {v}"))),
+        Some(v) => checks.push(check("ok", "docker", &[&v])),
         None => checks.push(Check {
             fix: Some("sudo systemctl start docker".into()),
-            ..check("bad", "Docker não responde".into())
+            ..check("bad", "docker_down", &[])
         }),
     }
 
@@ -50,16 +50,11 @@ pub async fn run() -> Vec<Check> {
         .and_then(|v| v.split_whitespace().next())
         .unwrap_or("");
     checks.push(if caddy_up {
-        check(
-            "ok",
-            format!("Caddy {}", version.trim_start_matches('v'))
-                .trim()
-                .to_string(),
-        )
+        check("ok", "caddy", &[version.trim_start_matches('v')])
     } else {
         Check {
             fix: Some("sudo systemctl start caddy".into()),
-            ..check("bad", "Caddy parado".into())
+            ..check("bad", "caddy_down", &[])
         }
     });
 
@@ -75,15 +70,15 @@ pub async fn run() -> Vec<Check> {
             let size = format!("{} / {} GB", gb(kb(2)), gb(kb(1)));
             checks.push(if pct >= DISK_WARN {
                 Check {
-                    detail: Some(size),
                     fix: Some("docker image prune -af".into()),
                     ..check(
                         if pct >= DISK_BAD { "bad" } else { "warn" },
-                        format!("Disco {pct}% cheio"),
+                        "disk_full",
+                        &[&pct.to_string(), &size],
                     )
                 }
             } else {
-                check("ok", format!("Disco {pct}%"))
+                check("ok", "disk", &[&pct.to_string()])
             });
         }
     }
@@ -95,16 +90,12 @@ pub async fn run() -> Vec<Check> {
         .unwrap_or_default();
     let open = published(&ps);
     if open.is_empty() {
-        checks.push(check("ok", "Nenhuma porta de container aberta".into()));
+        checks.push(check("ok", "no_open_ports", &[]));
     }
     for (name, port, inner) in open {
         checks.push(Check {
-            detail: Some("O Docker ignora o firewall. No compose:".into()),
             fix: Some(format!("ports: [\"127.0.0.1:{port}:{inner}\"]")),
-            ..check(
-                "bad",
-                format!("{name} aberto para a internet na porta {port}"),
-            )
+            ..check("bad", "port_open", &[&name, &port])
         });
     }
 

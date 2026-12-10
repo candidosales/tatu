@@ -15,6 +15,7 @@ pub const FAILED: &str = "failed";
 
 pub const TRIGGER_PUSH: &str = "push";
 pub const TRIGGER_MANUAL: &str = "manual";
+pub const TRIGGER_MCP: &str = "mcp";
 
 #[async_trait::async_trait]
 impl ActiveModelBehavior for ActiveModel {

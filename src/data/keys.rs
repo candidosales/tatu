@@ -80,12 +80,12 @@ pub async fn check_clone(
         .output();
     let out = tokio::time::timeout(Duration::from_secs(20), run)
         .await
-        .map_err(|_| "sem resposta em 20 s".to_string())?
+        .map_err(|_| "clone_timeout".to_string())?
         .map_err(|e| e.to_string())?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
         if err.contains("Permission denied (publickey)") || err.contains("Repository not found") {
-            return Err("GitHub recusou a chave. Adicione-a em Deploy keys.".into());
+            return Err("key_refused".into());
         }
         return Err(err.trim().to_string());
     }
@@ -93,5 +93,5 @@ pub async fn check_clone(
         .split_whitespace()
         .next()
         .map(ToOwned::to_owned)
-        .ok_or_else(|| format!("branch {} não existe", app.branch))
+        .ok_or_else(|| format!("branch_missing: {}", app.branch))
 }

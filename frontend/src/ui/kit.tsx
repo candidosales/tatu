@@ -1,5 +1,6 @@
 import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react'
 import { isActive } from '../api'
+import { t } from '../i18n'
 
 export const Button = ({
   ghost,
@@ -53,7 +54,7 @@ export function Copy({ text }: { text: string | (() => Promise<string>) }) {
       }}
       className="shrink-0 px-3.5 py-1.5 rounded-full ring-1 ring-[#d8cdbb] text-xs cursor-pointer hover:bg-white"
     >
-      {done ? 'Copiado' : 'Copiar'}
+      {done ? t.kit.copied : t.kit.copy}
     </button>
   )
 }
@@ -62,7 +63,7 @@ export const Eye = ({ open, onClick }: { open: boolean; onClick: () => void }) =
   <button
     type="button"
     onClick={onClick}
-    aria-label={open ? 'Esconder' : 'Mostrar'}
+    aria-label={open ? t.kit.hide : t.kit.show}
     className="shrink-0 grid place-items-center size-8 rounded-full ring-1 ring-[#d8cdbb] cursor-pointer hover:bg-white"
   >
     <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8">
