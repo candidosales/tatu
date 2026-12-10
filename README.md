@@ -1,58 +1,175 @@
-# Welcome to Loco :train:
+<p align="center">
+  <img src="design/mascote/final/tatu-256.png" width="160" alt="">
+</p>
 
-[Loco](https://loco.rs) is a web and API framework running on Rust.
+<h1 align="center">tatu</h1>
 
-This is the **SaaS starter** which includes a `User` model and authentication based on JWT.
-It also include configuration sections that help you pick either a frontend or a server-side template set up for your fullstack server.
+<p align="center">
+  Push to git, your Docker Compose app is live. One server, one binary, 54 MB of RAM.
+</p>
 
+<p align="center">
+  <a href="https://github.com/candidosales/tatu/releases/latest"><img src="https://img.shields.io/github/v/release/candidosales/tatu?color=6b9a5b" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/rust-loco-b7410e" alt="Rust + Loco">
+  <img src="https://img.shields.io/badge/RAM-54%20MB-2b2620" alt="54 MB of RAM">
+</p>
 
-## Quick Start
+<p align="center">
+  <img src="docs/login.webp" width="720" alt="Tatu sign-in page">
+</p>
 
-```sh
-cargo loco start
+Tatu is a self-hosted deploy panel for a single Linux server, built for one developer running a handful of apps. It pulls your repo on every push, runs `docker compose up --build`, puts Caddy with automatic HTTPS in front, and rolls back when a deploy breaks. A lightweight alternative to Dokploy and Coolify, without Swarm, Traefik, Postgres or a panel that runs in containers.
+
+## Why Tatu
+
+Measured on a fresh Ubuntu 24.04 host with 2 CPUs and 4 GB, nothing deployed. Full method in [BENCHMARK.md](BENCHMARK.md).
+
+| | Tatu | Dokploy |
+|---|---|---|
+| RAM added to the host | **54 MB** | ~600 MB |
+| CPU at idle | **0.60%** of a core | 1.37% |
+| Disk | **61 MB** | 5996 MB |
+| Containers of its own | **0** | 3 |
+| Install until the panel answers | **6 s** | 77 s |
+| Ports open to the internet at install | **none** | 80, 443, 3000, 2377, 7946 |
+
+The panel is not on the internet. It listens on `127.0.0.1` and you reach it through an SSH tunnel. Publicly, Caddy serves only `/hooks/*` and the domains of your apps.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  git["GitHub / GitLab"] -- "signed push webhook" --> caddy
+  you["You"] -- "SSH tunnel" --> tatu
+  agent["Coding agent"] -- "MCP over the tunnel" --> tatu
+  subgraph server["Your server"]
+    caddy["Caddy<br/>:80 :443"] -- "/hooks/*" --> tatu["tatu<br/>127.0.0.1:5150"]
+    caddy -- "app domains" --> apps
+    tatu -- "git fetch + compose up" --> apps["Docker Compose apps"]
+    tatu -- "writes Caddyfile, reloads" --> caddy
+    tatu -- "one line per action" --> root["tatu-root<br/>socket"]
+    tatu --- db[("SQLite")]
+  end
 ```
 
+## Components
+
+1. **Panel and API (`src/controllers/`, `frontend/`)**: a Loco server that serves the React SPA and a JSON API, with session cookies and mandatory TOTP. Runs as the unprivileged `tatu` user.
+2. **Deploy worker (`src/workers/deploy.rs`, `src/models/deployments.rs`)**: fetches the branch with the app's deploy key, runs Compose with `--wait`, checks for crash loops ten seconds later, and rolls back to the last good commit on failure. One deploy per app at a time.
+3. **Webhooks (`src/controllers/hooks.rs`)**: `/hooks/<slug>` accepts GitHub's HMAC-SHA256 signature or GitLab's `X-Gitlab-Token`. The payload only triggers a deploy; the repo and branch come from the database.
+4. **Caddy (`src/data/caddy.rs`)**: Tatu writes the whole Caddyfile from the apps table, validates it with Caddy, and only then swaps it in. A rejected domain leaves the live sites untouched.
+5. **Root helper (`deploy/tatu-root`)**: the server page (firewall, fail2ban, SSH, apt upgrades, reboot) talks to a root script over a Unix socket. It knows a fixed list of actions and checks every argument.
+6. **MCP server (`src/controllers/mcp.rs`)**: `list_apps`, `app_status`, `deploy`, `deployment_log` and `container_logs` for coding agents, with a bearer token.
+
+## Features
+
+- **Deploy on push** from GitHub or GitLab (gitlab.com or self-hosted), or with a Deploy button. The log streams live.
+- **Rollback.** A deploy that fails to build, exits, or crash-loops is marked failed, and the last working commit comes back up.
+- **Domains with HTTPS** through Caddy and Let's Encrypt.
+- **Per-app `.env`**, stored at mode 0600 and edited in the browser.
+- **Container logs** and a **terminal** into any running service.
+- **Server page**: open ports (including ones Docker publishes past ufw), fail2ban, SSH hardening, pending updates with one-click upgrade, reboot.
+- **Mandatory two-step sign-in** (TOTP).
+- English and Portuguese.
+
+## Requirements
+
+| | |
+|---|---|
+| OS | Linux with systemd and apt (Ubuntu or Debian), x86_64 |
+| Installed first | Docker with the Compose plugin |
+| RAM | 512 MB plus what your apps and their builds use |
+| Disk | 100 MB plus your app images |
+| Ports | 22 for the tunnel, 80 and 443 for webhooks and app domains |
+
+Each app needs a Compose file (`compose.yaml` or `docker-compose.yml`) at the repo root. The largest Docker build sets the real minimum RAM: Tatu itself uses 54 MB.
+
+## Install
+
+On the server, as root:
+
 ```sh
-$ cargo loco start
-Finished dev [unoptimized + debuginfo] target(s) in 21.63s
-    Running `target/debug/myapp start`
-
-    :
-    :
-    :
-
-controller/app_routes.rs:203: [Middleware] Adding log trace id
-
-                      ▄     ▀
-                                 ▀  ▄
-                  ▄       ▀     ▄  ▄ ▄▀
-                                    ▄ ▀▄▄
-                        ▄     ▀    ▀  ▀▄▀█▄
-                                          ▀█▄
-▄▄▄▄▄▄▄  ▄▄▄▄▄▄▄▄▄   ▄▄▄▄▄▄▄▄▄▄▄ ▄▄▄▄▄▄▄▄▄ ▀▀█
- ██████  █████   ███ █████   ███ █████   ███ ▀█
- ██████  █████   ███ █████   ▀▀▀ █████   ███ ▄█▄
- ██████  █████   ███ █████       █████   ███ ████▄
- ██████  █████   ███ █████   ▄▄▄ █████   ███ █████
- ██████  █████   ███  ████   ███ █████   ███ ████▀
-   ▀▀▀██▄ ▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀▀▀▀▀▀▀ ██▀
-       ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                https://loco.rs
-
-environment: development
-   database: automigrate
-     logger: debug
-compilation: debug
-      modes: server
-
-listening on http://localhost:5150
+curl -LO https://github.com/candidosales/tatu/releases/latest/download/tatu-x86_64.tar.gz
+curl -LO https://github.com/candidosales/tatu/releases/latest/download/tatu-x86_64.tar.gz.sha256
+sha256sum -c tatu-x86_64.tar.gz.sha256
+tar xzf tatu-x86_64.tar.gz && cd tatu && ./deploy/install.sh
 ```
 
-## Full Stack Serving
+The installer creates a `tatu` system user, installs Caddy and the systemd units, and stops to ask for two values in `/srv/tatu/tatu.env`:
 
-You can check your [configuration](config/development.yaml) to pick either frontend setup or server-side rendered template, and activate the relevant configuration sections.
+```sh
+TATU_HOOKS_SITE=hooks.example.com            # public hostname for webhooks; point its DNS here
+TATU_CADDY_GLOBAL="email you@example.com"    # Let's Encrypt contact
+```
 
+Then start it and create your user:
 
-## Getting help
+```sh
+systemctl start tatu
+tatu task user:create email:you@example.com name:You password:...
+```
 
-Check out [a quick tour](https://loco.rs/docs/tutorials/the-tour/) or [build your first app](https://loco.rs/docs/tutorials/your-first-app/).
+From your machine, open the tunnel and visit <http://localhost:5150>. The first sign-in shows a QR code for your authenticator app.
+
+```sh
+ssh -L 5150:127.0.0.1:5150 root@your-server
+```
+
+To upgrade, download the new release and run `./deploy/install.sh` again. It is idempotent. Moving from Dokploy? Follow the [migration runbook](PLAN.md#migration-runbook).
+
+## Configuration
+
+`/srv/tatu/tatu.env`, mode 0600, read by systemd. The installer fills in the paths and a random session secret.
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `TATU_HOOKS_SITE` | required | Public hostname Caddy serves `/hooks/*` on |
+| `TATU_CADDY_GLOBAL` | `""` | Caddy global options, usually `email you@example.com` |
+| `TATU_SESSION_SECRET` | generated | Signs session cookies; at least 32 random bytes |
+| `HOST` | required | Panel URL, `http://127.0.0.1:5150` |
+| `DATABASE_URL` | required | SQLite file, `sqlite:///srv/tatu/tatu.sqlite?mode=rwc` |
+| `PORT` | `5150` | Panel port |
+| `BINDING` | `127.0.0.1` | Panel address; keep it local |
+| `TATU_WEB_DIR` | `frontend/dist` | Built frontend |
+| `TATU_APPS_DIR` | `/srv/tatu/apps` | One checkout per app |
+| `TATU_LOGS_DIR` | `/srv/tatu/logs` | Deploy logs |
+| `TATU_ENV_DIR` | `/srv/tatu/env` | Per-app `.env` files |
+| `TATU_KEYS_DIR` | `/srv/tatu/keys` | Per-app deploy keys |
+| `TATU_CADDYFILE` | `/srv/tatu/Caddyfile` | Caddyfile Tatu writes |
+| `TATU_ROOT_SOCKET` | `/run/tatu-root.sock` | Root helper socket |
+| `LOG_LEVEL` | `info` | Server log level |
+
+## CLI
+
+`tatu` on the server runs as the `tatu` user with the production environment.
+
+| Command | What it does |
+| :--- | :--- |
+| `tatu task user:create email:… name:… password:…` | Create the panel user |
+| `tatu task user:totp_reset email:…` | Lost phone: next sign-in enrolls a new authenticator |
+| `tatu task deploy slug:…` | Deploy an app from the shell |
+| `tatu task caddy:sync` | Rebuild the Caddyfile from the apps table |
+
+## Development
+
+```sh
+cargo loco start                          # backend on :5150
+cd frontend && pnpm install && pnpm dev   # UI, proxies /api to the backend
+```
+
+Before a change is done:
+
+```sh
+cargo fmt --all
+cargo clippy --all-targets -- -D warnings
+cargo test
+cd frontend && npx vp check
+```
+
+End-to-end suites in `e2e/` run against real Docker and Caddy and leave logs and screenshots in `e2e/artifacts/`.
+
+## Out of scope
+
+One server, one user. No backups, cron jobs, metrics, teams or multi-server clusters. Tatu deploys Compose apps and keeps the server tidy; everything else stays in your Compose files.
+
+Built with [Loco](https://loco.rs), React, TanStack Router, Tailwind and Caddy.
