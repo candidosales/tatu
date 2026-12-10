@@ -19,6 +19,5 @@ browser_signin() {
   agent-browser wait 'input[name=code]' >/dev/null
   agent-browser get text 'p.font-mono' | tr -d ' ' >"$WORK/browser.secret"
   agent-browser fill 'input[name=code]' "$(python3 "$(dirname "${BASH_SOURCE[0]}")/totp.py" "$(cat "$WORK/browser.secret")")" >/dev/null
-  agent-browser press Enter >/dev/null
   agent-browser wait --fn "location.pathname === '/'" >/dev/null
 }

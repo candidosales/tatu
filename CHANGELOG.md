@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-10
+
+### Changed
+
+- Two-step setup labels the key under the QR code, explains it restores access on a new phone, and adds a Copy button.
+- The code field is six boxes and submits on the sixth digit; paste and one-time-code autofill still work.
+
 ## [0.5.0] - 2026-12-10
 
 ### Added

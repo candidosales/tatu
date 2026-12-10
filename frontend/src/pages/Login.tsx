@@ -2,7 +2,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { api, HttpError, json } from '../api'
 import { t } from '../i18n'
-import { Button, Input } from '../ui/kit'
+import { Button, Copy, Input } from '../ui/kit'
 
 /** After the password: a code from the app, or on first sign-in a QR code to add Tatu to it. */
 type Step = { step: 'password' } | { step: 'code' } | { step: 'enroll'; qr: string; secret: string }
@@ -12,12 +12,15 @@ export function Login() {
   const [step, setStep] = useState<Step>({ step: 'password' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [digits, setDigits] = useState('')
+  const [focused, setFocused] = useState(false)
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = Object.fromEntries(new FormData(e.currentTarget))
     setBusy(true)
     setError('')
+    setDigits('')
     try {
       if (step.step === 'password') {
         setStep(await api('/api/session', { method: 'POST', ...json(form) }).then((r) => r.json()))
@@ -40,18 +43,37 @@ export function Login() {
     }
   }
 
+  // One real input (keeps paste and one-time-code autofill) drawn as six boxes; the sixth digit submits.
   const code = (
-    <Input
-      key={step.step}
-      name="code"
-      inputMode="numeric"
-      autoComplete="one-time-code"
-      pattern="[0-9]{6}"
-      maxLength={6}
-      className="font-mono text-lg tracking-[0.4em]"
-      required
-      autoFocus
-    />
+    <div className="relative flex gap-2">
+      {Array.from({ length: 6 }, (_, i) => (
+        <span
+          key={i}
+          className={`flex-1 h-12 rounded-lg bg-white grid place-items-center font-mono text-lg ${focused && i === Math.min(digits.length, 5) ? 'ring-2 ring-ink' : `ring-1 ${error ? 'ring-bad' : 'ring-line'}`}`}
+        >
+          {digits[i]}
+        </span>
+      ))}
+      <input
+        key={step.step}
+        name="code"
+        value={digits}
+        onChange={(e) => {
+          const v = e.target.value.replace(/\D/g, '').slice(0, 6)
+          setDigits(v)
+          if (v.length === 6) e.target.form?.requestSubmit()
+        }}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9]{6}"
+        aria-label={t.login.code}
+        className="absolute inset-0 w-full bg-transparent text-transparent caret-transparent outline-none cursor-text"
+        required
+        autoFocus
+      />
+    </div>
   )
 
   return (
@@ -95,9 +117,16 @@ export function Login() {
                 alt=""
                 className="size-44 bg-white p-2 rounded-xl ring-1 ring-line"
               />
-              <p className="font-mono text-xs select-all">
-                {step.secret.match(/.{4}/g)?.join(' ')}
-              </p>
+              <div className="rounded-xl bg-white ring-1 ring-line p-3 space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-muted mr-auto">{t.login.key}</span>
+                  <Copy text={step.secret} />
+                </div>
+                <p className="font-mono text-sm select-all">
+                  {step.secret.match(/.{4}/g)?.join(' ')}
+                </p>
+                <p className="text-xs text-muted">{t.login.keepKey}</p>
+              </div>
               {code}
             </>
           )}

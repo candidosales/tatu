@@ -32,6 +32,8 @@ const pt = {
     enroll: 'Duas etapas',
     activate: 'Ativar e entrar',
     back: 'voltar',
+    key: 'Chave da conta',
+    keepKey: 'Guarde esta chave. Com ela você recupera o acesso se trocar ou perder o celular.',
   },
   account: {
     title: 'Conta',
@@ -315,6 +317,8 @@ const en: typeof pt = {
     enroll: 'Two-step sign-in',
     activate: 'Turn on and sign in',
     back: 'back',
+    key: 'Account key',
+    keepKey: 'Save this key. It restores access if you change or lose your phone.',
   },
   account: {
     title: 'Account',

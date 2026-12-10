@@ -57,17 +57,16 @@ agent-browser fill 'input[type=password]' $PW >/dev/null
 agent-browser press Enter >/dev/null
 agent-browser wait 'input[name=code]' >/dev/null
 agent-browser screenshot "$ART/enroll.png" >/dev/null
+agent-browser get text body | grep -q 'Guarde esta chave' && pass "key labelled for safekeeping" || fail "key not explained"
 [[ $(agent-browser eval "document.querySelector('img').src.slice(0, 26)") == *"data:image/svg+xml;base64"* ]] \
   && pass "QR code shown" || fail "no QR code"
 SECRET=$(agent-browser get text 'p.font-mono' | tr -d ' ')
 [[ $SECRET =~ ^[A-Z2-7]{32}$ ]] && pass "secret shown" || fail "secret: $SECRET"
 agent-browser fill 'input[name=code]' 000000 >/dev/null
-agent-browser press Enter >/dev/null
 agent-browser wait --text 'Código inválido' >/dev/null
 agent-browser screenshot "$ART/enroll-wrong.png" >/dev/null
 pass "wrong code says so"
 agent-browser fill 'input[name=code]' "$(totp)" >/dev/null
-agent-browser press Enter >/dev/null
 agent-browser wait --fn "location.pathname === '/'" >/dev/null
 agent-browser screenshot "$ART/signed-in.png" >/dev/null
 pass "enrolled and signed in"
