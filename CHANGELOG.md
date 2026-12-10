@@ -4,6 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-10
+
+### Fixed
+
+- A deploy whose containers exit or crash-loop after start is now marked failed instead of success.
+
+### Added
+
+- A failed deploy rolls back to the last successful commit and brings it up again; the deploy log says whether the rollback worked.
+
 ## [0.6.1] - 2026-12-10
 
 ### Changed

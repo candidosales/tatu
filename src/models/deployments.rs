@@ -200,6 +200,7 @@ impl Model {
     ///
     /// # Errors
     /// On database errors or when the log file cannot be created.
+    #[allow(clippy::too_many_lines)] // one deploy, step by step: deploy, crash check, rollback
     pub async fn run(db: &DatabaseConnection, settings: &Settings, id: i64) -> Result<Self> {
         let _guard = DEPLOY_LOCK.lock().await;
         let deployment = Self::find_by_id(db, id).await?;
@@ -236,7 +237,7 @@ impl Model {
         } else {
             vec![vec!["git", "clone", "--branch", branch, "--", repo, &dir]]
         };
-        steps.push(vec![
+        let compose_up = vec![
             "docker",
             "compose",
             "--project-directory",
@@ -249,7 +250,12 @@ impl Model {
             "-d",
             "--build",
             "--remove-orphans",
-        ]);
+            // Fails when a container exits or turns unhealthy instead of staying up.
+            "--wait",
+            "--wait-timeout",
+            "60",
+        ];
+        steps.push(compose_up.clone());
 
         let ssh = crate::data::keys::git_ssh(settings, slug);
         let git_env = match crate::data::github::git_env_for(db, settings, &app).await {
@@ -263,28 +269,42 @@ impl Model {
             }
         };
 
-        let mut ok = true;
-        for argv in &steps {
-            writeln!(&log, "$ {}", argv.join(" "))?;
-            let mut cmd = tokio::process::Command::new(argv[0]);
-            if argv[0] == "git" {
-                cmd.env("GIT_SSH_COMMAND", &ssh)
-                    .envs(git_env.iter().cloned());
-            }
-            let status = cmd
-                .args(&argv[1..])
-                .stdin(std::process::Stdio::null())
-                .stdout(log.try_clone()?)
-                .stderr(log.try_clone()?)
-                .status()
-                .await;
-            if !matches!(status, Ok(s) if s.success()) {
-                match &status {
-                    Ok(s) => writeln!(&log, "step failed: {s}")?,
-                    Err(e) => writeln!(&log, "step failed: {e}")?,
+        let run_steps = async |steps: &[Vec<&str>]| -> Result<bool> {
+            for argv in steps {
+                writeln!(&log, "$ {}", argv.join(" "))?;
+                let mut cmd = tokio::process::Command::new(argv[0]);
+                if argv[0] == "git" {
+                    cmd.env("GIT_SSH_COMMAND", &ssh)
+                        .envs(git_env.iter().cloned());
                 }
-                ok = false;
-                break;
+                let status = cmd
+                    .args(&argv[1..])
+                    .stdin(std::process::Stdio::null())
+                    .stdout(log.try_clone()?)
+                    .stderr(log.try_clone()?)
+                    .status()
+                    .await;
+                if !matches!(status, Ok(s) if s.success()) {
+                    match &status {
+                        Ok(s) => writeln!(&log, "step failed: {s}")?,
+                        Err(e) => writeln!(&log, "step failed: {e}")?,
+                    }
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        };
+        let mut ok = run_steps(&steps).await?;
+        if ok {
+            // `--wait` passes a crash loop that is up at that instant: give it time to crash.
+            let before = containers(&dir, slug).await;
+            tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+            for (name, restarts, status, code) in containers(&dir, slug).await {
+                let restarted = before.iter().any(|(n, r, ..)| *n == name && *r < restarts);
+                if restarted || (status == "exited" && code != "0") {
+                    writeln!(&log, "{name} crashed after start: {status} (exit {code})")?;
+                    ok = false;
+                }
             }
         }
 
@@ -298,9 +318,81 @@ impl Model {
             .filter(|o| o.status.success())
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
 
+        if !ok {
+            let last_good = deployments::Entity::find()
+                .filter(deployments::Column::AppId.eq(app.id))
+                .filter(deployments::Column::Status.eq(SUCCESS))
+                .filter(deployments::Column::Commit.is_not_null())
+                .order_by_desc(deployments::Column::Id)
+                .one(db)
+                .await?
+                .and_then(|d| d.commit);
+            if let Some(good) = last_good {
+                let short = &good[..good.len().min(7)];
+                writeln!(&log, "rolling back to {short}")?;
+                let rollback = vec![
+                    vec!["git", "-C", &dir, "reset", "--hard", &good],
+                    compose_up,
+                ];
+                let back = run_steps(&rollback).await?;
+                writeln!(
+                    &log,
+                    "rollback to {short}: {}",
+                    if back { "ok" } else { "failed" }
+                )?;
+            }
+        }
+
         Ok(deployment
             .into_active_model()
             .finish(db, ok, commit)
             .await?)
     }
+}
+
+/// `(service, restart count, status, exit code)` of each container of the app.
+async fn containers(dir: &str, slug: &str) -> Vec<(String, u64, String, String)> {
+    let Ok(ids) = tokio::process::Command::new("docker")
+        .args([
+            "compose",
+            "--project-directory",
+            dir,
+            "-p",
+            slug,
+            "ps",
+            "-aq",
+        ])
+        .output()
+        .await
+    else {
+        return vec![];
+    };
+    let ids = String::from_utf8_lossy(&ids.stdout);
+    if ids.trim().is_empty() {
+        return vec![];
+    }
+    let Ok(out) = tokio::process::Command::new("docker")
+        .args([
+            "inspect",
+            "--format",
+            r#"{{index .Config.Labels "com.docker.compose.service"}} {{.RestartCount}} {{.State.Status}} {{.State.ExitCode}}"#,
+        ])
+        .args(ids.split_whitespace())
+        .output()
+        .await
+    else {
+        return vec![];
+    };
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|l| {
+            let mut f = l.split(' ');
+            Some((
+                f.next()?.to_string(),
+                f.next()?.parse().ok()?,
+                f.next()?.to_string(),
+                f.next()?.to_string(),
+            ))
+        })
+        .collect()
 }
