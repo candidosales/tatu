@@ -7,7 +7,11 @@ import { Button, Copy, Dot, Square } from '../ui/kit'
 
 export function Apps() {
   const navigate = useNavigate()
-  const { data: apps } = useQuery({ queryKey: ['apps'], queryFn: fetchApps, refetchInterval: 5000 })
+  const { data: apps } = useQuery({
+    queryKey: ['apps'],
+    queryFn: fetchApps,
+    refetchInterval: 5000,
+  })
 
   async function signOut() {
     await api('/api/session', { method: 'DELETE' })
@@ -85,7 +89,7 @@ function AppCard({ app }: { app: App }) {
           Deploy
         </Button>
       </div>
-      {active && <LiveLog id={last.id} className="mx-5 mb-4 max-h-64" />}
+      {active && <LiveLog url={`/api/deployments/${last.id}/log`} className="mx-5 mb-4 max-h-64" />}
       {app.deployments.length > 0 && (
         <div className="px-5 pb-4 flex gap-1.5 items-center text-xs text-muted">
           {app.deployments.slice(0, 10).map((d) => (

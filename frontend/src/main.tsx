@@ -9,22 +9,39 @@ import {
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import { AppPage, Deploys, Domain, Env, GitHub } from './pages/AppPage'
+import { AppPage, Deploys, Domain, Env, GitHub, Logs } from './pages/AppPage'
 import { Apps } from './pages/Apps'
 import { Login } from './pages/Login'
 import { NewApp } from './pages/NewApp'
 
 const root = createRootRoute({ component: Outlet })
-const app = createRoute({ getParentRoute: () => root, path: '/apps/$slug', component: AppPage })
+const app = createRoute({
+  getParentRoute: () => root,
+  path: '/apps/$slug',
+  component: AppPage,
+})
 const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: '/', component: Apps }),
   createRoute({ getParentRoute: () => root, path: '/login', component: Login }),
   createRoute({ getParentRoute: () => root, path: '/novo', component: NewApp }),
   app.addChildren([
     createRoute({ getParentRoute: () => app, path: '/', component: Deploys }),
-    createRoute({ getParentRoute: () => app, path: '/variaveis', component: Env }),
-    createRoute({ getParentRoute: () => app, path: '/dominio', component: Domain }),
-    createRoute({ getParentRoute: () => app, path: '/github', component: GitHub }),
+    createRoute({ getParentRoute: () => app, path: '/logs', component: Logs }),
+    createRoute({
+      getParentRoute: () => app,
+      path: '/variaveis',
+      component: Env,
+    }),
+    createRoute({
+      getParentRoute: () => app,
+      path: '/dominio',
+      component: Domain,
+    }),
+    createRoute({
+      getParentRoute: () => app,
+      path: '/github',
+      component: GitHub,
+    }),
   ]),
 ])
 const router = createRouter({ routeTree })

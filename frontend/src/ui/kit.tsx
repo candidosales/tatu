@@ -42,15 +42,35 @@ export function Square({ status }: { status: string }) {
   return <span className={`size-3 rounded-sm ${color}`} />
 }
 
-export function Copy({ text }: { text: string }) {
+export function Copy({ text }: { text: string | (() => Promise<string>) }) {
   const [done, setDone] = useState(false)
   return (
     <button
       type="button"
-      onClick={() => navigator.clipboard.writeText(text).then(() => setDone(true))}
+      onClick={async () => {
+        await navigator.clipboard.writeText(typeof text === 'string' ? text : await text())
+        setDone(true)
+      }}
       className="shrink-0 px-3.5 py-1.5 rounded-full ring-1 ring-[#d8cdbb] text-xs cursor-pointer hover:bg-white"
     >
       {done ? 'Copiado' : 'Copiar'}
     </button>
   )
 }
+
+export const Eye = ({ open, onClick }: { open: boolean; onClick: () => void }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-label={open ? 'Esconder' : 'Mostrar'}
+    className="shrink-0 grid place-items-center size-8 rounded-full ring-1 ring-[#d8cdbb] cursor-pointer hover:bg-white"
+  >
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+      {open && <path d="M3 3l18 18" />}
+    </svg>
+  </button>
+)
+
+export const MASK = '••••••••••••••••'

@@ -5,7 +5,8 @@ use axum::{
     response::sse::{Event, KeepAlive, Sse},
 };
 use loco_rs::prelude::*;
-use tokio::io::{AsyncReadExt, AsyncSeekExt};
+use futures_util::StreamExt;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncSeekExt};
 
 use crate::{
     data::{caddy, keys, server, settings::Settings},
@@ -100,6 +101,49 @@ async fn secret_create(
     let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
     let app = app.rotate_secret(&ctx.db).await?;
     format::json(serde_json::json!({ "webhook_secret": app.webhook_secret }))
+}
+
+/// The current webhook secret, fetched only when the user clicks to reveal it.
+#[debug_handler]
+async fn secret_show(
+    _: Signed,
+    State(ctx): State<AppContext>,
+    Path(slug): Path<String>,
+) -> Result<Response> {
+    let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
+    format::json(serde_json::json!({ "webhook_secret": app.webhook_secret }))
+}
+
+/// Streams the app's container output: the last 300 lines, then follows.
+/// Closing the page drops the stream, which kills `docker compose logs`.
+#[debug_handler]
+async fn app_logs(
+    _: Signed,
+    State(ctx): State<AppContext>,
+    Path(slug): Path<String>,
+) -> Result<Response> {
+    let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
+    let mut child = tokio::process::Command::new("docker")
+        .args(["compose", "-p", &app.slug, "logs", "--follow", "--tail", "300", "--no-color"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()?;
+    let lines = |r: Box<dyn tokio::io::AsyncRead + Send + Unpin>| {
+        futures_util::stream::unfold(tokio::io::BufReader::new(r).lines(), |mut l| async move {
+            l.next_line().await.ok().flatten().map(|s| (s, l))
+        })
+    };
+    let out = lines(Box::new(child.stdout.take().expect("piped")));
+    let err = lines(Box::new(child.stderr.take().expect("piped")));
+    let stream = futures_util::stream::select(out, err).map(move |line| {
+        let _alive = &child;
+        Event::default().json_data(line + "\n").map_err(|e| Error::string(&e.to_string()))
+    });
+    Ok(Sse::new(stream)
+        .keep_alive(KeepAlive::default())
+        .into_response())
 }
 
 #[debug_handler]
@@ -272,7 +316,9 @@ pub fn routes() -> Routes {
         .add("/apps/{slug}/key", get(key_show))
         .add("/apps/{slug}/key", post(key_create))
         .add("/apps/{slug}/check", post(clone_check))
+        .add("/apps/{slug}/secret", get(secret_show))
         .add("/apps/{slug}/secret", post(secret_create))
+        .add("/apps/{slug}/logs", get(app_logs))
         .add("/server", get(server_checks))
         .add("/deployments/{id}/log", get(log))
 }

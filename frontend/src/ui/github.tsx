@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, type CloneCheck, type Key } from '../api'
-import { Button, Copy } from './kit'
+import { useState } from 'react'
+import { ago, api, type App, type CloneCheck, type Key } from '../api'
+import { Button, Copy, Eye, MASK } from './kit'
 
 /** `https://github.com/owner/repo` for a GitHub remote, else null. */
 export function githubRepo(url: string): string | null {
@@ -8,28 +9,17 @@ export function githubRepo(url: string): string | null {
   return m ? `https://github.com/${m[1]}` : null
 }
 
-export const Step = ({ n, children }: { n: number; children: React.ReactNode }) => (
+/** Numbered step; green ✓ once done, amber ring while waiting. */
+const Step = ({ done, children }: { done: boolean; children: React.ReactNode }) => (
   <div className="flex items-center gap-3">
-    <span className="size-6 shrink-0 rounded-full bg-ink text-sand grid place-items-center text-xs">
-      {n}
-    </span>
-    {children}
-  </div>
-)
-
-export const Field = ({ label, value, dark }: { label: string; value: string; dark?: boolean }) => (
-  <div>
-    <div className="flex items-end gap-3 text-xs text-muted">
-      {label}
-      <span className="ml-auto">
-        <Copy text={value} />
+    {done ? (
+      <span className="size-6 shrink-0 rounded-full bg-ok text-white grid place-items-center text-xs">
+        ✓
       </span>
-    </div>
-    <div
-      className={`mt-2 rounded-xl p-3 font-mono text-xs break-all ${dark ? 'bg-term text-term-text' : 'bg-white ring-1 ring-line'}`}
-    >
-      {value}
-    </div>
+    ) : (
+      <span className="size-6 shrink-0 rounded-full ring-2 ring-run" />
+    )}
+    {children}
   </div>
 )
 
@@ -45,14 +35,17 @@ export function CloneTest({
   slug,
   repo,
   ghost,
+  onOk,
 }: {
   slug: string
   repo: string | null
   ghost?: boolean
+  onOk?: () => void
 }) {
   const test = useMutation({
     mutationFn: (): Promise<CloneCheck> =>
       api(`/api/apps/${slug}/check`, { method: 'POST' }).then((r) => r.json()),
+    onSuccess: (r) => r.ok && onOk?.(),
   })
   const r = test.data
   return (
@@ -94,4 +87,176 @@ export function useRotate<T>(path: string, invalidate: string[]) {
     mutationFn: (): Promise<T> => api(path, { method: 'POST' }).then((r) => r.json()),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: invalidate }),
   })
+}
+
+/** One field of a GitHub form, under the label GitHub prints next to it. */
+const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div className="grid grid-cols-[8.5rem_1fr] gap-4 items-center py-3">
+    <span className="text-xs font-medium">{label}</span>
+    <div className="flex items-center gap-2 min-w-0">{children}</div>
+  </div>
+)
+
+const Value = ({ children, dark }: { children: React.ReactNode; dark?: boolean }) => (
+  <div
+    className={`flex-1 min-w-0 rounded-lg px-3 py-2 font-mono text-xs break-all ${dark ? 'bg-term text-term-text max-h-20 overflow-auto' : 'bg-sand ring-1 ring-line'}`}
+  >
+    {children}
+  </div>
+)
+
+const Default = ({ children }: { children: React.ReactNode }) => (
+  <span className="text-xs text-muted">{children}</span>
+)
+
+const Card = ({
+  done,
+  title,
+  href,
+  aside,
+  children,
+}: {
+  done: boolean
+  title: string
+  href: string | null
+  aside?: React.ReactNode
+  children: React.ReactNode
+}) => (
+  <section className="rounded-2xl bg-white ring-1 ring-line">
+    <header className="px-5 py-4 border-b border-line">
+      <Step done={done}>
+        {href ? (
+          <a
+            href={href}
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium underline underline-offset-4 decoration-line hover:decoration-ink"
+          >
+            {title} ↗
+          </a>
+        ) : (
+          <span className="font-medium">{title}</span>
+        )}
+        <span className="ml-auto">{aside}</span>
+      </Step>
+    </header>
+    <div className="px-5 divide-y divide-line">{children}</div>
+  </section>
+)
+
+/** GitHub's "Add deploy key" form, field by field. */
+export function DeployKeyForm({ app }: { app: App }) {
+  const { data: key } = useKey(app.slug)
+  const newKey = useRotate(`/api/apps/${app.slug}/key`, ['key', app.slug])
+  const repo = githubRepo(app.repo_url)
+  const [tested, setTested] = useState(false)
+  const cloned = tested || app.deployments.some((d) => d.status === 'success')
+  if (key && !key.public_key)
+    return (
+      <Card done title="Deploy key" href={null}>
+        <Row label="Repositório público">
+          <Default>não precisa de chave.</Default>
+          <button
+            type="button"
+            onClick={() => newKey.mutate()}
+            className="ml-auto text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
+          >
+            Gerar chave
+          </button>
+        </Row>
+      </Card>
+    )
+  return (
+    <Card
+      done={cloned}
+      title="Deploy keys → Add deploy key"
+      href={repo && `${repo}/settings/keys/new`}
+      aside={
+        <button
+          type="button"
+          disabled={newKey.isPending}
+          onClick={() =>
+            window.confirm('A chave atual para de funcionar. Trocar?') && newKey.mutate()
+          }
+          className="text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
+        >
+          Trocar chave
+        </button>
+      }
+    >
+      <Row label="Title">
+        <Value>tatu</Value>
+        <Copy text="tatu" />
+      </Row>
+      <Row label="Key">
+        <Value dark>{key?.public_key ?? '…'}</Value>
+        {key?.public_key && <Copy text={key.public_key} />}
+      </Row>
+      <Row label="Allow write access">
+        <Default>deixe desmarcado</Default>
+      </Row>
+      <div className="py-4">
+        <CloneTest slug={app.slug} repo={repo} ghost onOk={() => setTested(true)} />
+      </div>
+    </Card>
+  )
+}
+
+/** GitHub's "Add webhook" form, field by field. Only two fields need values. */
+export function WebhookForm({ app, secret: given }: { app: App; secret?: string }) {
+  const [secret, setSecret] = useState(given)
+  const [shown, setShown] = useState(false)
+  const rotate = useRotate<{ webhook_secret: string }>(`/api/apps/${app.slug}/secret`, ['apps'])
+  const load = async (): Promise<string> => {
+    if (secret) return secret
+    const b: { webhook_secret: string } = await api(`/api/apps/${app.slug}/secret`).then((r) =>
+      r.json(),
+    )
+    setSecret(b.webhook_secret)
+    return b.webhook_secret
+  }
+  const push = app.deployments.find((d) => d.trigger === 'push')
+  const repo = githubRepo(app.repo_url)
+
+  return (
+    <Card
+      done={!!push}
+      title="Webhooks → Add webhook"
+      href={repo && `${repo}/settings/hooks/new`}
+      aside={
+        <span className={`text-xs ${push ? 'text-ok' : 'text-run'}`}>
+          {push ? `último push ${ago(push.created_at)}` : 'aguardando o primeiro push'}
+        </span>
+      }
+    >
+      <Row label="Payload URL">
+        <Value>{app.webhook_url}</Value>
+        <Copy text={app.webhook_url} />
+      </Row>
+      <Row label="Content type">
+        <Default>qualquer um</Default>
+      </Row>
+      <Row label="Secret">
+        <Value>{shown && secret ? secret : MASK}</Value>
+        <Eye open={shown} onClick={async () => (shown || (await load()), setShown(!shown))} />
+        <Copy text={load} />
+      </Row>
+      <Row label="SSL, events, Active">
+        <Default>deixe o padrão</Default>
+        <button
+          type="button"
+          disabled={rotate.isPending}
+          onClick={() =>
+            window.confirm('Pushes com o secret atual passam a ser recusados. Gerar novo?') &&
+            rotate.mutate(undefined, {
+              onSuccess: (b) => (setSecret(b.webhook_secret), setShown(true)),
+            })
+          }
+          className="ml-auto text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
+        >
+          Trocar secret
+        </button>
+      </Row>
+    </Card>
+  )
 }

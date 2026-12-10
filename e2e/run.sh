@@ -39,7 +39,7 @@ echo "== build"
 echo "== fixture repo"
 git init -q -b main "$WORK/src"
 cat > "$WORK/src/Dockerfile" <<'DOCKER'
-FROM nginx:alpine
+FROM mirror.gcr.io/library/nginx:alpine
 COPY index.html /usr/share/nginx/html/index.html
 DOCKER
 cat > "$WORK/src/compose.yaml" <<COMPOSE
@@ -87,6 +87,14 @@ hook() { # hook <event> <body> [secret]
     -H "X-GitHub-Event: $1" -H "X-Hub-Signature-256: sha256=$sig" \
     -H 'Content-Type: application/json' --data-binary "$2" 2>/dev/null
 }
+hook_form() { # GitHub's default content type: the JSON goes in a `payload` field
+  local body sig
+  body="payload=$(jq -rn --arg p "$1" '$p|@uri')"
+  sig=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$SECRET" | awk '{print $NF}')
+  curl -s -o /dev/stderr -w '%{http_code}' -X POST "localhost:$PORT/hooks/$SLUG" \
+    -H "X-GitHub-Event: push" -H "X-Hub-Signature-256: sha256=$sig" \
+    -H 'Content-Type: application/x-www-form-urlencoded' --data-binary "$body" 2>/dev/null
+}
 wait_for() { # wait_for <text>
   for _ in $(seq 120); do [[ $(curl -s "localhost:$APP_PORT" || true) == "$1" ]] && return 0; sleep 1; done
   return 1
@@ -109,7 +117,7 @@ echo "== redeploy after push"
 echo v2 > "$WORK/src/index.html"
 git -C "$WORK/src" -c user.name=e2e -c user.email=e2e@tatu.test commit -qam v2
 git -C "$WORK/src" push -q "$WORK/repo.git" main
-[[ $(hook push '{"ref":"refs/heads/main"}') == 202 ]] && pass "push -> 202" || fail "push not 202"
+[[ $(hook_form '{"ref":"refs/heads/main"}') == 202 ]] && pass "form-encoded push -> 202" || fail "form-encoded push not 202"
 wait_for v2 && pass "v2 served" || fail "v2 not served"
 
 echo "== web API"
@@ -130,6 +138,10 @@ grep -q HttpOnly "$JAR" && pass "session cookie is HttpOnly" || fail "session co
   && pass "cross-site POST -> 403" || fail "cross-site POST not 403"
 curl -s -b "$JAR" "localhost:$PORT/api/apps" | grep -q "\"slug\":\"$SLUG\"" && pass "apps listed" || fail "apps not listed"
 curl -s -b "$JAR" "localhost:$PORT/api/apps" | grep -q "$SECRET" && fail "webhook secret listed" || pass "webhook secret not listed"
+[[ $(curl -s -b "$JAR" "localhost:$PORT/api/apps/$SLUG/secret") == "{\"webhook_secret\":\"$SECRET\"}" ]] \
+  && pass "secret revealed on request" || fail "secret not revealed"
+LOGS=$(curl -sN -b "$JAR" --max-time 5 "localhost:$PORT/api/apps/$SLUG/logs" || true)
+grep -q 'web-1' <<<"$LOGS" && pass "app logs streamed" || fail "app logs not streamed: $LOGS"
 [[ $(api PUT /api/apps/$SLUG/env -H 'Content-Type: text/plain' --data-binary 'GREETING=v3') == 204 ]] \
   && pass "env saved" || fail "env not saved"
 [[ $(curl -s -b "$JAR" "localhost:$PORT/api/apps/$SLUG/env") == GREETING=v3 ]] && pass "env read back" || fail "env read back"

@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { api, json, type App } from '../api'
-import { CloneTest, Field, githubRepo, Step, useKey } from '../ui/github'
+import { DeployKeyForm, WebhookForm } from '../ui/github'
 import { Button, Input } from '../ui/kit'
 
 export function NewApp() {
@@ -17,9 +17,10 @@ export function NewApp() {
     setError('')
     try {
       const form = Object.fromEntries(new FormData(e.currentTarget))
-      const app: App = await api('/api/apps', { method: 'POST', ...json(form) }).then((r) =>
-        r.json(),
-      )
+      const app: App = await api('/api/apps', {
+        method: 'POST',
+        ...json(form),
+      }).then((r) => r.json())
       setCreated(app)
       void queryClient.invalidateQueries({ queryKey: ['apps'] })
     } catch (err) {
@@ -31,7 +32,7 @@ export function NewApp() {
 
   const label = 'block text-xs text-muted'
   return (
-    <div className="max-w-xl mx-auto py-10 px-6">
+    <div className="max-w-2xl mx-auto py-10 px-6">
       <Link to="/" className="text-xs text-muted hover:text-ink">
         ← apps
       </Link>
@@ -81,45 +82,15 @@ export function NewApp() {
 
 /** Everything GitHub needs, in the order its settings pages ask for it. */
 function Connect({ app }: { app: App }) {
-  const { data: key } = useKey(app.slug)
-  const repo = githubRepo(app.repo_url)
   return (
     <>
-      <h1 className="font-serif text-3xl font-semibold mt-3">Conecte ao GitHub</h1>
-      <p className="mt-1 text-muted">
-        {repo ? (
-          <a
-            href={`${repo}/settings`}
-            target="_blank"
-            rel="noreferrer"
-            className="underline underline-offset-4 hover:text-ink"
-          >
-            {repo.replace('https://github.com/', '')} · Settings ↗
-          </a>
-        ) : (
-          app.repo_url
-        )}
-      </p>
-      <section className="mt-8 space-y-3">
-        <Step n={1}>
-          <h2 className="font-serif text-lg font-semibold">Deploy keys → Add deploy key</h2>
-        </Step>
-        {key?.public_key && (
-          <Field label="Key · sem marcar Allow write access" value={key.public_key} dark />
-        )}
-        <CloneTest slug={app.slug} repo={repo} />
-      </section>
-      <section className="mt-8 space-y-3">
-        <Step n={2}>
-          <h2 className="font-serif text-lg font-semibold">Webhooks → Add webhook</h2>
-        </Step>
-        <Field label="Payload URL" value={app.webhook_url} />
-        <Field label="Secret" value={app.webhook_secret ?? ''} />
-        <p className="text-xs text-bad">O segredo não aparece de novo.</p>
-        <p className="text-xs text-muted">Content type: application/json · Just the push event</p>
-      </section>
+      <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">Conecte ao GitHub</h1>
+      <div className="space-y-4">
+        <DeployKeyForm app={app} />
+        <WebhookForm app={app} secret={app.webhook_secret} />
+      </div>
       <div className="mt-10 flex justify-end">
-        <Link to="/apps/$slug/github" params={{ slug: app.slug }}>
+        <Link to="/apps/$slug" params={{ slug: app.slug }}>
           <Button>Ir para o app</Button>
         </Link>
       </div>

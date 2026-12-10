@@ -2,13 +2,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Outlet, useParams } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ago, api, deploy, fetchApps, isActive } from '../api'
-import { CloneTest, Field, githubRepo, Step, useKey, useRotate } from '../ui/github'
+import { DeployKeyForm, WebhookForm } from '../ui/github'
 import { LiveLog } from '../ui/LiveLog'
-import { Button, Dot, Input } from '../ui/kit'
+import { Button, Dot, Eye, Input, MASK } from '../ui/kit'
 
 export function useApp() {
   const { slug } = useParams({ strict: false }) as { slug: string }
-  const { data } = useQuery({ queryKey: ['apps'], queryFn: fetchApps, refetchInterval: 5000 })
+  const { data } = useQuery({
+    queryKey: ['apps'],
+    queryFn: fetchApps,
+    refetchInterval: 5000,
+  })
   return { slug, app: data?.find((a) => a.slug === slug) }
 }
 
@@ -51,6 +55,9 @@ export function AppPage() {
         >
           deploys
         </Link>
+        <Link to="/apps/$slug/logs" params={{ slug }} className={tab} activeProps={on}>
+          logs
+        </Link>
         <Link to="/apps/$slug/variaveis" params={{ slug }} className={tab} activeProps={on}>
           variáveis
         </Link>
@@ -77,7 +84,7 @@ export function Deploys() {
 
   return (
     <div className="space-y-4">
-      <LiveLog id={shown} className="max-h-[28rem] min-h-40" />
+      <LiveLog url={`/api/deployments/${shown}/log`} className="max-h-[28rem] min-h-40" />
       <ul className="rounded-2xl bg-white/60 ring-1 ring-line divide-y divide-line">
         {app.deployments.map((d) => (
           <li key={d.id}>
@@ -123,25 +130,60 @@ export function Env() {
     },
   })
 
+  const [shown, setShown] = useState(false)
+  const lines = value.split('\n').filter((l) => l.trim())
+
   return (
     <div>
-      <textarea
-        value={value}
-        onChange={(e) => setDraft(e.target.value)}
-        spellCheck={false}
-        rows={14}
-        placeholder="NOME=valor"
-        className="w-full font-mono text-xs leading-7 p-4 rounded-xl bg-term text-term-text outline-none"
-      />
+      <div className="flex items-center gap-3 mb-3">
+        <span className="text-xs text-muted">{lines.length} variáveis</span>
+        <span className="ml-auto">
+          <Eye open={shown} onClick={() => setShown(!shown)} />
+        </span>
+      </div>
+      {shown ? (
+        <textarea
+          value={value}
+          onChange={(e) => setDraft(e.target.value)}
+          spellCheck={false}
+          rows={14}
+          placeholder="NOME=valor"
+          autoFocus
+          className="w-full font-mono text-xs leading-7 p-4 rounded-xl bg-term text-term-text outline-none"
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setShown(true)}
+          className="w-full min-h-40 text-left font-mono text-xs leading-7 p-4 rounded-xl bg-term text-term-text cursor-pointer"
+        >
+          {lines.length ? (
+            lines.map((l, i) => {
+              const eq = l.indexOf('=')
+              return (
+                <div key={i} className="truncate">
+                  {l.startsWith('#') || eq < 0 ? l : `${l.slice(0, eq)}=${MASK}`}
+                </div>
+              )
+            })
+          ) : (
+            <span className="opacity-60">NOME=valor</span>
+          )}
+        </button>
+      )}
       {save.error && <p className="text-bad text-xs mt-2">{String(save.error.message)}</p>}
       <div className="mt-4 flex gap-2 justify-end items-center">
         {save.isSuccess && draft === undefined && (
           <span className="text-xs text-ok mr-2">salvo</span>
         )}
-        <Button ghost disabled={save.isPending} onClick={() => save.mutate(false)}>
+        <Button
+          ghost
+          disabled={save.isPending || draft === undefined}
+          onClick={() => save.mutate(false)}
+        >
           Salvar
         </Button>
-        <Button disabled={save.isPending} onClick={() => save.mutate(true)}>
+        <Button disabled={save.isPending || draft === undefined} onClick={() => save.mutate(true)}>
           Salvar e fazer deploy
         </Button>
       </div>
@@ -149,12 +191,20 @@ export function Env() {
   )
 }
 
-type DomainBody = { domain: string | null; port: number | null; https: boolean }
+type DomainBody = {
+  domain: string | null
+  port: number | null
+  https: boolean
+}
 
 export function Domain() {
   const { slug, app } = useApp()
   const queryClient = useQueryClient()
-  const [draft, setDraft] = useState<{ domain: string; port: string; https: boolean }>()
+  const [draft, setDraft] = useState<{
+    domain: string
+    port: string
+    https: boolean
+  }>()
   const save = useMutation({
     mutationFn: (body: DomainBody) =>
       api(`/api/apps/${slug}/domain`, {
@@ -180,7 +230,11 @@ export function Domain() {
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        save.mutate({ domain, port: Number(form.port) || null, https: form.https })
+        save.mutate({
+          domain,
+          port: Number(form.port) || null,
+          https: form.https,
+        })
       }}
     >
       <div className="grid grid-cols-[1fr_8rem] gap-3">
@@ -243,78 +297,17 @@ export function Domain() {
 }
 
 export function GitHub() {
-  const { slug, app } = useApp()
-  const { data: key } = useKey(slug)
-  const newKey = useRotate(`/api/apps/${slug}/key`, ['key', slug])
-  const newSecret = useRotate<{ webhook_secret: string }>(`/api/apps/${slug}/secret`, ['apps'])
+  const { app } = useApp()
   if (!app) return null
-  const push = app.deployments.find((d) => d.trigger === 'push')
-  const repo = githubRepo(app.repo_url)
-  const confirmed = (msg: string) => window.confirm(msg)
-
   return (
-    <ul className="rounded-2xl bg-white ring-1 ring-line divide-y divide-line">
-      <li className="p-5 space-y-3">
-        <Step n={1}>
-          <b className="font-medium">Deploy key</b>
-          {repo && (
-            <a
-              href={`${repo}/settings/keys`}
-              target="_blank"
-              rel="noreferrer"
-              className="text-xs text-muted underline underline-offset-4 hover:text-ink"
-            >
-              abrir no GitHub ↗
-            </a>
-          )}
-        </Step>
-        {key?.public_key ? (
-          <Field label="Chave pública" value={key.public_key} dark />
-        ) : (
-          <p className="text-xs text-muted">Sem chave. Repositórios públicos não precisam.</p>
-        )}
-        <div className="flex items-center gap-4">
-          <CloneTest slug={slug} repo={repo} ghost />
-          <button
-            type="button"
-            disabled={newKey.isPending}
-            onClick={() =>
-              (!key?.public_key || confirmed('A chave atual para de funcionar. Trocar?')) &&
-              newKey.mutate()
-            }
-            className="ml-auto shrink-0 text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
-          >
-            {key?.public_key ? 'Trocar chave' : 'Gerar chave'}
-          </button>
-        </div>
-      </li>
-      <li className="p-5 space-y-3">
-        <Step n={2}>
-          <b className="font-medium">Webhook</b>
-          <span className={`text-xs ${push ? 'text-ok' : 'text-run'}`}>
-            {push ? `último push ${ago(push.created_at)}` : 'nenhum push recebido ainda'}
-          </span>
-        </Step>
-        <Field label="Payload URL" value={app.webhook_url} />
-        {newSecret.data ? (
-          <>
-            <Field label="Novo secret" value={newSecret.data.webhook_secret} />
-            <p className="text-xs text-bad">Cole no GitHub agora. Não aparece de novo.</p>
-          </>
-        ) : (
-          <button
-            type="button"
-            disabled={newSecret.isPending}
-            onClick={() =>
-              confirmed('Pushes com o segredo atual passam a ser recusados. Gerar novo?') &&
-              newSecret.mutate()
-            }
-            className="text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
-          >
-            Gerar novo segredo
-          </button>
-        )}
-      </li>
-    </ul>
+    <div className="space-y-4">
+      <DeployKeyForm app={app} />
+      <WebhookForm app={app} />
+    </div>
   )
+}
+
+export function Logs() {
+  const { slug } = useApp()
+  return <LiveLog url={`/api/apps/${slug}/logs`} className="h-[32rem]" />
 }

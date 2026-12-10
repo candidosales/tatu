@@ -4,8 +4,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+
+- Logs tab per app: the containers' output, last 300 lines then live. Selecting text in any log copies it.
+- The webhook secret and env values stay hidden until the eye button reveals them; env names stay visible.
+- The GitHub tab lists each field in the order GitHub's "Add deploy key" and "Add webhook" forms ask for it, and marks each step ✓ once the clone test passes or the first push arrives.
+
 ### Fixed
 
+- Webhooks sent with GitHub's default content type (`application/x-www-form-urlencoded`) deploy instead of failing with 400.
 - A failed deploy step logs `step failed: exit status: 1` instead of a Rust debug dump.
 
 ## [0.1.1] - 2026-12-10

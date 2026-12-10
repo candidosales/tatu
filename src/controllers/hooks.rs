@@ -45,7 +45,18 @@ async fn github(
         Some("push") => {}
         _ => return format::json(serde_json::json!({ "ignored": "event" })),
     }
-    let push: Push = serde_json::from_slice(&body).map_err(|_| Error::BadRequest(String::new()))?;
+    // GitHub defaults to form encoding: the JSON then sits in a `payload` field.
+    let form = headers
+        .get("content-type")
+        .is_some_and(|v| v.as_bytes().starts_with(b"application/x-www-form-urlencoded"));
+    let json = if form {
+        form_urlencoded::parse(&body)
+            .find(|(k, _)| k == "payload")
+            .map_or_else(Vec::new, |(_, v)| v.into_owned().into_bytes())
+    } else {
+        body.to_vec()
+    };
+    let push: Push = serde_json::from_slice(&json).map_err(|_| Error::BadRequest(String::new()))?;
     if push.git_ref != format!("refs/heads/{}", app.branch) {
         return format::json(serde_json::json!({ "ignored": "branch" }));
     }
