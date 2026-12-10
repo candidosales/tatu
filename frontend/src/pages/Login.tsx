@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { api, HttpError, json } from '../api'
+import art from '../assets/login.webp'
 import { t } from '../i18n'
 import { Button, Copy, Input } from '../ui/kit'
 
@@ -78,8 +79,9 @@ export function Login() {
 
   return (
     <div className="min-h-screen grid md:grid-cols-2">
-      <div className="bg-ink text-sand flex items-end p-12">
-        <h1 className="font-serif text-7xl font-semibold">tatu</h1>
+      <div className="relative min-h-64 overflow-hidden flex items-end p-12">
+        <img src={art} alt="" className="absolute inset-0 size-full object-cover object-top" />
+        <h1 className="relative font-serif text-7xl font-semibold">tatu</h1>
       </div>
       <div className="flex items-center justify-center p-6">
         <form onSubmit={submit} className="w-80 space-y-3">

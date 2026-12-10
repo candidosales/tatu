@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-10
+
+### Changed
+
+- Sign-in page shows a colored-pencil illustration of the armadillo flying kites over the cerrado.
+
 ## [0.6.2] - 2026-12-10
 
 ### Fixed

@@ -59,7 +59,14 @@ tour() { # lang, words that must not appear
 
 echo "== sign in"
 agent-browser open "$URL/login" >/dev/null
+agent-browser set viewport 390 844 >/dev/null
+sleep 1.5
+agent-browser screenshot "$ART/login-mobile.png" >/dev/null
 agent-browser set viewport 1280 1000 >/dev/null
+sleep 1
+agent-browser screenshot "$ART/login.png" >/dev/null
+[[ $(agent-browser eval 'document.querySelector("img").naturalWidth') -gt 0 ]] \
+  && pass "login art loaded" || fail "login art missing"
 . "$ROOT/e2e/signin.sh"
 browser_signin "$URL" e2e@tatu.test i18n-pass-123
 
