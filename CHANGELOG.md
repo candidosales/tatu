@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added
 
+- Saving a domain while another program holds ports 80/443 says so, instead of showing Caddy's raw error.
 - A failed clone test links straight to the repo's "Add deploy key" page on GitHub.
 
 ### Fixed

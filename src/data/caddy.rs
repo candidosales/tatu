@@ -65,7 +65,14 @@ pub async fn apply(settings: &Settings, text: &str) -> Result<()> {
         .await;
     let failure = match out {
         Ok(o) if o.status.success() => None,
-        Ok(o) => Some(error_message(&String::from_utf8_lossy(&o.stderr))),
+        Ok(o) => {
+            let err = String::from_utf8_lossy(&o.stderr);
+            Some(if err.contains("address already in use") {
+                "as portas 80/443 já estão em uso por outro programa (o Traefik do Dokploy?). Pare-o e salve de novo.".into()
+            } else {
+                error_message(&err)
+            })
+        }
         Err(e) => Some(format!("could not run caddy: {e}")),
     };
     if let Some(msg) = failure {
