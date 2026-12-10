@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end: signed GitHub webhook -> git clone/fetch -> docker compose up,
 # then the web API: session sign-in, CSRF, .env editing, manual deploy, live log,
-# and domains through a real Caddy. Needs git, docker, caddy, curl, openssl. Writes e2e/artifacts/<timestamp>.log.
+# domains through a real Caddy, deploy keys, secret rotation and server checks. Needs git, docker, caddy, curl, openssl. Writes e2e/artifacts/<timestamp>.log.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -17,13 +17,14 @@ exec > >(tee "$ART") 2>&1
 export LOCO_ENV=development
 export PORT DATABASE_URL="sqlite://$WORK/tatu.sqlite?mode=rwc"
 export TATU_APPS_DIR="$WORK/apps" TATU_LOGS_DIR="$WORK/logs" TATU_ENV_DIR="$WORK/env"
-export TATU_CADDYFILE="$WORK/Caddyfile" TATU_HOOKS_SITE=http://hooks.localhost
+export TATU_KEYS_DIR="$WORK/keys" TATU_CADDYFILE="$WORK/Caddyfile" TATU_HOOKS_SITE=http://hooks.localhost
 export TATU_CADDY_GLOBAL="http_port $CADDY_PORT"
 BIN="$ROOT/target/debug/tatu-cli"
 
 cleanup() {
   [[ -n "${SERVER_PID:-}" ]] && kill "$SERVER_PID" 2>/dev/null || true
   [[ -n "${CADDY_PID:-}" ]] && kill "$CADDY_PID" 2>/dev/null || true
+  docker rm -f tatu-e2e-open >/dev/null 2>&1 || true
   docker compose -p "$SLUG" --project-directory "$WORK/apps/$SLUG" down --rmi local -v >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
@@ -58,6 +59,7 @@ echo "== migrate + create app"
 "$BIN" db migrate >/dev/null
 OUT=$("$BIN" task app:create slug:$SLUG repo:"$WORK/repo.git" branch:main)
 SECRET=$(echo "$OUT" | sed -n 's/^secret: //p')
+grep -q '^deploy key: ssh-ed25519 ' <<<"$OUT" && pass "cli prints deploy key" || fail "no deploy key in: $OUT"
 [[ ${#SECRET} -eq 40 ]] && pass "secret generated" || fail "no secret in: $OUT"
 "$BIN" task app:create slug:'../evil' repo:"$WORK/repo.git" branch:main >/dev/null 2>&1 \
   && fail "bad slug accepted" || pass "bad slug rejected"
@@ -169,6 +171,49 @@ rm "$TATU_CADDYFILE"
 [[ $(domain '{"domain":null,"port":null,"https":true}') == 204 ]] && pass "domain removed" || fail "domain not removed"
 [[ $(via_caddy e2e.localhost /) != v2 ]] && pass "app no longer served" || fail "app still served"
 cat "$TATU_CADDYFILE"
+
+echo "== github: deploy keys, clone check, secret rotation"
+create() { api POST /api/apps -H 'Content-Type: application/json' -d "{\"slug\":\"$1\",\"repo_url\":\"$2\",\"branch\":\"$3\"}"; }
+[[ $(create e2e-key "$WORK/repo.git" main) == 201 ]] && pass "app created over API" || fail "app not created"
+KEY=$(curl -s -b "$JAR" "localhost:$PORT/api/apps/e2e-key/key")
+grep -q '"public_key":"ssh-ed25519 ' <<<"$KEY" && pass "public key served" || fail "no public key: $KEY"
+[[ $(stat -c %a "$WORK/keys/e2e-key" 2>/dev/null || stat -f %Lp "$WORK/keys/e2e-key") == 600 ]] \
+  && pass "private key is 0600" || fail "private key mode"
+[[ $(stat -c %a "$WORK/keys" 2>/dev/null || stat -f %Lp "$WORK/keys") == 700 ]] && pass "keys dir is 0700" || fail "keys dir mode"
+CHECK=$(curl -s -b "$JAR" -X POST "localhost:$PORT/api/apps/e2e-key/check")
+grep -q "\"ok\":true,\"message\":\"$(git -C "$WORK/repo.git" rev-parse main)\"" <<<"$CHECK" \
+  && pass "clone check returns branch commit" || fail "clone check: $CHECK"
+create e2e-nobranch "$WORK/repo.git" nope >/dev/null
+grep -q '"ok":false' <<<"$(curl -s -b "$JAR" -X POST "localhost:$PORT/api/apps/e2e-nobranch/check")" \
+  && pass "missing branch reported" || fail "missing branch not reported"
+create e2e-private git@github.com:candidosales/tatu.git main >/dev/null
+T0=$SECONDS
+grep -q '"ok":false' <<<"$(curl -s -b "$JAR" --max-time 30 -X POST "localhost:$PORT/api/apps/e2e-private/check")" \
+  && (( SECONDS - T0 < 25 )) && pass "unauthorized ssh repo fails without hanging" || fail "ssh check hung or passed"
+NEWKEY=$(curl -s -b "$JAR" -X POST "localhost:$PORT/api/apps/e2e-key/key")
+[[ $NEWKEY != "$KEY" ]] && grep -q ssh-ed25519 <<<"$NEWKEY" && pass "key rotated" || fail "key not rotated"
+cat "$WORK"/keys/*.pub >/dev/null
+grep -q "PRIVATE KEY" <<<"$KEY$NEWKEY$(curl -s -b "$JAR" "localhost:$PORT/api/apps")" \
+  && fail "private key leaked" || pass "private key never served"
+curl -s -b "$JAR" "localhost:$PORT/api/apps" | grep -q "\"webhook_url\":\"http://hooks.localhost/hooks/$SLUG\"" \
+  && pass "webhook url listed" || fail "webhook url missing"
+OLD=$SECRET
+SECRET=$(curl -s -b "$JAR" -X POST "localhost:$PORT/api/apps/$SLUG/secret" | sed -n 's/.*"webhook_secret":"\([^"]*\)".*/\1/p')
+[[ ${#SECRET} -eq 40 && $SECRET != "$OLD" ]] && pass "secret rotated" || fail "secret not rotated"
+[[ $(hook ping '{"zen":"hi"}' "$OLD") == 401 ]] && pass "old secret -> 401" || fail "old secret still works"
+[[ $(hook ping '{"zen":"hi"}') == 200 ]] && pass "new secret -> 200" || fail "new secret refused"
+
+echo "== server checks"
+docker run -d --rm --name tatu-e2e-open -p 18081:80 nginx:alpine >/dev/null
+SERVER=$(curl -s -b "$JAR" "localhost:$PORT/api/server")
+echo "$SERVER"
+grep -q '"level":"ok","title":"Docker ' <<<"$SERVER" && pass "docker check" || fail "docker check"
+grep -q '"level":"ok","title":"Caddy' <<<"$SERVER" && pass "caddy check" || fail "caddy check"
+grep -q '"title":"Disco ' <<<"$SERVER" && pass "disk check" || fail "disk check"
+grep -q 'tatu-e2e-open aberto para a internet na porta 18081' <<<"$SERVER" \
+  && grep -q '127.0.0.1:18081:80' <<<"$SERVER" && pass "public container port flagged with fix" || fail "public port not flagged"
+grep -q "$SLUG.*aberto" <<<"$SERVER" && fail "loopback port flagged" || pass "loopback port not flagged"
+docker rm -f tatu-e2e-open >/dev/null
 
 [[ $(api DELETE /api/session) == 204 && $(api GET /api/apps) == 401 ]] && pass "sign out ends session" || fail "sign out"
 

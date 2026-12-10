@@ -8,8 +8,11 @@ use loco_rs::prelude::*;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
 use crate::{
-    data::{caddy, settings::Settings},
-    dtos::apps::{App, Deployment},
+    data::{caddy, keys, server, settings::Settings},
+    dtos::{
+        apps::{App, Deployment},
+        server::{CloneCheck, Key},
+    },
     models::{apps, deployments, users},
     workers::deploy::DeployWorker,
 };
@@ -20,11 +23,12 @@ type Signed = CurrentUser<users::Model>;
 
 #[debug_handler]
 async fn list(_: Signed, State(ctx): State<AppContext>) -> Result<Response> {
+    let settings = Settings::from_ctx(&ctx)?;
     let mut out = Vec::new();
     for app in apps::Model::all(&ctx.db).await? {
         let recent =
             deployments::Model::recent_for_app(&ctx.db, app.id, RECENT_DEPLOYMENTS).await?;
-        out.push(App::new(app, recent));
+        out.push(App::new(&settings, app, recent));
     }
     format::json(out)
 }
@@ -35,10 +39,69 @@ async fn create(
     State(ctx): State<AppContext>,
     Json(params): Json<apps::CreateParams>,
 ) -> Result<Response> {
+    let settings = Settings::from_ctx(&ctx)?;
     let app = apps::Model::create(&ctx.db, &params).await?;
+    keys::generate(&settings, &app.slug).await?;
     format::render()
         .status(StatusCode::CREATED)
-        .json(App::created(app))
+        .json(App::created(&settings, app))
+}
+
+#[debug_handler]
+async fn key_show(
+    _: Signed,
+    State(ctx): State<AppContext>,
+    Path(slug): Path<String>,
+) -> Result<Response> {
+    let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
+    format::json(Key {
+        public_key: keys::public(&Settings::from_ctx(&ctx)?, &app.slug),
+    })
+}
+
+/// Replaces the deploy key. The old one stops working once removed from GitHub.
+#[debug_handler]
+async fn key_create(
+    _: Signed,
+    State(ctx): State<AppContext>,
+    Path(slug): Path<String>,
+) -> Result<Response> {
+    let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
+    let key = keys::generate(&Settings::from_ctx(&ctx)?, &app.slug).await?;
+    format::json(Key {
+        public_key: Some(key),
+    })
+}
+
+#[debug_handler]
+async fn clone_check(
+    _: Signed,
+    State(ctx): State<AppContext>,
+    Path(slug): Path<String>,
+) -> Result<Response> {
+    let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
+    let (ok, message) = match keys::check_clone(&Settings::from_ctx(&ctx)?, &app).await {
+        Ok(commit) => (true, commit),
+        Err(e) => (false, e),
+    };
+    format::json(CloneCheck { ok, message })
+}
+
+/// Issues a new webhook secret, shown once. Pushes signed with the old one get 401.
+#[debug_handler]
+async fn secret_create(
+    _: Signed,
+    State(ctx): State<AppContext>,
+    Path(slug): Path<String>,
+) -> Result<Response> {
+    let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
+    let app = app.rotate_secret(&ctx.db).await?;
+    format::json(serde_json::json!({ "webhook_secret": app.webhook_secret }))
+}
+
+#[debug_handler]
+async fn server_checks(_: Signed, State(_ctx): State<AppContext>) -> Result<Response> {
+    format::json(server::run().await)
 }
 
 #[debug_handler]
@@ -203,5 +266,10 @@ pub fn routes() -> Routes {
         .add("/apps/{slug}/env", get(env_show))
         .add("/apps/{slug}/env", put(env_update))
         .add("/apps/{slug}/domain", put(domain_update))
+        .add("/apps/{slug}/key", get(key_show))
+        .add("/apps/{slug}/key", post(key_create))
+        .add("/apps/{slug}/check", post(clone_check))
+        .add("/apps/{slug}/secret", post(secret_create))
+        .add("/server", get(server_checks))
         .add("/deployments/{id}/log", get(log))
 }

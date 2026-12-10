@@ -164,19 +164,14 @@ impl Model {
             "--remove-orphans",
         ]);
 
-        // GitHub allows a deploy key on one repo only, so each app may have
-        // its own key at ~/.ssh/<slug>.
-        let key = std::env::var_os("HOME")
-            .map(|h| std::path::Path::new(&h).join(".ssh").join(slug))
-            .filter(|k| k.exists());
-        let ssh = key.map(|k| format!("ssh -i '{}' -o IdentitiesOnly=yes", k.display()));
+        let ssh = crate::data::keys::git_ssh(settings, slug);
 
         let mut ok = true;
         for argv in &steps {
             writeln!(&log, "$ {}", argv.join(" "))?;
             let mut cmd = tokio::process::Command::new(argv[0]);
-            if let (Some(ssh), "git") = (&ssh, argv[0]) {
-                cmd.env("GIT_SSH_COMMAND", ssh);
+            if argv[0] == "git" {
+                cmd.env("GIT_SSH_COMMAND", &ssh);
             }
             let status = cmd
                 .args(&argv[1..])

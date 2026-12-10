@@ -1,7 +1,10 @@
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::models::{apps, deployments};
+use crate::{
+    data::settings::Settings,
+    models::{apps, deployments},
+};
 
 #[derive(Serialize, TS)]
 #[ts(export, export_to = "../frontend/src/bindings/")]
@@ -40,6 +43,7 @@ pub struct App {
     #[ts(type = "number | null")]
     pub port: Option<i64>,
     pub https: bool,
+    pub webhook_url: String,
     /// Only in the create response: the secret is shown once.
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -50,17 +54,27 @@ pub struct App {
 
 impl App {
     #[must_use]
-    pub fn new(app: apps::Model, deployments: Vec<deployments::Model>) -> Self {
-        Self::build(app, deployments, false)
+    pub fn new(
+        settings: &Settings,
+        app: apps::Model,
+        deployments: Vec<deployments::Model>,
+    ) -> Self {
+        Self::build(settings, app, deployments, false)
     }
 
     #[must_use]
-    pub fn created(app: apps::Model) -> Self {
-        Self::build(app, vec![], true)
+    pub fn created(settings: &Settings, app: apps::Model) -> Self {
+        Self::build(settings, app, vec![], true)
     }
 
-    fn build(app: apps::Model, deployments: Vec<deployments::Model>, with_secret: bool) -> Self {
+    fn build(
+        settings: &Settings,
+        app: apps::Model,
+        deployments: Vec<deployments::Model>,
+        with_secret: bool,
+    ) -> Self {
         Self {
+            webhook_url: settings.webhook_url(&app.slug),
             slug: app.slug,
             repo_url: app.repo_url,
             branch: app.branch,

@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ago, api, deploy, fetchApps, isActive, type App } from '../api'
+import { ago, api, deploy, fetchApps, isActive, type App, type Check } from '../api'
 import { LiveLog } from '../ui/LiveLog'
-import { Button, Dot, Square } from '../ui/kit'
+import { Button, Copy, Dot, Square } from '../ui/kit'
 
 export function Apps() {
   const navigate = useNavigate()
@@ -24,6 +24,7 @@ export function Apps() {
           sair
         </button>
       </header>
+      <Server />
       <div className="space-y-3">
         {apps?.map((app) => (
           <AppCard key={app.slug} app={app} />
@@ -35,6 +36,7 @@ export function Apps() {
           + novo app
         </Link>
       </div>
+      <ServerLine />
     </div>
   )
 }
@@ -91,5 +93,74 @@ function AppCard({ app }: { app: App }) {
         </div>
       )}
     </section>
+  )
+}
+
+/** One quiet line when the server is fine; a banner above the apps when not. */
+function Server() {
+  const {
+    data: checks,
+    refetch,
+    isFetching,
+  } = useQuery({
+    queryKey: ['server'],
+    queryFn: (): Promise<Check[]> => api('/api/server').then((r) => r.json()),
+  })
+  if (!checks) return null
+  const problems = checks
+    .filter((c) => c.level !== 'ok')
+    .sort((a, b) => Number(a.level !== 'bad') - Number(b.level !== 'bad'))
+  if (problems.length === 0) return null
+  const n = problems.length
+  return (
+    <section className="mb-6 rounded-2xl bg-white ring-1 ring-[#efc9bd] overflow-hidden">
+      <div className="px-5 py-3 flex items-center gap-3 bg-[#fbeee9]">
+        <span className="size-2.5 rounded-full bg-bad" />
+        <span className="font-medium">
+          {n} {n === 1 ? 'aviso' : 'avisos'} no servidor
+        </span>
+        <Button
+          ghost
+          className="ml-auto !py-1.5 text-xs"
+          disabled={isFetching}
+          onClick={() => refetch()}
+        >
+          Verificar de novo
+        </Button>
+      </div>
+      <ul className="divide-y divide-line">
+        {problems.map((c) => (
+          <li key={c.title} className="p-5 flex gap-3">
+            <span className={c.level === 'bad' ? 'text-bad' : 'text-run'}>!</span>
+            <div className="flex-1 min-w-0">
+              <div>{c.title}</div>
+              {c.detail && <div className="text-xs text-muted mt-0.5">{c.detail}</div>}
+              {c.fix && (
+                <div className="mt-2 flex gap-2 items-center">
+                  <code className="flex-1 font-mono text-xs bg-term text-term-text rounded-lg px-3 py-2 truncate">
+                    {c.fix}
+                  </code>
+                  <Copy text={c.fix} />
+                </div>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+export function ServerLine() {
+  const { data: checks } = useQuery({
+    queryKey: ['server'],
+    queryFn: (): Promise<Check[]> => api('/api/server').then((r) => r.json()),
+  })
+  if (!checks || checks.some((c) => c.level !== 'ok')) return null
+  return (
+    <div className="mt-6 text-xs text-muted flex items-center gap-2">
+      <span className="size-2 rounded-full bg-ok" />
+      servidor ok · {checks.map((c) => c.title).join(' · ')}
+    </div>
   )
 }

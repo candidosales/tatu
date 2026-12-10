@@ -12,6 +12,8 @@ pub struct Settings {
     pub logs_dir: PathBuf,
     /// Each app's environment lives in `<env_dir>/<slug>.env`, outside the git checkout.
     pub env_dir: PathBuf,
+    /// Each app's SSH deploy key is `<keys_dir>/<slug>` (private) and `<slug>.pub`.
+    pub keys_dir: PathBuf,
     /// The Caddyfile Tatu writes. Caddy runs with `--config` pointing at it.
     pub caddyfile: PathBuf,
     /// Caddy site address that exposes `/hooks/*`, like `tatu.example.com`.
@@ -31,6 +33,19 @@ impl Settings {
     #[must_use]
     pub fn env_file(&self, slug: &str) -> PathBuf {
         self.env_dir.join(format!("{slug}.env"))
+    }
+
+    #[must_use]
+    pub fn key_file(&self, slug: &str) -> PathBuf {
+        self.keys_dir.join(slug)
+    }
+
+    /// What GitHub's webhook form calls "Payload URL".
+    #[must_use]
+    pub fn webhook_url(&self, slug: &str) -> String {
+        let site = self.hooks_site.trim_end_matches('/');
+        let scheme = if site.contains("://") { "" } else { "https://" };
+        format!("{scheme}{site}/hooks/{slug}")
     }
 
     #[must_use]

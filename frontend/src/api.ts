@@ -1,7 +1,10 @@
 import type { App } from './bindings/App'
 
 export type { App }
+export type { Check } from './bindings/Check'
+export type { CloneCheck } from './bindings/CloneCheck'
 export type { Deployment } from './bindings/Deployment'
+export type { Key } from './bindings/Key'
 
 export class HttpError extends Error {
   constructor(

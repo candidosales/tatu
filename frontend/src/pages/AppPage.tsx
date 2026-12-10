@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Outlet, useParams } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ago, api, deploy, fetchApps, isActive } from '../api'
+import { CloneTest, Field, githubRepo, Step, useKey, useRotate } from '../ui/github'
 import { LiveLog } from '../ui/LiveLog'
 import { Button, Dot, Input } from '../ui/kit'
 
@@ -56,8 +57,8 @@ export function AppPage() {
         <Link to="/apps/$slug/dominio" params={{ slug }} className={tab} activeProps={on}>
           domínio
         </Link>
-        <Link to="/apps/$slug/webhook" params={{ slug }} className={tab} activeProps={on}>
-          webhook
+        <Link to="/apps/$slug/github" params={{ slug }} className={tab} activeProps={on}>
+          github
         </Link>
       </nav>
       <div className="mt-6">
@@ -241,18 +242,79 @@ export function Domain() {
   )
 }
 
-export function Webhook() {
-  const { slug } = useApp()
+export function GitHub() {
+  const { slug, app } = useApp()
+  const { data: key } = useKey(slug)
+  const newKey = useRotate(`/api/apps/${slug}/key`, ['key', slug])
+  const newSecret = useRotate<{ webhook_secret: string }>(`/api/apps/${slug}/secret`, ['apps'])
+  if (!app) return null
+  const push = app.deployments.find((d) => d.trigger === 'push')
+  const repo = githubRepo(app.repo_url)
+  const confirmed = (msg: string) => window.confirm(msg)
+
   return (
-    <dl className="rounded-2xl bg-white ring-1 ring-line p-6 grid grid-cols-[8rem_1fr] gap-y-3 text-sm">
-      <dt className="text-muted">URL</dt>
-      <dd className="font-mono text-xs">/hooks/{slug}</dd>
-      <dt className="text-muted">Content type</dt>
-      <dd className="font-mono text-xs">application/json</dd>
-      <dt className="text-muted">Eventos</dt>
-      <dd>push</dd>
-      <dt className="text-muted">Segredo</dt>
-      <dd>exibido só na criação</dd>
-    </dl>
+    <ul className="rounded-2xl bg-white ring-1 ring-line divide-y divide-line">
+      <li className="p-5 space-y-3">
+        <Step n={1}>
+          <b className="font-medium">Deploy key</b>
+          {repo && (
+            <a
+              href={`${repo}/settings/keys`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs text-muted underline underline-offset-4 hover:text-ink"
+            >
+              abrir no GitHub ↗
+            </a>
+          )}
+        </Step>
+        {key?.public_key ? (
+          <Field label="Chave pública" value={key.public_key} dark />
+        ) : (
+          <p className="text-xs text-muted">Sem chave. Repositórios públicos não precisam.</p>
+        )}
+        <div className="flex items-center gap-4">
+          <CloneTest slug={slug} ghost />
+          <button
+            type="button"
+            disabled={newKey.isPending}
+            onClick={() =>
+              (!key?.public_key || confirmed('A chave atual para de funcionar. Trocar?')) &&
+              newKey.mutate()
+            }
+            className="ml-auto shrink-0 text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
+          >
+            {key?.public_key ? 'Trocar chave' : 'Gerar chave'}
+          </button>
+        </div>
+      </li>
+      <li className="p-5 space-y-3">
+        <Step n={2}>
+          <b className="font-medium">Webhook</b>
+          <span className={`text-xs ${push ? 'text-ok' : 'text-run'}`}>
+            {push ? `último push ${ago(push.created_at)}` : 'nenhum push recebido ainda'}
+          </span>
+        </Step>
+        <Field label="Payload URL" value={app.webhook_url} />
+        {newSecret.data ? (
+          <>
+            <Field label="Novo secret" value={newSecret.data.webhook_secret} />
+            <p className="text-xs text-bad">Cole no GitHub agora. Não aparece de novo.</p>
+          </>
+        ) : (
+          <button
+            type="button"
+            disabled={newSecret.isPending}
+            onClick={() =>
+              confirmed('Pushes com o segredo atual passam a ser recusados. Gerar novo?') &&
+              newSecret.mutate()
+            }
+            className="text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
+          >
+            Gerar novo segredo
+          </button>
+        )}
+      </li>
+    </ul>
   )
 }

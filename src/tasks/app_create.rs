@@ -1,6 +1,9 @@
 use loco_rs::prelude::*;
 
-use crate::models::apps;
+use crate::{
+    data::{keys, settings::Settings},
+    models::apps,
+};
 
 pub struct AppCreate;
 
@@ -9,7 +12,7 @@ impl Task for AppCreate {
     fn task(&self) -> TaskInfo {
         TaskInfo {
             name: "app:create".to_string(),
-            detail: "Create an app and print its webhook secret once.\nUsage:\ncargo loco task app:create slug:robotnews repo:git@github.com:me/robotnews.git branch:main".to_string(),
+            detail: "Create an app, print its webhook secret once and its deploy key.\nUsage:\ncargo loco task app:create slug:robotnews repo:git@github.com:me/robotnews.git branch:main".to_string(),
         }
     }
 
@@ -24,9 +27,12 @@ impl Task for AppCreate {
             repo_url: arg("repo")?,
             branch: arg("branch")?,
         };
+        let settings = Settings::from_ctx(ctx)?;
         let app = apps::Model::create(&ctx.db, &params).await?;
-        println!("webhook: POST /hooks/{}", app.slug);
+        let key = keys::generate(&settings, &app.slug).await?;
+        println!("webhook: {}", settings.webhook_url(&app.slug));
         println!("secret: {}", app.webhook_secret);
+        println!("deploy key: {key}");
         Ok(())
     }
 }

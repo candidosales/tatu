@@ -274,7 +274,6 @@ impl Model {
 
         Ok(user)
     }
-
 }
 
 impl ActiveModel {

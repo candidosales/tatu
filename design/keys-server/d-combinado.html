@@ -1,0 +1,76 @@
+<!doctype html><html><head><meta charset=utf-8><title>D · Combinado</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500&family=JetBrains+Mono&display=swap">
+<style>body{font-family:Inter,sans-serif}.serif{font-family:Fraunces,serif}.mono{font-family:"JetBrains Mono",monospace}.frame{min-height:640px;border-bottom:8px solid #e5dccd;position:relative}.tag{position:absolute;top:10px;left:12px;font-size:11px;color:#b3a794}.btn{padding:.625rem 1.25rem;border-radius:9999px;background:#2b2620;color:#f4efe6}.ghost{padding:.375rem .875rem;border-radius:9999px;box-shadow:0 0 0 1px #d8cdbb;font-size:.75rem}.ok{color:#4f7a40}.bad{color:#c25b45}.warn{color:#b07d2b}.step{width:1.5rem;height:1.5rem;border-radius:9999px;display:grid;place-items:center;font-size:.75rem;background:#2b2620;color:#f4efe6}.done{background:#4f7a40}</style>
+</head><body class="bg-[#f4efe6] text-[#2b2620] text-sm">
+
+<!-- 1. Criação -->
+<div class=frame><span class=tag>1 · logo após "Criar app": tudo que vai pro GitHub, na ordem</span>
+<div class="max-w-xl mx-auto py-10 px-6">
+  <a class="text-xs text-[#8a7f70]">← apps</a>
+  <h1 class="serif text-3xl mt-3">Conecte ao GitHub</h1>
+  <p class="mt-1 text-[#8a7f70]">candidosales/robotnews-api · <a class="underline underline-offset-4">abrir Settings ↗</a></p>
+
+  <section class="mt-8">
+    <div class="flex items-center gap-3"><span class=step>1</span><h2 class="serif text-lg">Deploy keys → Add deploy key</h2><button class="ghost ml-auto">Copiar</button></div>
+    <div class="mt-3 rounded-xl bg-[#1f1b16] text-[#d9cfbf] p-3 mono text-xs break-all">ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOq3k9vX2mJ7tP0aLrW4cZ8yN1sFhB6dQe5uKiVxMg tatu@robotnews-api</div>
+    <div class="mt-3 flex items-center gap-3"><button class=btn>Testar clone</button><span class="text-xs ok">✓ main @ 9c1e4f2</span></div>
+  </section>
+
+  <section class="mt-8">
+    <div class="flex items-center gap-3"><span class=step>2</span><h2 class="serif text-lg">Webhooks → Add webhook</h2></div>
+    <dl class="mt-3 space-y-3">
+      <div><dt class="text-xs text-[#8a7f70] flex">Payload URL<button class="ghost ml-auto">Copiar</button></dt><dd class="mt-1 rounded-xl bg-white ring-1 ring-[#e5dccd] p-3 mono text-xs">https://hooks.vps-wings.org/hooks/robotnews-api</dd></div>
+      <div><dt class="text-xs text-[#8a7f70] flex">Secret<button class="ghost ml-auto">Copiar</button></dt><dd class="mt-1 rounded-xl bg-white ring-1 ring-[#e5dccd] p-3 mono text-xs">5f0c2e8a91d7b34c6e0f1a2b9d8c7e6f5a4b3c2d</dd><p class="mt-1 text-xs bad">Não aparece de novo.</p></div>
+      <div class="text-xs text-[#8a7f70]">Content type: application/json · Just the push event</div>
+    </dl>
+  </section>
+
+  <div class="mt-10 flex justify-end"><button class=btn>Ir para o app</button></div>
+</div></div>
+
+<!-- 2. Aba github depois -->
+<div class=frame><span class=tag>2 · aba "github" do app: mesmos passos, agora com status</span>
+<div class="max-w-3xl mx-auto py-10 px-6">
+  <a class="text-xs text-[#8a7f70]">← apps</a>
+  <div class="mt-3 flex items-center gap-4"><h1 class="serif text-3xl">robotnews-api</h1><span class="text-xs text-[#8a7f70]">api.robotnews.com.br · main</span><button class="btn ml-auto">Deploy</button></div>
+  <nav class="mt-6 flex gap-5 text-[#8a7f70] border-b border-[#e5dccd]"><a class=pb-3>deploys</a><a class=pb-3>variáveis</a><a class=pb-3>domínio</a><a class="pb-3 -mb-px border-b-2 border-[#2b2620] text-[#2b2620] font-medium">github</a></nav>
+
+  <ul class="mt-6 rounded-2xl bg-white ring-1 ring-[#e5dccd] divide-y divide-[#e5dccd]">
+    <li class="p-5"><div class="flex items-center gap-3"><span class="step done">✓</span><b class=font-medium>Deploy key</b><span class="text-xs ok">clone funcionou há 2 min</span><button class="ghost ml-auto">Testar</button></div>
+      <div class="mt-3 ml-9 flex gap-2 items-center"><code class="flex-1 mono text-xs truncate bg-[#f4efe6] rounded-lg px-3 py-2">ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOq3k9vX2mJ7tP0aLrW4cZ8yN1sFhB6dQe5uKiVxMg</code><button class=ghost>Copiar</button></div>
+      <button class="ml-9 mt-2 text-xs text-[#8a7f70] underline underline-offset-4">Trocar chave</button></li>
+    <li class="p-5"><div class="flex items-center gap-3"><span class=step>2</span><b class=font-medium>Webhook</b><span class="text-xs warn">nenhum push recebido ainda</span></div>
+      <div class="mt-3 ml-9 flex gap-2 items-center"><code class="flex-1 mono text-xs bg-[#f4efe6] rounded-lg px-3 py-2">https://hooks.vps-wings.org/hooks/robotnews-api</code><button class=ghost>Copiar</button></div>
+      <button class="ml-9 mt-2 text-xs text-[#8a7f70] underline underline-offset-4">Gerar novo segredo</button></li>
+  </ul>
+</div></div>
+
+<!-- 3. Lista de apps, servidor ok -->
+<div class=frame><span class=tag>3 · lista de apps, servidor sem problemas: uma linha discreta</span>
+<div class="max-w-3xl mx-auto py-10 px-6">
+  <div class="flex items-baseline gap-5"><h1 class="serif text-4xl">tatu</h1><button class="btn ml-auto">Novo app</button><a class="text-xs text-[#8a7f70]">sair</a></div>
+  <div class="mt-6 rounded-2xl bg-white/60 ring-1 ring-[#e5dccd] divide-y divide-[#e5dccd]">
+    <div class="px-5 py-4 flex items-center gap-3"><span class=ok>●</span><b class=font-medium>robotnews-api</b><span class="text-xs text-[#8a7f70]">api.robotnews.com.br · main · há 3 h</span></div>
+    <div class="px-5 py-4 flex items-center gap-3"><span class=ok>●</span><b class=font-medium>meilisearch</b><span class="text-xs text-[#8a7f70]">meilisearch.vps-wings.org · main · ontem</span></div>
+  </div>
+  <div class="mt-6 text-xs text-[#8a7f70] flex items-center gap-2"><span class=ok>●</span>servidor ok · Docker 27.3.1 · Caddy 2.11.9 · disco 41%</div>
+</div></div>
+
+<!-- 4. Lista de apps, servidor com avisos -->
+<div class=frame><span class=tag>4 · com problema: faixa no topo, cada aviso com o comando que resolve</span>
+<div class="max-w-3xl mx-auto py-10 px-6">
+  <div class="flex items-baseline gap-5"><h1 class="serif text-4xl">tatu</h1><button class="btn ml-auto">Novo app</button><a class="text-xs text-[#8a7f70]">sair</a></div>
+  <section class="mt-6 rounded-2xl bg-white ring-1 ring-[#efc9bd]">
+    <div class="px-5 py-3 flex items-center gap-3 bg-[#fbeee9] rounded-t-2xl"><span class=bad>●</span><span class=font-medium>2 avisos no servidor</span><button class="ghost ml-auto">Verificar de novo</button></div>
+    <div class="p-5 border-b border-[#e5dccd]"><div class="flex gap-3"><span class=bad>!</span><div class=flex-1><div>meilisearch aberto para a internet na porta 7700</div><div class="text-xs text-[#8a7f70] mt-0.5">O Docker ignora o firewall. No docker-compose.yml:</div>
+      <div class="mt-2 flex gap-2 items-center"><code class="flex-1 mono text-xs bg-[#1f1b16] text-[#d9cfbf] rounded-lg px-3 py-2">ports: ["127.0.0.1:7700:7700"]</code><button class=ghost>Copiar</button></div></div></div></div>
+    <div class="p-5"><div class="flex gap-3"><span class=warn>!</span><div class=flex-1><div>Disco 81% cheio <span class="text-xs text-[#8a7f70]">62 / 76 GB</span></div><div class="text-xs text-[#8a7f70] mt-0.5">Imagens antigas ocupam 31 GB:</div>
+      <div class="mt-2 flex gap-2 items-center"><code class="flex-1 mono text-xs bg-[#1f1b16] text-[#d9cfbf] rounded-lg px-3 py-2">docker image prune -af</code><button class=ghost>Copiar</button></div></div></div></div>
+  </section>
+  <div class="mt-6 rounded-2xl bg-white/60 ring-1 ring-[#e5dccd] divide-y divide-[#e5dccd]">
+    <div class="px-5 py-4 flex items-center gap-3"><span class=ok>●</span><b class=font-medium>robotnews-api</b><span class="text-xs text-[#8a7f70]">api.robotnews.com.br · main · há 3 h</span></div>
+    <div class="px-5 py-4 flex items-center gap-3"><span class=ok>●</span><b class=font-medium>meilisearch</b><span class="text-xs text-[#8a7f70]">meilisearch.vps-wings.org · main · ontem</span></div>
+  </div>
+</div></div>
+</body></html>

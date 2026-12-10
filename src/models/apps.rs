@@ -97,6 +97,14 @@ impl Model {
     }
 
     /// # Errors
+    /// On database errors.
+    pub async fn rotate_secret(self, db: &DatabaseConnection) -> ModelResult<Self> {
+        let mut am = self.into_active_model();
+        am.webhook_secret = ActiveValue::Set(hash::random_string(WEBHOOK_SECRET_LENGTH));
+        Ok(am.update(db).await?)
+    }
+
+    /// # Errors
     /// `ModelError::EntityNotFound` when the id does not exist.
     pub async fn find_by_id(db: &DatabaseConnection, id: i64) -> ModelResult<Self> {
         apps::Entity::find_by_id(id)

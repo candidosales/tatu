@@ -75,8 +75,8 @@ Releases come from tags (`git tag v0.1.0 && git push --tags`): `.github/workflow
 
 1. **Install, nothing public changes yet.** On the server: download the tarball for `uname -m`, check its `.sha256`, unpack, run `./deploy/install.sh`. It creates user `tatu` (home `/srv/tatu`), installs Caddy with only its admin API, pins GitHub's host key, and writes `/srv/tatu/tatu.env` with a fresh session secret. Fill the `CHANGE_ME` values, then `systemctl start tatu`.
 2. **Sign-in.** `tatu task user:create email:... name:... password:...` (a root-only wrapper the installer adds), then `ssh -L 5150:127.0.0.1:5150 <server>` and open `http://localhost:5150`.
-3. **Deploy keys.** Per app: `sudo -u tatu ssh-keygen -t ed25519 -N '' -f /srv/tatu/.ssh/<slug>`, add `<slug>.pub` as a read-only deploy key on that repo. Tatu uses `~/.ssh/<slug>` for that app's git commands.
-4. **Apps.** Create each app (keep its webhook secret), copy its `.env` from Dokploy into the variables tab, set its domain and port. Run a manual deploy; ports must differ from Dokploy's containers while both run.
+3. **Deploy keys.** Tatu generates one per app (`/srv/tatu/keys/<slug>`, 0600) when the app is created. The "Conecte ao GitHub" screen and the app's github tab show the public key, the webhook URL and a "Testar clone" button. The private key never leaves the server.
+4. **Apps.** Create each app in the panel and follow "Conecte ao GitHub", copy its `.env` from Dokploy into the variables tab, set its domain and port. Run a manual deploy; ports must differ from Dokploy's containers while both run.
 5. **Cutover (downtime of a few seconds).** Stop Dokploy's Traefik, run `tatu task caddy:sync` so Caddy takes 80/443 and fetches certificates, stop the Dokploy copies of the apps, check each domain.
 6. **Webhooks.** Point each GitHub webhook at `https://<TATU_HOOKS_SITE>/hooks/<slug>` with the new secret. Push once to confirm.
 7. **Meilisearch.** Fix the plain-HTTP key leak above while moving it, then reindex from Strapi.

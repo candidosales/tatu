@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes } from 'react'
+import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react'
 import { isActive } from '../api'
 
 export const Button = ({
@@ -40,4 +40,17 @@ export function Dot({ status }: { status?: string }) {
 export function Square({ status }: { status: string }) {
   const color = isActive(status) ? 'bg-run' : status === 'failed' ? 'bg-bad' : 'bg-ok'
   return <span className={`size-3 rounded-sm ${color}`} />
+}
+
+export function Copy({ text }: { text: string }) {
+  const [done, setDone] = useState(false)
+  return (
+    <button
+      type="button"
+      onClick={() => navigator.clipboard.writeText(text).then(() => setDone(true))}
+      className="shrink-0 px-3.5 py-1.5 rounded-full ring-1 ring-[#d8cdbb] text-xs cursor-pointer hover:bg-white"
+    >
+      {done ? 'Copiado' : 'Copiar'}
+    </button>
+  )
 }

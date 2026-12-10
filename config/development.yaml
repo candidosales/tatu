@@ -47,6 +47,7 @@ settings:
   apps_dir: <%= get_env(name="TATU_APPS_DIR", default="tmp/apps") %>
   logs_dir: <%= get_env(name="TATU_LOGS_DIR", default="tmp/logs") %>
   env_dir: <%= get_env(name="TATU_ENV_DIR", default="tmp/env") %>
+  keys_dir: <%= get_env(name="TATU_KEYS_DIR", default="tmp/keys") %>
   caddyfile: <%= get_env(name="TATU_CADDYFILE", default="tmp/Caddyfile") %>
   hooks_site: <%= get_env(name="TATU_HOOKS_SITE", default="http://hooks.localhost") %>
   caddy_global: <%= get_env(name="TATU_CADDY_GLOBAL", default="") %>
