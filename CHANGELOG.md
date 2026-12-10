@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
 ### Added
 
 - GitHub App: "Novo app" connects GitHub once (GitHub's manifest flow creates a private, read-only app), then lists the repos it can read; picking one creates the app and deploys it. Clones use a one-hour installation token passed through git's environment, never written to logs or `.git/config`. One webhook (`/hooks/_github`) deploys every app on the pushed repo and branch. Deploy-key apps on GitHub show "Passar para o GitHub App". The Servidor page links to GitHub's access settings. "usar outro git" keeps the URL + deploy key flow.
@@ -61,6 +63,7 @@ First release. Tatu replaces Dokploy for one server: it deploys Docker Compose a
 - Git runs with `BatchMode=yes`, so a rejected key fails within seconds instead of waiting for a password prompt.
 - Inputs are validated at the API: no option-like branches, no `ext::` repos, no Caddyfile injection through domains.
 
-[Unreleased]: https://github.com/candidosales/tatu/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/candidosales/tatu/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/candidosales/tatu/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/candidosales/tatu/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/candidosales/tatu/releases/tag/v0.1.0
