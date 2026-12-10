@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
 ### Added
 
 - Apagar app: a link at the bottom of the app page opens `/apps/{slug}/apagar`. Typing the slug enables the button. It stops the containers, removes the Caddy site, code, `.env`, deploy key, deploy logs and history. Named volumes stay unless "Apagar também os volumes" is checked. Refused while a deploy is queued or running; if `docker compose down` or Caddy fails, nothing is deleted. Deploy-key apps link to GitHub's webhook settings, since GitHub keeps the webhook and key.
@@ -67,7 +69,8 @@ First release. Tatu replaces Dokploy for one server: it deploys Docker Compose a
 - Git runs with `BatchMode=yes`, so a rejected key fails within seconds instead of waiting for a password prompt.
 - Inputs are validated at the API: no option-like branches, no `ext::` repos, no Caddyfile injection through domains.
 
-[Unreleased]: https://github.com/candidosales/tatu/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/candidosales/tatu/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/candidosales/tatu/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/candidosales/tatu/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/candidosales/tatu/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/candidosales/tatu/releases/tag/v0.1.0
