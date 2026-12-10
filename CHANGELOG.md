@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-10
+
+### Added
+
+- A repo with a Dockerfile and no Compose file deploys as one service, `app`, on the app's port with `PORT` set and the app's `.env`.
+- Compose apps show one chip per service in the header, with its state, exit code or port. Logs and terminal show the picked service and otherwise open a service that is down, else the one on the app's port.
+
 ## [0.6.5] - 2026-12-10
 
 ### Changed

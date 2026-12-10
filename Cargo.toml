@@ -2,7 +2,7 @@
 
 [package]
 name = "tatu"
-version = "0.6.5"
+version = "0.6.6"
 edition = "2021"
 publish = false
 default-run = "tatu-cli"
