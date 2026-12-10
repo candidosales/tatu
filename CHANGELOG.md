@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Fixed
+
+- `install.sh` installs Caddy after its override, so Caddy no longer tries port 80 on first start.
+
 ## [0.1.0] - 2026-12-09
 
 First release. Tatu replaces Dokploy for one server: it deploys Docker Compose apps from GitHub pushes and serves them through Caddy.

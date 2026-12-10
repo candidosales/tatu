@@ -8,7 +8,6 @@ cd "$(dirname "$0")/.."
 [[ $EUID -eq 0 ]] || { echo "run as root"; exit 1; }
 command -v docker >/dev/null || { echo "docker is required"; exit 1; }
 
-command -v caddy >/dev/null || apt-get install -y caddy
 command -v git >/dev/null || apt-get install -y git
 
 id tatu >/dev/null 2>&1 || useradd --system --home-dir /srv/tatu --shell /usr/sbin/nologin tatu
@@ -46,8 +45,12 @@ cd /srv/tatu && LOCO_ENV=production exec runuser -u tatu -- /srv/tatu/bin/tatu-c
 SH
 chmod 0755 /usr/local/bin/tatu
 
+# The override goes in before the package: Debian starts Caddy on install, and
+# its stock Caddyfile would grab port 80.
 install -d /etc/systemd/system/caddy.service.d
 install -m 0644 deploy/caddy-override.conf /etc/systemd/system/caddy.service.d/tatu.conf
+systemctl daemon-reload
+command -v caddy >/dev/null || apt-get install -y caddy
 install -m 0644 deploy/tatu.service /etc/systemd/system/tatu.service
 systemctl daemon-reload
 systemctl enable caddy tatu
