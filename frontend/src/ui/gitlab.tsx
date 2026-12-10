@@ -10,6 +10,7 @@ const SCOPES = 'api read_repository'
 /** GitLab's "Add new application" form, field by field, then its ID and secret back. */
 export function GitLabConnect() {
   const [base, setBase] = useState('https://gitlab.com')
+  const [id, setId] = useState('')
   const redirect = `${window.location.origin}/api/gitlab/callback`
   const connect = useMutation({
     mutationFn: async (form: FormData) => {
@@ -29,7 +30,8 @@ export function GitLabConnect() {
       }}
     >
       <Card
-        done={false}
+        done={!!id.trim()}
+        step={1}
         title="Applications → Add new application"
         href={`${site}/-/user_settings/applications`}
       >
@@ -56,8 +58,17 @@ export function GitLabConnect() {
         <Row label="Scopes">
           <Value>{SCOPES}</Value>
         </Row>
+      </Card>
+      <div className="h-4" />
+      <Card done={false} step={2} title={t.gitlab.paste} href={null}>
         <Row label="Application ID">
-          <Input name="client_id" className="font-mono text-xs py-2" required />
+          <Input
+            name="client_id"
+            value={id}
+            onChange={(e) => setId(e.target.value)}
+            className="font-mono text-xs py-2"
+            required
+          />
         </Row>
         <Row label="Secret">
           <Input name="secret" type="password" className="font-mono text-xs py-2" required />

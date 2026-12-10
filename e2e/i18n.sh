@@ -39,7 +39,7 @@ cd "$ROOT"
 SERVER_PID=$!
 for _ in $(seq 60); do curl -sf "$URL/_ping" >/dev/null && break; sleep 0.5; done
 
-PAGES=(/ /conta /novo /servidor /apps/demo /apps/demo/logs /apps/demo/terminal
+PAGES=(/ /conta /novo /novo?git=gitlab /servidor /apps/demo /apps/demo/logs /apps/demo/terminal
   /apps/demo/variaveis /apps/demo/dominio /apps/demo/github /apps/demo/apagar)
 # Words only one language uses. The language picker names both languages, so it is cut first.
 PT_WORDS='[ãõçáéíóúê]|\b(nenhum|apagar|salvar|servidor|sair|conta|idioma|novo|variáveis|domínio|trocar|chave|aguardando|deixe)\b'
@@ -49,7 +49,7 @@ tour() { # lang, words that must not appear
   for page in "${PAGES[@]}"; do
     agent-browser open "$URL$page" >/dev/null
     sleep 1.5
-    name=$(tr '/' '-' <<<"${page#/}"); name=${name:-apps}
+    name=$(tr '/?=' '___' <<<"${page#/}"); name=${name:-apps}
     agent-browser screenshot "$ART/$1-$name.png" >/dev/null
     text=$(agent-browser get text body | sed 's/português//; s/English//')
     hit=$(grep -oiE "$2" <<<"$text" | sort -u | tr '\n' ' ' || true)

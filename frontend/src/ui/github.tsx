@@ -11,14 +11,16 @@ export function githubRepo(url: string): string | null {
 }
 
 /** Numbered step; green ✓ once done, amber ring while waiting. */
-const Step = ({ done, children }: { done: boolean; children: React.ReactNode }) => (
+const Step = ({ done, n, children }: { done: boolean; n?: number; children: React.ReactNode }) => (
   <div className="flex items-center gap-3">
     {done ? (
       <span className="size-6 shrink-0 rounded-full bg-ok text-white grid place-items-center text-xs">
         ✓
       </span>
     ) : (
-      <span className="size-6 shrink-0 rounded-full ring-2 ring-run" />
+      <span className="size-6 shrink-0 rounded-full ring-2 ring-run text-run grid place-items-center text-xs font-medium">
+        {n}
+      </span>
     )}
     {children}
   </div>
@@ -112,12 +114,14 @@ export const Default = ({ children }: { children: React.ReactNode }) => (
 
 export const Card = ({
   done,
+  step,
   title,
   href,
   aside,
   children,
 }: {
   done: boolean
+  step?: number
   title: string
   href: string | null
   aside?: React.ReactNode
@@ -125,7 +129,7 @@ export const Card = ({
 }) => (
   <section className="rounded-2xl bg-white ring-1 ring-line">
     <header className="px-5 py-4 border-b border-line">
-      <Step done={done}>
+      <Step done={done} n={step}>
         {href ? (
           <a
             href={href}

@@ -125,6 +125,7 @@ const pt = {
   },
   gitlab: {
     leaveChecked: 'deixe marcado',
+    paste: 'Cole da application salva',
     connect: 'Conectar GitLab',
     disconnect: 'Desconectar',
     confirmDisconnect: 'Apps do GitLab param de fazer deploy até conectar de novo. Desconectar?',
@@ -426,6 +427,7 @@ const en: typeof pt = {
   },
   gitlab: {
     leaveChecked: 'leave checked',
+    paste: 'Paste from the saved application',
     connect: 'Connect GitLab',
     disconnect: 'Disconnect',
     confirmDisconnect: 'GitLab apps stop deploying until you connect again. Disconnect?',

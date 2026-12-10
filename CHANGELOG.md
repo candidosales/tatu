@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-10
+
+### Changed
+
+- Connecting GitLab shows two numbered cards: what to fill in on GitLab, then the Application ID and Secret GitLab shows after you save. Step 1 ticks once the ID is pasted.
+
 ## [0.6.0] - 2026-12-10
 
 ### Added
