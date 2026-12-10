@@ -69,7 +69,7 @@ export function AppPage() {
           {t.app.tabs.domain}
         </Link>
         <Link to="/apps/$slug/github" params={{ slug }} className={tab} activeProps={on}>
-          {t.app.tabs.github}
+          {app?.gitlab_repo ? 'gitlab' : t.app.tabs.github}
         </Link>
       </nav>
       <div className="mt-6">
@@ -318,18 +318,19 @@ export function GitHub() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['apps'] }),
   })
   if (!app) return null
-  if (app.github_repo) {
+  const repo = app.github_repo ?? app.gitlab_repo
+  if (repo) {
     const push = app.deployments.find((d) => d.trigger === 'push')
     return (
       <section className="rounded-2xl bg-white ring-1 ring-line px-5 divide-y divide-line">
         <Line label={t.app.repository}>
           <a
-            href={`https://github.com/${app.github_repo}`}
+            href={app.repo_url.replace(/\.git$/, '')}
             target="_blank"
             rel="noreferrer"
             className="font-mono underline underline-offset-4 decoration-line hover:decoration-ink"
           >
-            {app.github_repo} ↗
+            {repo} ↗
           </a>
         </Line>
         <Line label={t.app.branch}>

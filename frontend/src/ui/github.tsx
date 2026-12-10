@@ -91,14 +91,14 @@ export function useRotate<T>(path: string, invalidate: string[]) {
 }
 
 /** One field of a GitHub form, under the label GitHub prints next to it. */
-const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
+export const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div className="grid grid-cols-[8.5rem_1fr] gap-4 items-center py-3">
     <span className="text-xs font-medium">{label}</span>
     <div className="flex items-center gap-2 min-w-0">{children}</div>
   </div>
 )
 
-const Value = ({ children, dark }: { children: React.ReactNode; dark?: boolean }) => (
+export const Value = ({ children, dark }: { children: React.ReactNode; dark?: boolean }) => (
   <div
     className={`flex-1 min-w-0 rounded-lg px-3 py-2 font-mono text-xs break-all ${dark ? 'bg-term text-term-text max-h-20 overflow-auto' : 'bg-sand ring-1 ring-line'}`}
   >
@@ -106,11 +106,11 @@ const Value = ({ children, dark }: { children: React.ReactNode; dark?: boolean }
   </div>
 )
 
-const Default = ({ children }: { children: React.ReactNode }) => (
+export const Default = ({ children }: { children: React.ReactNode }) => (
   <span className="text-xs text-muted">{children}</span>
 )
 
-const Card = ({
+export const Card = ({
   done,
   title,
   href,

@@ -43,6 +43,8 @@ pub struct Validator {
     pub port: Option<i64>,
     #[validate(regex(path = *crate::data::github::REPO_RE, message = "owner/name"))]
     pub github_repo: Option<String>,
+    #[validate(regex(path = *crate::data::gitlab::REPO_RE, message = "group/project"))]
+    pub gitlab_repo: Option<String>,
 }
 
 impl Validatable for ActiveModel {
@@ -54,6 +56,7 @@ impl Validatable for ActiveModel {
             domain: self.domain.try_as_ref().cloned().flatten(),
             port: self.port.try_as_ref().copied().flatten(),
             github_repo: self.github_repo.try_as_ref().cloned().flatten(),
+            gitlab_repo: self.gitlab_repo.try_as_ref().cloned().flatten(),
         })
     }
 }
@@ -78,11 +81,12 @@ impl ActiveModelBehavior for ActiveModel {
 #[derive(Debug, Deserialize)]
 pub struct CreateParams {
     pub slug: String,
-    /// Filled from `github_repo` when the app clones through the GitHub App.
+    /// Filled from `github_repo` or `gitlab_repo` when the app clones through a connection.
     #[serde(default)]
     pub repo_url: String,
     pub branch: String,
     pub github_repo: Option<String>,
+    pub gitlab_repo: Option<String>,
 }
 
 impl Model {
@@ -94,6 +98,7 @@ impl Model {
             repo_url: ActiveValue::set(params.repo_url.clone()),
             branch: ActiveValue::set(params.branch.clone()),
             github_repo: ActiveValue::set(params.github_repo.clone()),
+            gitlab_repo: ActiveValue::set(params.gitlab_repo.clone()),
             https: ActiveValue::set(true),
             // Replaced in `before_save`.
             webhook_secret: ActiveValue::set(String::new()),

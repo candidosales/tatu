@@ -255,7 +255,7 @@ impl Model {
         let git_env = match crate::data::github::git_env_for(db, settings, &app).await {
             Ok(env) => env,
             Err(e) => {
-                writeln!(&log, "GitHub App: {e}")?;
+                writeln!(&log, "git auth: {e}")?;
                 return Ok(deployment
                     .into_active_model()
                     .finish(db, false, None)

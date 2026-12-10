@@ -89,7 +89,7 @@ const pt = {
   },
   newApp: {
     title: 'Novo app',
-    pickFromGitHub: 'escolher do GitHub',
+    pickFromGitHub: 'escolher repositório',
     otherGit: 'usar outro git (URL + deploy key)',
     connectPrompt: 'Conecte o GitHub para escolher o repositório.',
     connect: 'Conectar GitHub',
@@ -122,6 +122,12 @@ const pt = {
     leaveDefault: 'deixe o padrão',
     confirmRotateSecret: 'Pushes com o secret atual passam a ser recusados. Gerar novo?',
     rotateSecret: 'Trocar secret',
+  },
+  gitlab: {
+    leaveChecked: 'deixe marcado',
+    connect: 'Conectar GitLab',
+    disconnect: 'Desconectar',
+    confirmDisconnect: 'Apps do GitLab param de fazer deploy até conectar de novo. Desconectar?',
   },
   remove: {
     title: (slug: string) => `Apagar ${slug}`,
@@ -262,6 +268,12 @@ const pt = {
     github_no_access: 'Dê acesso ao GitHub App no GitHub. Sem acesso a',
     github_unreachable: 'GitHub não respondeu',
     github_bad_response: 'Resposta inesperada do GitHub',
+    gitlab_not_connected: 'GitLab não conectado',
+    gitlab_unreachable: 'GitLab não respondeu',
+    gitlab_bad_response: 'Resposta inesperada do GitLab',
+    gitlab_missing_keys: 'Preencha Application ID e Secret',
+    bad_gitlab_url: 'URL do GitLab: https://host',
+    bad_state: 'Autorização expirada. Conecte de novo',
     bad_origin: 'Origem inválida',
     bad_code: 'Código inválido',
     too_many_tries: 'Muitas tentativas. Entre de novo',
@@ -287,6 +299,7 @@ const pt = {
     domain: 'Domínio em minúsculas, como app.exemplo.com',
     port: 'Porta de 1 a 65535',
     github_repo: 'Repositório: dono/nome',
+    gitlab_repo: 'Repositório: grupo/projeto',
   } as Record<string, string>,
 }
 
@@ -376,7 +389,7 @@ const en: typeof pt = {
   },
   newApp: {
     title: 'New app',
-    pickFromGitHub: 'pick from GitHub',
+    pickFromGitHub: 'pick a repository',
     otherGit: 'use another git (URL + deploy key)',
     connectPrompt: 'Connect GitHub to pick the repository.',
     connect: 'Connect GitHub',
@@ -410,6 +423,12 @@ const en: typeof pt = {
     confirmRotateSecret:
       'Pushes signed with the current secret will be refused. Generate a new one?',
     rotateSecret: 'Replace secret',
+  },
+  gitlab: {
+    leaveChecked: 'leave checked',
+    connect: 'Connect GitLab',
+    disconnect: 'Disconnect',
+    confirmDisconnect: 'GitLab apps stop deploying until you connect again. Disconnect?',
   },
   remove: {
     title: (slug) => `Delete ${slug}`,
@@ -549,6 +568,12 @@ const en: typeof pt = {
     github_no_access: 'Grant the GitHub App access on GitHub. No access to',
     github_unreachable: 'GitHub did not respond',
     github_bad_response: 'Unexpected response from GitHub',
+    gitlab_not_connected: 'GitLab is not connected',
+    gitlab_unreachable: 'GitLab did not respond',
+    gitlab_bad_response: 'Unexpected response from GitLab',
+    gitlab_missing_keys: 'Fill in Application ID and Secret',
+    bad_gitlab_url: 'GitLab URL: https://host',
+    bad_state: 'Authorization expired. Connect again',
     bad_origin: 'Invalid origin',
     bad_code: 'Invalid code',
     too_many_tries: 'Too many tries. Sign in again',
@@ -574,6 +599,7 @@ const en: typeof pt = {
     domain: 'Lowercase domain, like app.example.com',
     port: 'Port from 1 to 65535',
     github_repo: 'Repository: owner/name',
+    gitlab_repo: 'Repository: group/project',
   },
 }
 

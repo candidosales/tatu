@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { api, connectGitHub, fetchGitHub, json } from '../api'
+import { api, connectGitHub, fetchGitHub, fetchGitLab, json } from '../api'
 import type { Port } from '../bindings/Port'
 import type { Security } from '../bindings/Security'
 import { t } from '../i18n'
+import { GitLabConnect } from '../ui/gitlab'
 import { Button, Input } from '../ui/kit'
 
 type Level = 'ok' | 'warn' | 'bad'
@@ -63,6 +64,7 @@ export function Server() {
           </section>
         ))}
         <GitHubCard />
+        <GitLabCard />
       </div>
     </div>
   )
@@ -89,6 +91,50 @@ function GitHubCard() {
           </Button>
         )}
       </span>
+    </section>
+  )
+}
+
+function GitLabCard() {
+  const queryClient = useQueryClient()
+  const { data: gl } = useQuery({ queryKey: ['gitlab'], queryFn: fetchGitLab })
+  const [open, setOpen] = useState(false)
+  const off = useMutation({
+    mutationFn: () => api('/api/gitlab', { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['gitlab'] }),
+  })
+  if (!gl) return null
+  return (
+    <section className="rounded-2xl bg-white ring-1 ring-line">
+      <div className="px-5 py-4 flex items-center gap-3">
+        <Status level={gl.connected ? 'ok' : 'warn'} />
+        <span className="font-medium">GitLab</span>
+        <span className="text-xs text-muted">
+          {gl.connected
+            ? `@${gl.username} · ${gl.base_url?.replace(/^https?:\/\//, '')}`
+            : t.server.github.notConnected}
+        </span>
+        <span className="ml-auto">
+          {gl.connected ? (
+            <Button
+              ghost
+              disabled={off.isPending}
+              onClick={() => confirm(t.gitlab.confirmDisconnect) && off.mutate()}
+            >
+              {t.gitlab.disconnect}
+            </Button>
+          ) : (
+            <Button ghost onClick={() => setOpen(!open)}>
+              {t.server.github.connect}
+            </Button>
+          )}
+        </span>
+      </div>
+      {open && !gl.connected && (
+        <div className="px-5 pb-5">
+          <GitLabConnect />
+        </div>
+      )}
     </section>
   )
 }

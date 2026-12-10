@@ -82,7 +82,8 @@ async fn github_app(
         .json(serde_json::json!({ "deployment_ids": ids }))
 }
 
-/// GitHub webhook. The payload only triggers a deploy of the app's configured
+/// Per-app webhook, from GitHub (HMAC signature) or GitLab (`X-Gitlab-Token`).
+/// The payload only triggers a deploy of the app's configured
 /// repo and branch; nothing from the body reaches git or docker.
 #[debug_handler]
 async fn github(
@@ -95,35 +96,50 @@ async fn github(
     let app = apps::Model::find_by_slug(&ctx.db, &slug)
         .await
         .map_err(|_| Error::Unauthorized(String::new()))?;
-    webhook::verify(
-        &hmac(&app.webhook_secret),
-        &headers,
-        &body,
-        chrono::Utc::now().timestamp(),
-    )
-    .map_err(|_| Error::Unauthorized(String::new()))?;
-    // Its pushes arrive on the GitHub App's webhook; this one would deploy twice.
-    if app.github_repo.is_some() {
-        return format::json(serde_json::json!({ "ignored": "github app" }));
-    }
-
-    match headers.get("x-github-event").and_then(|v| v.to_str().ok()) {
-        Some("push") => {}
-        _ => return format::json(serde_json::json!({ "ignored": "event" })),
-    }
-    // GitHub defaults to form encoding: the JSON then sits in a `payload` field.
-    let form = headers.get("content-type").is_some_and(|v| {
-        v.as_bytes()
-            .starts_with(b"application/x-www-form-urlencoded")
-    });
-    let json = if form {
-        form_urlencoded::parse(&body)
-            .find(|(k, _)| k == "payload")
-            .map_or_else(Vec::new, |(_, v)| v.into_owned().into_bytes())
+    let push: Push = if let Some(token) = headers.get("x-gitlab-token") {
+        // GitLab sends the secret itself, not a signature. Comparing HMACs of
+        // both keeps the comparison constant-time.
+        let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, b"tatu-gitlab-token");
+        ring::hmac::verify(
+            &key,
+            token.as_bytes(),
+            ring::hmac::sign(&key, app.webhook_secret.as_bytes()).as_ref(),
+        )
+        .map_err(|_| Error::Unauthorized(String::new()))?;
+        if headers.get("x-gitlab-event").and_then(|v| v.to_str().ok()) != Some("Push Hook") {
+            return format::json(serde_json::json!({ "ignored": "event" }));
+        }
+        serde_json::from_slice(&body).map_err(|_| Error::BadRequest(String::new()))?
     } else {
-        body.to_vec()
+        webhook::verify(
+            &hmac(&app.webhook_secret),
+            &headers,
+            &body,
+            chrono::Utc::now().timestamp(),
+        )
+        .map_err(|_| Error::Unauthorized(String::new()))?;
+        // Its pushes arrive on the GitHub App's webhook; this one would deploy twice.
+        if app.github_repo.is_some() {
+            return format::json(serde_json::json!({ "ignored": "github app" }));
+        }
+        match headers.get("x-github-event").and_then(|v| v.to_str().ok()) {
+            Some("push") => {}
+            _ => return format::json(serde_json::json!({ "ignored": "event" })),
+        }
+        // GitHub defaults to form encoding: the JSON then sits in a `payload` field.
+        let form = headers.get("content-type").is_some_and(|v| {
+            v.as_bytes()
+                .starts_with(b"application/x-www-form-urlencoded")
+        });
+        let json = if form {
+            form_urlencoded::parse(&body)
+                .find(|(k, _)| k == "payload")
+                .map_or_else(Vec::new, |(_, v)| v.into_owned().into_bytes())
+        } else {
+            body.to_vec()
+        };
+        serde_json::from_slice(&json).map_err(|_| Error::BadRequest(String::new()))?
     };
-    let push: Push = serde_json::from_slice(&json).map_err(|_| Error::BadRequest(String::new()))?;
     if push.git_ref != format!("refs/heads/{}", app.branch) {
         return format::json(serde_json::json!({ "ignored": "branch" }));
     }

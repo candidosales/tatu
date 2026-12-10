@@ -1,0 +1,25 @@
+<!doctype html><html lang="pt-br"><head><meta charset="utf-8"><title>B · modal estilo Dokploy + lista única</title><script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500&family=JetBrains+Mono&display=swap">
+<style>body{font-family:Inter,sans-serif}.serif{font-family:Fraunces,serif}.mono{font-family:"JetBrains Mono",monospace}.frame{min-height:720px;border-bottom:8px solid #e5dccd;position:relative}.tag{position:absolute;top:10px;left:12px;font-size:11px;color:#b3a794;z-index:10}</style></head>
+<body class="bg-[#f4efe6] text-[#2b2620] text-sm">
+
+<div class="frame"><span class="tag">B1 · Servidor: botão “Conectar GitLab” abre modal</span><div class="max-w-2xl mx-auto py-10 px-6 opacity-40"><h1 class="serif text-3xl font-semibold mb-6">Servidor</h1><div class="space-y-3"><section class="rounded-2xl bg-white ring-1 ring-[#e5dccd] px-5 py-4">GitHub</section><section class="rounded-2xl bg-white ring-1 ring-[#e5dccd] px-5 py-4">GitLab</section></div></div>
+<div class="absolute inset-0 bg-[#2b2620]/30 grid place-items-center"><div class="w-[30rem] rounded-2xl bg-white p-6 shadow-xl">
+<div class="flex items-center"><h2 class="serif text-xl font-semibold">Conectar GitLab</h2><span class="ml-auto text-[#8a7f70]">✕</span></div>
+<ol class="mt-4 space-y-1 text-xs list-decimal ml-4"><li>Abra <a class="underline">Applications no GitLab ↗</a></li><li>Crie com a Redirect URI abaixo e os escopos <span class="mono">api read_user read_repository</span></li><li>Cole o ID e o Secret aqui</li></ol>
+<label class="block text-xs text-[#8a7f70] mt-4">GitLab URL<input class="mt-1 w-full rounded-xl ring-1 ring-[#e5dccd] px-3 py-2 mono text-xs" value="https://gitlab.com"></label>
+<label class="block text-xs text-[#8a7f70] mt-3">Redirect URI<div class="mt-1 flex gap-2"><div class="flex-1 rounded-xl bg-[#f4efe6] ring-1 ring-[#e5dccd] px-3 py-2 mono text-xs text-[#2b2620]">https://tatu.robotnews.com.br/api/gitlab/callback</div><button class="text-xs px-2 ring-1 ring-[#d8cdbb] rounded-lg text-[#2b2620]">copiar</button></div></label>
+<label class="block text-xs text-[#8a7f70] mt-3">Application ID<input class="mt-1 w-full rounded-xl ring-1 ring-[#e5dccd] px-3 py-2 mono text-xs"></label>
+<label class="block text-xs text-[#8a7f70] mt-3">Secret<input type="password" class="mt-1 w-full rounded-xl ring-1 ring-[#e5dccd] px-3 py-2 mono text-xs"></label>
+<button class="mt-5 w-full px-4 py-2.5 rounded-full bg-[#2b2620] text-[#f4efe6] font-medium">Conectar</button></div></div></div>
+
+<div class="frame"><span class="tag">B2 · Novo app: uma lista só, ícone do provedor em cada linha</span><div class="max-w-2xl mx-auto py-10 px-6"><a class="text-xs text-[#8a7f70]">← apps</a><h1 class="serif text-3xl font-semibold mt-3 mb-6">Novo app</h1>
+<input class="w-full rounded-xl bg-white ring-1 ring-[#e5dccd] px-3 py-2 text-sm mono" placeholder="buscar">
+<ul class="mt-2 rounded-2xl bg-white ring-1 ring-[#e5dccd] divide-y divide-[#e5dccd] overflow-hidden">
+<li class="px-4 py-2.5 flex items-center gap-3 bg-[#f4efe6]"><span class="text-[11px] px-1.5 rounded bg-[#fc6d26]/15 text-[#c2410c]">GL</span><span class="mono text-xs">trinhub/api</span><span class="ml-auto text-xs text-[#8a7f70]">há 3 h</span><span class="text-[#6b9a5b]">✓</span></li>
+<li class="px-4 py-2.5 flex items-center gap-3"><span class="text-[11px] px-1.5 rounded bg-[#2b2620]/10">GH</span><span class="mono text-xs">candidosales/robotnews-api</span><span class="ml-auto text-xs text-[#8a7f70]">há 5 h</span></li>
+<li class="px-4 py-2.5 flex items-center gap-3"><span class="text-[11px] px-1.5 rounded bg-[#fc6d26]/15 text-[#c2410c]">GL</span><span class="mono text-xs">trinhub/infra/ops</span><span class="ml-auto text-xs text-[#8a7f70]">há 2 dias</span></li>
+<li class="px-4 py-2.5 flex items-center gap-3"><span class="text-[11px] px-1.5 rounded bg-[#2b2620]/10">GH</span><span class="mono text-xs">candidosales/pescabr</span><span class="ml-auto text-xs text-[#8a7f70]">há 1 semana</span></li></ul>
+<div class="grid grid-cols-2 gap-4 mt-5"><label class="block text-xs text-[#8a7f70]">nome<input class="mt-1 w-full rounded-xl bg-white ring-1 ring-[#e5dccd] px-3 py-2 text-sm" value="api"></label><label class="block text-xs text-[#8a7f70]">branch<select class="mt-1 w-full rounded-xl bg-white ring-1 ring-[#e5dccd] px-3 py-2 text-sm mono"><option>main</option></select></label></div>
+<div class="mt-6 flex items-center gap-4"><button class="px-4 py-2 rounded-full bg-[#2b2620] text-[#f4efe6] text-sm font-medium">Criar e fazer deploy</button><a class="text-xs text-[#8a7f70] underline">usar outro git</a></div></div></div>
+</body></html>

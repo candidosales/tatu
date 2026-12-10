@@ -7,6 +7,10 @@ export type App = { slug: string, repo_url: string, branch: string, domain: stri
  */
 github_repo: string | null, 
 /**
+ * `group/project` when the app clones through the GitLab connection.
+ */
+gitlab_repo: string | null, 
+/**
  * Only in the create response: the secret is shown once.
  */
 webhook_secret?: string, 

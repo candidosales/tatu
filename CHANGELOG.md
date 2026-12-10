@@ -4,6 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-10
+
+### Added
+
+- GitLab connection (gitlab.com or self-hosted). Paste an OAuth application's ID and secret, authorize once, then pick a project on the new app page's GitLab tab. Tatu adds the push webhook on GitLab and clones with an access token it renews by itself.
+- Server page has a GitLab card: connect, or see `@user · host` and disconnect.
+
+### Changed
+
+- The per-app webhook accepts GitLab's `X-Gitlab-Token` besides GitHub's signature.
+
 ## [0.5.4] - 2026-12-10
 
 ### Changed

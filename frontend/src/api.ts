@@ -1,4 +1,5 @@
 import type { App } from './bindings/App'
+import type { GitLab } from './bindings/GitLab'
 import { t, tr } from './i18n'
 
 export type { App }
@@ -7,6 +8,7 @@ export type { CloneCheck } from './bindings/CloneCheck'
 export type { Deployment } from './bindings/Deployment'
 export type { Key } from './bindings/Key'
 export type { GitHub } from './bindings/GitHub'
+export type { GitLab }
 export type { Repo } from './bindings/Repo'
 
 export class HttpError extends Error {
@@ -67,6 +69,8 @@ export function ago(iso: string): string {
 
 export const fetchGitHub = (): Promise<import('./bindings/GitHub').GitHub> =>
   api('/api/github').then((r) => r.json())
+
+export const fetchGitLab = (): Promise<GitLab> => api('/api/gitlab').then((r) => r.json())
 
 /** Creates the GitHub App: GitHub's manifest flow wants a real form POST. */
 export async function connectGitHub() {

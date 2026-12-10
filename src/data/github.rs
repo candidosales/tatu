@@ -209,19 +209,16 @@ pub async fn branches(settings: &Settings, token: &str, repo: &str) -> Result<Ve
     Ok(b.into_iter().map(|b| b.name).collect())
 }
 
-/// Environment that makes git send the installation token to GitHub, and
-/// only to GitHub. Keeps the token out of argv, logs and `.git/config`.
+/// Environment that makes git send `user:token` to `host`, and only there.
+/// Keeps the token out of argv, logs and `.git/config`.
 #[must_use]
-pub fn git_env(settings: &Settings, token: &str) -> Vec<(String, String)> {
-    let basic = STANDARD.encode(format!("x-access-token:{token}"));
+pub fn git_auth_env(host: &str, user: &str, token: &str) -> Vec<(String, String)> {
+    let basic = STANDARD.encode(format!("{user}:{token}"));
     vec![
         ("GIT_CONFIG_COUNT".into(), "1".into()),
         (
             "GIT_CONFIG_KEY_0".into(),
-            format!(
-                "http.{}/.extraheader",
-                settings.github_web.trim_end_matches('/')
-            ),
+            format!("http.{}/.extraheader", host.trim_end_matches('/')),
         ),
         (
             "GIT_CONFIG_VALUE_0".into(),
@@ -230,21 +227,28 @@ pub fn git_env(settings: &Settings, token: &str) -> Vec<(String, String)> {
     ]
 }
 
-/// What git needs to reach the app's repo: a token for GitHub App apps,
-/// nothing for deploy-key apps.
+/// What git needs to reach the app's repo: a token for GitHub App and GitLab
+/// apps, nothing for deploy-key apps.
 ///
 /// # Errors
-/// When the app uses the GitHub App and no token can be had.
+/// When the app uses the GitHub App or GitLab and no token can be had.
 pub async fn git_env_for(
     db: &DatabaseConnection,
     settings: &Settings,
     app: &apps::Model,
 ) -> Result<Vec<(String, String)>> {
+    if app.gitlab_repo.is_some() {
+        return super::gitlab::git_env_for(db, app).await;
+    }
     if app.github_repo.is_none() {
         return Ok(vec![]);
     }
     let gh = github::Model::current(db)
         .await?
         .ok_or_else(|| Error::BadRequest("github_not_connected".into()))?;
-    Ok(git_env(settings, &token(settings, &gh).await?))
+    Ok(git_auth_env(
+        &settings.github_web,
+        "x-access-token",
+        &token(settings, &gh).await?,
+    ))
 }

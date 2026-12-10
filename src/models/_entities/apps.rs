@@ -19,6 +19,7 @@ pub struct Model {
     pub https: bool,
     pub webhook_secret: String,
     pub github_repo: Option<String>,
+    pub gitlab_repo: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

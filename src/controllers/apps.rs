@@ -9,7 +9,7 @@ use loco_rs::prelude::*;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncSeekExt};
 
 use crate::{
-    data::{caddy, github, keys, server, settings::Settings},
+    data::{caddy, github, gitlab, keys, server, settings::Settings},
     dtos::{
         apps::{App, Deployment},
         server::{CloneCheck, Key},
@@ -44,6 +44,14 @@ async fn create(
     if let Some(repo) = &params.github_repo {
         params.repo_url = settings.github_clone_url(repo);
     }
+    let gitlab = match &params.gitlab_repo {
+        Some(repo) => {
+            let (g, token) = gitlab::connected(&ctx.db).await?;
+            params.repo_url = gitlab::clone_url(&g.base_url, repo);
+            Some((g.base_url, token, repo.clone()))
+        }
+        None => None,
+    };
     if apps::Model::find_by_slug(&ctx.db, &params.slug)
         .await
         .is_ok()
@@ -51,8 +59,15 @@ async fn create(
         return Err(Error::BadRequest(format!("app_exists: {}", params.slug)));
     }
     let app = apps::Model::create(&ctx.db, &params).await?;
-    // A GitHub App app is ready to deploy; a deploy-key app first needs its key on GitHub.
-    if app.github_repo.is_some() {
+    if let Some((base, token, repo)) = gitlab {
+        let url = settings.webhook_url(&app.slug);
+        if let Err(e) = gitlab::add_hook(&base, &token, &repo, &url, &app.webhook_secret).await {
+            app.delete(&ctx.db).await?;
+            return Err(e);
+        }
+    }
+    // A connected app is ready to deploy; a deploy-key app first needs its key on the forge.
+    if app.github_repo.is_some() || app.gitlab_repo.is_some() {
         DeployWorker::enqueue(&ctx, app.id, deployments::TRIGGER_MANUAL).await?;
     } else {
         keys::generate(&settings, &app.slug).await?;

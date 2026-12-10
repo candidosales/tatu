@@ -1,0 +1,29 @@
+<!doctype html><html lang="pt-br"><head><meta charset="utf-8"><title>C · tudo no novo app</title><script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500&family=JetBrains+Mono&display=swap">
+<style>body{font-family:Inter,sans-serif}.serif{font-family:Fraunces,serif}.mono{font-family:"JetBrains Mono",monospace}.frame{min-height:720px;border-bottom:8px solid #e5dccd;position:relative}.tag{position:absolute;top:10px;left:12px;font-size:11px;color:#b3a794}</style></head>
+<body class="bg-[#f4efe6] text-[#2b2620] text-sm">
+
+<div class="frame"><span class="tag">C1 · Novo app: escolher de onde vem o código</span><div class="max-w-2xl mx-auto py-10 px-6"><a class="text-xs text-[#8a7f70]">← apps</a><h1 class="serif text-3xl font-semibold mt-3 mb-6">Novo app</h1>
+<div class="grid grid-cols-2 gap-4"><button class="rounded-2xl bg-white ring-1 ring-[#e5dccd] p-6 text-left"><p class="font-medium">GitHub</p><p class="text-xs text-[#6b9a5b] mt-1">✓ conectado</p></button><button class="rounded-2xl bg-white ring-2 ring-[#2b2620] p-6 text-left"><p class="font-medium">GitLab</p><p class="text-xs text-[#8a7f70] mt-1">conectar</p></button></div>
+<a class="block mt-6 text-xs text-[#8a7f70] underline">usar outro git (URL + deploy key)</a></div></div>
+
+<div class="frame"><span class="tag">C2 · GitLab: formulário do GitLab, campo a campo (como deploy key)</span><div class="max-w-2xl mx-auto py-10 px-6"><a class="text-xs text-[#8a7f70]">← apps</a><h1 class="serif text-3xl font-semibold mt-3 mb-6">Novo app</h1>
+<section class="rounded-2xl bg-white ring-1 ring-[#e5dccd]"><header class="px-5 py-4 border-b border-[#e5dccd] flex items-center gap-3"><span class="size-6 rounded-full ring-2 ring-[#c98a2b]"></span><a class="font-medium underline underline-offset-4 decoration-[#e5dccd]">Applications → Add new application ↗</a></header>
+<div class="px-5 divide-y divide-[#e5dccd]">
+<div class="grid grid-cols-[8.5rem_1fr] gap-4 items-center py-3"><span class="text-xs font-medium">Name</span><div class="flex gap-2"><div class="flex-1 rounded-lg bg-[#f4efe6] ring-1 ring-[#e5dccd] px-3 py-2 mono text-xs">tatu</div><button class="text-xs px-2 ring-1 ring-[#d8cdbb] rounded-lg">copiar</button></div></div>
+<div class="grid grid-cols-[8.5rem_1fr] gap-4 items-center py-3"><span class="text-xs font-medium">Redirect URI</span><div class="flex gap-2"><div class="flex-1 rounded-lg bg-[#f4efe6] ring-1 ring-[#e5dccd] px-3 py-2 mono text-xs">https://tatu.robotnews.com.br/api/gitlab/callback</div><button class="text-xs px-2 ring-1 ring-[#d8cdbb] rounded-lg">copiar</button></div></div>
+<div class="grid grid-cols-[8.5rem_1fr] gap-4 items-center py-3"><span class="text-xs font-medium">Confidential</span><span class="text-xs text-[#8a7f70]">deixe marcado</span></div>
+<div class="grid grid-cols-[8.5rem_1fr] gap-4 items-center py-3"><span class="text-xs font-medium">Scopes</span><span class="mono text-xs">api · read_user · read_repository</span></div></div></section>
+<section class="rounded-2xl bg-white ring-1 ring-[#e5dccd] mt-4"><header class="px-5 py-4 border-b border-[#e5dccd] flex items-center gap-3"><span class="size-6 rounded-full ring-2 ring-[#c98a2b]"></span><span class="font-medium">Cole o que o GitLab mostrou</span></header>
+<div class="px-5 divide-y divide-[#e5dccd]">
+<div class="grid grid-cols-[8.5rem_1fr] gap-4 items-center py-3"><span class="text-xs font-medium">GitLab URL</span><input class="rounded-lg ring-1 ring-[#e5dccd] px-3 py-2 mono text-xs" value="https://gitlab.com"></div>
+<div class="grid grid-cols-[8.5rem_1fr] gap-4 items-center py-3"><span class="text-xs font-medium">Application ID</span><input class="rounded-lg ring-1 ring-[#e5dccd] px-3 py-2 mono text-xs"></div>
+<div class="grid grid-cols-[8.5rem_1fr] gap-4 items-center py-3"><span class="text-xs font-medium">Secret</span><input type="password" class="rounded-lg ring-1 ring-[#e5dccd] px-3 py-2 mono text-xs"></div>
+<div class="py-4"><button class="px-4 py-2 rounded-full bg-[#2b2620] text-[#f4efe6] text-sm font-medium">Conectar GitLab</button></div></div></section></div></div>
+
+<div class="frame"><span class="tag">C3 · depois de autorizar: volta ao novo app com a lista do GitLab</span><div class="max-w-2xl mx-auto py-10 px-6"><a class="text-xs text-[#8a7f70]">← apps</a><h1 class="serif text-3xl font-semibold mt-3 mb-6">Novo app · GitLab</h1>
+<input class="w-full rounded-xl bg-white ring-1 ring-[#e5dccd] px-3 py-2 text-sm mono" placeholder="buscar">
+<ul class="mt-2 rounded-2xl bg-white ring-1 ring-[#e5dccd] divide-y divide-[#e5dccd] overflow-hidden"><li class="px-4 py-2.5 flex gap-3 bg-[#f4efe6]"><span class="mono text-xs">trinhub/api</span><span class="ml-auto text-xs text-[#8a7f70]">há 3 h</span><span class="text-[#6b9a5b]">✓</span></li><li class="px-4 py-2.5 flex gap-3"><span class="mono text-xs">trinhub/infra/ops</span><span class="ml-auto text-xs text-[#8a7f70]">há 2 dias</span></li></ul>
+<div class="grid grid-cols-2 gap-4 mt-5"><label class="block text-xs text-[#8a7f70]">nome<input class="mt-1 w-full rounded-xl bg-white ring-1 ring-[#e5dccd] px-3 py-2 text-sm" value="api"></label><label class="block text-xs text-[#8a7f70]">branch<select class="mt-1 w-full rounded-xl bg-white ring-1 ring-[#e5dccd] px-3 py-2 text-sm mono"><option>main</option></select></label></div>
+<div class="mt-6 flex items-center gap-4"><button class="px-4 py-2 rounded-full bg-[#2b2620] text-[#f4efe6] text-sm font-medium">Criar e fazer deploy</button><a class="text-xs text-[#8a7f70] underline">← trocar provedor</a></div></div></div>
+</body></html>

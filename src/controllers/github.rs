@@ -15,7 +15,7 @@ use crate::{
 
 type Signed = CurrentUser<users::Model>;
 
-static ORIGIN_RE: LazyLock<Regex> =
+pub static ORIGIN_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^https?://[A-Za-z0-9.-]+(:[0-9]+)?$").expect("valid regex"));
 static CODE_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_-]{1,100}$").expect("valid regex"));

@@ -1,15 +1,31 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { ago, api, connectGitHub, fetchGitHub, json, type App, type Repo } from '../api'
+import {
+  ago,
+  api,
+  connectGitHub,
+  fetchGitHub,
+  fetchGitLab,
+  json,
+  type App,
+  type Repo,
+} from '../api'
 import { t } from '../i18n'
 import { DeployKeyForm, WebhookForm } from '../ui/github'
+import { GitLabConnect } from '../ui/gitlab'
 import { Button, Input } from '../ui/kit'
 
 const label = 'block text-xs text-muted'
 
+type Forge = 'github' | 'gitlab'
+
 export function NewApp() {
-  const { data: gh } = useQuery({ queryKey: ['github'], queryFn: fetchGitHub })
+  const [forge, setForge] = useState<Forge>(() =>
+    new URLSearchParams(window.location.search).get('git') === 'gitlab' ? 'gitlab' : 'github',
+  )
+  const gh = useQuery({ queryKey: ['github'], queryFn: fetchGitHub })
+  const gl = useQuery({ queryKey: ['gitlab'], queryFn: fetchGitLab })
   const [manual, setManual] = useState(false)
   const other = (
     <button
@@ -20,22 +36,40 @@ export function NewApp() {
       {manual ? t.newApp.pickFromGitHub : t.newApp.otherGit}
     </button>
   )
+  const connected = forge === 'github' ? gh.data?.connected : gl.data?.connected
+  const tab = (f: Forge, name: string) => (
+    <button
+      type="button"
+      onClick={() => setForge(f)}
+      className={`pb-3 -mb-px border-b-2 cursor-pointer hover:text-ink ${forge === f ? 'text-ink font-medium border-ink' : 'border-transparent'}`}
+    >
+      {name}
+    </button>
+  )
   return (
     <div className="max-w-2xl mx-auto py-10 px-6">
       <Link to="/" className="text-xs text-muted hover:text-ink">
         {t.nav.back}
       </Link>
-      {!gh ? null : manual ? (
+      {manual ? (
         <Manual>{other}</Manual>
-      ) : gh.connected ? (
-        <Picker>{other}</Picker>
       ) : (
         <>
           <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">{t.newApp.title}</h1>
-          <div className="rounded-2xl bg-white ring-1 ring-line px-6 py-8 text-center">
-            <p className="mb-5">{t.newApp.connectPrompt}</p>
-            <Button onClick={() => void connectGitHub()}>{t.newApp.connect}</Button>
-          </div>
+          <nav className="mb-6 flex gap-5 text-muted border-b border-line">
+            {tab('github', 'GitHub')}
+            {tab('gitlab', 'GitLab')}
+          </nav>
+          {connected === undefined ? null : connected ? (
+            <Picker key={forge} forge={forge} />
+          ) : forge === 'gitlab' ? (
+            <GitLabConnect />
+          ) : (
+            <div className="rounded-2xl bg-white ring-1 ring-line px-6 py-8 text-center">
+              <p className="mb-5">{t.newApp.connectPrompt}</p>
+              <Button onClick={() => void connectGitHub()}>{t.newApp.connect}</Button>
+            </div>
+          )}
           {other}
         </>
       )}
@@ -43,23 +77,25 @@ export function NewApp() {
   )
 }
 
-/** Repo list from the GitHub App; creating deploys right away. */
-function Picker({ children }: { children: React.ReactNode }) {
+/** Repo list from the connected forge; creating deploys right away. */
+function Picker({ forge }: { forge: Forge }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const repos = useQuery({
-    queryKey: ['github-repos'],
-    queryFn: (): Promise<Repo[]> => api('/api/github/repos').then((r) => r.json()),
+    queryKey: [forge, 'repos'],
+    queryFn: (): Promise<Repo[]> => api(`/api/${forge}/repos`).then((r) => r.json()),
   })
   const [q, setQ] = useState('')
   const [repo, setRepo] = useState<Repo>()
   const [slug, setSlug] = useState('')
   const [branch, setBranch] = useState('')
   const branches = useQuery({
-    queryKey: ['github-branches', repo?.full_name],
+    queryKey: [forge, 'branches', repo?.full_name],
     enabled: !!repo,
     queryFn: (): Promise<string[]> =>
-      api(`/api/github/branches?repo=${encodeURIComponent(repo!.full_name)}`).then((r) => r.json()),
+      api(`/api/${forge}/branches?repo=${encodeURIComponent(repo!.full_name)}`).then((r) =>
+        r.json(),
+      ),
   })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -68,7 +104,8 @@ function Picker({ children }: { children: React.ReactNode }) {
     setRepo(r)
     setSlug(
       r.full_name
-        .split('/')[1]
+        .split('/')
+        .pop()!
         .toLowerCase()
         .replace(/[^a-z0-9-]+/g, '-')
         .replace(/^-+/, ''),
@@ -83,7 +120,7 @@ function Picker({ children }: { children: React.ReactNode }) {
     try {
       await api('/api/apps', {
         method: 'POST',
-        ...json({ slug, branch, github_repo: repo!.full_name }),
+        ...json({ slug, branch, [`${forge}_repo`]: repo!.full_name }),
       })
       await queryClient.invalidateQueries({ queryKey: ['apps'] })
       void navigate({ to: '/apps/$slug', params: { slug } })
@@ -96,7 +133,6 @@ function Picker({ children }: { children: React.ReactNode }) {
   const shown = repos.data?.filter((r) => r.full_name.toLowerCase().includes(q.toLowerCase()))
   return (
     <>
-      <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">{t.newApp.title}</h1>
       {!repo ? (
         <>
           <Input
@@ -165,7 +201,6 @@ function Picker({ children }: { children: React.ReactNode }) {
           <Button disabled={busy}>{t.newApp.createAndDeploy}</Button>
         </form>
       )}
-      {children}
     </>
   )
 }

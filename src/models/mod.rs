@@ -6,4 +6,5 @@ pub mod _entities;
 pub mod apps;
 pub mod deployments;
 pub mod github;
+pub mod gitlab;
 pub mod users;
