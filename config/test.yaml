@@ -93,9 +93,3 @@ auth:
     store: database
     secret: test-only-session-secret-0123456789abcdef
     secure: false
-  # JWT authentication
-  jwt:
-    # Secret key for token generation and verification
-    secret: kf102AAdxoKQVzciJ7lI
-    # Token expiration time in seconds
-    expiration: 604800 # 7 days

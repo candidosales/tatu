@@ -52,6 +52,12 @@ pub async fn apply(settings: &Settings, text: &str) -> Result<()> {
         tokio::fs::create_dir_all(dir).await?;
     }
     tokio::fs::write(&next, text).await?;
+    // Caddy runs as its own user and reads this file when it restarts.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        tokio::fs::set_permissions(&next, std::fs::Permissions::from_mode(0o644)).await?;
+    }
     let out = tokio::process::Command::new("caddy")
         .args(["reload", "--adapter", "caddyfile", "--config"])
         .arg(&next)

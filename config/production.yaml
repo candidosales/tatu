@@ -7,7 +7,7 @@
 # secret or a localhost database is worse than one that refuses to boot.
 #
 # The variables this file requires:
-#   DATABASE_URL, JWT_SECRET, HOST, and HOST.
+#   DATABASE_URL, HOST, TATU_SESSION_SECRET and TATU_HOOKS_SITE.
 
 # Application logging configuration
 logger:
@@ -114,10 +114,3 @@ auth:
     store: database
     secret: <%= get_env(name="TATU_SESSION_SECRET") %>
     secure: true
-  # JWT authentication
-  jwt:
-    # Secret key for token generation and verification. Required: a secret
-    # committed to the repository is a secret your users can forge tokens with.
-    secret: <%= get_env(name="JWT_SECRET") %>
-    # Token expiration time in seconds
-    expiration: 604800 # 7 days

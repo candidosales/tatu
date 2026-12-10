@@ -1,0 +1,32 @@
+[Unit]
+Description=Tatu deploy panel
+After=network-online.target docker.service caddy.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+User=tatu
+Group=tatu
+SupplementaryGroups=docker
+WorkingDirectory=/srv/tatu
+EnvironmentFile=/srv/tatu/tatu.env
+Environment=LOCO_ENV=production
+ExecStart=/srv/tatu/bin/tatu-cli start
+Restart=on-failure
+RestartSec=2
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/tatu
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

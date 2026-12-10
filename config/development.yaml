@@ -98,19 +98,3 @@ auth:
     store: database
     secret: dev-only-session-secret-change-me-0123456789
     secure: false
-  # JWT authentication
-  jwt:
-    # Secret key for token generation and verification
-    secret: vCGekOnPYf6BdJwsvMMc
-    # Token expiration time in seconds
-    expiration: 604800 # 7 days
-    # Where to read the token from. Omitted => `Authorization: Bearer <token>`.
-    # A cookie or query parameter is a single map with a `from:` tag:
-    #
-    # location:
-    #   from: Cookie
-    #   name: auth_token
-    #
-    # `from:` is one of Bearer, Cookie, Query. Cookie and Query also take a
-    # `name:`. A YAML list of these tries each in order and uses the first
-    # that yields a token. See https://loco.rs/docs/how-to/jwt-locations
