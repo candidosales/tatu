@@ -1,0 +1,66 @@
+<!doctype html><html lang="pt-br"><head><meta charset="utf-8"><title>A3 · De frente, focinho em gota</title><script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500&family=JetBrains+Mono&display=swap">
+<style>body{font-family:Inter,sans-serif}.serif{font-family:Fraunces,serif}.mono{font-family:"JetBrains Mono",monospace}
+@keyframes roll{to{transform:rotate(360deg)}}@keyframes hop{50%{transform:translateY(-6%)}}@keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+.roll{animation:roll 1.1s linear infinite;transform-origin:center;transform-box:fill-box}.hop{animation:hop .5s ease-in-out infinite}.blink{animation:blink 4s infinite;transform-origin:center;transform-box:fill-box}</style></head>
+<body class="bg-[#f4efe6] text-[#2b2620] text-sm"><div class="max-w-3xl mx-auto py-10 px-6">
+<h1 class="serif text-3xl font-semibold">A3 · De frente</h1><p class="mt-1 text-xs text-[#8a7f70]">focinho em gota com nariz na ponta</p><div class="mt-8" id="ctx"></div></div>
+<script>
+const C = { shell: '#c98a2b', band: '#9c6a1e', face: '#efd3a2', ear: '#d9a464', ink: '#2b2620' };
+const ball = (extra = '') => `<svg viewBox="0 0 120 120"><g class="roll">
+  <circle cx="60" cy="60" r="46" fill="${C.shell}"/>
+  <path d="M60 14 A46 46 0 0 1 60 106 M60 14 A28 46 0 0 1 60 106 M60 14 A10 46 0 0 1 60 106 M60 14 A28 46 0 0 0 60 106" stroke="${C.band}" stroke-width="5" fill="none"/>
+  ${extra}</g></svg>`;
+// eyes(state, [[x,y,rx,ry],...])
+const eyes = (s, list) => list.map(([x, y, rx, ry]) => ({
+  idle: `<ellipse class="blink" cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${C.ink}"/>`,
+  run:  `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${C.ink}"/>`,
+  ok:   `<path d="M${x - rx - 1} ${y + 2} Q${x} ${y - ry} ${x + rx + 1} ${y + 2}" stroke="${C.ink}" stroke-width="${rx * .9}" fill="none" stroke-linecap="round"/>`,
+  bad:  `<path d="M${x - rx} ${y - rx} L${x + rx} ${y + rx} M${x + rx} ${y - rx} L${x - rx} ${y + rx}" stroke="${C.ink}" stroke-width="${rx * .8}" stroke-linecap="round"/>`,
+}[s])).join('');
+function tatu(s) {
+  if (s === 'run') return ball();
+  return `<svg viewBox="0 0 120 120">
+  <ellipse cx="40" cy="110" rx="10" ry="5" fill="${C.band}"/><ellipse cx="80" cy="110" rx="10" ry="5" fill="${C.band}"/>
+  <circle cx="60" cy="58" r="46" fill="${C.shell}"/>
+  <path d="M24 36 Q60 4 96 36 M15 54 Q60 20 105 54" stroke="${C.band}" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <ellipse cx="34" cy="50" rx="8" ry="16" transform="rotate(-30 34 50)" fill="${C.face}"/><ellipse cx="34" cy="51" rx="3.5" ry="10" transform="rotate(-30 34 51)" fill="${C.ear}"/>
+  <ellipse cx="86" cy="50" rx="8" ry="16" transform="rotate(30 86 50)" fill="${C.face}"/><ellipse cx="86" cy="51" rx="3.5" ry="10" transform="rotate(30 86 51)" fill="${C.ear}"/>
+  <path d="M34 66 Q34 50 60 50 Q86 50 86 66 Q86 82 70 100 Q60 112 50 100 Q34 82 34 66 Z" fill="${C.face}"/>
+  <ellipse cx="60" cy="103" rx="7" ry="5" fill="${C.ink}"/>
+  ${eyes(s, [[49, 68, 5, 8], [71, 68, 5, 8]])}
+  </svg>`;
+}
+</script><script>// Fill every [data-t] slot with the page's tatu(state) SVG at data-s px.
+const ctx = `
+<section class="grid grid-cols-2 gap-0 rounded-2xl overflow-hidden ring-1 ring-[#e5dccd]">
+  <div class="bg-[#f4efe6] grid place-items-center py-14"><div data-t="idle" data-s="220"></div></div>
+  <div class="bg-[#1f1b16] grid place-items-center py-14"><div data-t="idle" data-s="220" data-dark></div></div>
+</section>
+<h3 class="mt-10 mb-3 text-xs text-[#8a7f70]">estados</h3>
+<section class="grid grid-cols-4 gap-3 text-xs text-center">
+  <div class="rounded-xl ring-1 ring-[#e5dccd] py-6"><div data-t="idle" data-s="96" class="grid place-items-center"></div><p class="mt-2">parado</p></div>
+  <div class="rounded-xl ring-1 ring-[#e5dccd] py-6"><div data-t="run" data-s="96" class="grid place-items-center"></div><p class="mt-2 text-[#c98a2b]">fazendo deploy</p></div>
+  <div class="rounded-xl ring-1 ring-[#e5dccd] py-6"><div data-t="ok" data-s="96" class="grid place-items-center"></div><p class="mt-2 text-[#6b9a5b]">no ar</p></div>
+  <div class="rounded-xl ring-1 ring-[#e5dccd] py-6"><div data-t="bad" data-s="96" class="grid place-items-center"></div><p class="mt-2 text-[#c25b45]">falhou</p></div>
+</section>
+<h3 class="mt-10 mb-3 text-xs text-[#8a7f70]">tamanhos</h3>
+<section class="flex items-end gap-8">
+  <div data-t="idle" data-s="128"></div><div data-t="idle" data-s="64"></div><div data-t="idle" data-s="32"></div><div data-t="idle" data-s="16"></div>
+  <div class="ml-auto flex items-center gap-2 rounded-t-lg bg-[#e5dccd] px-3 py-2 text-xs w-52"><div data-t="idle" data-s="16"></div>Tatu · apps</div>
+</section>
+<h3 class="mt-10 mb-3 text-xs text-[#8a7f70]">no painel</h3>
+<section class="rounded-2xl ring-1 ring-[#e5dccd] bg-[#f4efe6] px-8 py-6">
+  <header class="flex items-center gap-3"><div data-t="idle" data-s="34"></div><h1 class="serif text-2xl font-semibold mr-auto">Tatu</h1><a class="font-medium border-b-2 border-[#2b2620] pb-1">apps</a><a class="text-[#8a7f70]">servidor</a><a class="text-[#8a7f70]">sair</a></header>
+  <div class="grid place-items-center py-14 text-center"><div data-t="idle" data-s="120"></div><p class="serif text-xl mt-4">Nenhum app ainda</p><button class="mt-4 px-5 py-2.5 rounded-full bg-[#2b2620] text-[#f4efe6]">Novo app</button></div>
+  <div class="flex items-center gap-3 border-t border-[#e5dccd] pt-4 text-xs"><div data-t="run" data-s="22"></div><span class="mono">pescabr-web</span><span class="text-[#c98a2b]">deploy em andamento · 0:42</span></div>
+</section>
+<section class="mt-6 rounded-2xl bg-[#1f1b16] text-[#d9cfbf] mono text-xs px-6 py-5 leading-6">
+  <div class="flex items-center gap-3"><div data-t="ok" data-s="40" data-dark></div><div>$ tatu deploy pescabr-web<br><span class="text-[#6b9a5b]">✓ no ar em https://pescabr.com.br · 1m12s</span></div></div>
+</section>`;
+document.querySelector('#ctx').innerHTML = ctx;
+document.querySelectorAll('[data-t]').forEach(el => {
+  el.innerHTML = tatu(el.dataset.t, el.hasAttribute('data-dark'));
+  const svg = el.firstElementChild; svg.setAttribute('width', el.dataset.s); svg.setAttribute('height', el.dataset.s);
+});
+</script></body></html>
