@@ -40,6 +40,9 @@ async fn create(
     Json(params): Json<apps::CreateParams>,
 ) -> Result<Response> {
     let settings = Settings::from_ctx(&ctx)?;
+    if apps::Model::find_by_slug(&ctx.db, &params.slug).await.is_ok() {
+        return Err(Error::BadRequest(format!("já existe um app chamado {}", params.slug)));
+    }
     let app = apps::Model::create(&ctx.db, &params).await?;
     keys::generate(&settings, &app.slug).await?;
     format::render()

@@ -175,6 +175,7 @@ cat "$TATU_CADDYFILE"
 echo "== github: deploy keys, clone check, secret rotation"
 create() { api POST /api/apps -H 'Content-Type: application/json' -d "{\"slug\":\"$1\",\"repo_url\":\"$2\",\"branch\":\"$3\"}"; }
 [[ $(create e2e-key "$WORK/repo.git" main) == 201 ]] && pass "app created over API" || fail "app not created"
+[[ $(create e2e-key "$WORK/repo.git" main) == 400 ]] && pass "duplicate app -> 400" || fail "duplicate app not 400"
 KEY=$(curl -s -b "$JAR" "localhost:$PORT/api/apps/e2e-key/key")
 grep -q '"public_key":"ssh-ed25519 ' <<<"$KEY" && pass "public key served" || fail "no public key: $KEY"
 [[ $(stat -c %a "$WORK/keys/e2e-key" 2>/dev/null || stat -f %Lp "$WORK/keys/e2e-key") == 600 ]] \

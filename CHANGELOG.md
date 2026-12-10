@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-10
+
+Fixes found while installing 0.1.0 on the first server.
+
 ### Added
 
 - Saving a domain while another program holds ports 80/443 says so, instead of showing Caddy's raw error.
@@ -12,8 +16,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### Fixed
 
 - Release tarballs include `config/production.yaml`; without it the service exited at start.
-- `TATU_CADDY_GLOBAL` is quoted in `tatu.env.example`; unquoted, the `tatu` wrapper ran the email as a command.
+- `install.sh` opens 80/443 in ufw when it is active. Traefik in Docker bypassed ufw; Caddy on the host does not, so sites went down at cutover.
 - `install.sh` installs Caddy after its override, so Caddy no longer tries port 80 on first start.
+- `TATU_CADDY_GLOBAL` is quoted in `tatu.env.example`; unquoted, the `tatu` wrapper ran the email as a command.
+- Creating an app with a name already in use returns 400 with a message instead of 500.
 
 ## [0.1.0] - 2026-12-09
 
@@ -42,5 +48,6 @@ First release. Tatu replaces Dokploy for one server: it deploys Docker Compose a
 - Git runs with `BatchMode=yes`, so a rejected key fails within seconds instead of waiting for a password prompt.
 - Inputs are validated at the API: no option-like branches, no `ext::` repos, no Caddyfile injection through domains.
 
-[Unreleased]: https://github.com/candidosales/tatu/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/candidosales/tatu/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/candidosales/tatu/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/candidosales/tatu/releases/tag/v0.1.0

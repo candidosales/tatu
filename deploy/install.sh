@@ -53,6 +53,10 @@ install -d /etc/systemd/system/caddy.service.d
 install -m 0644 deploy/caddy-override.conf /etc/systemd/system/caddy.service.d/tatu.conf
 systemctl daemon-reload
 command -v caddy >/dev/null || apt-get install -y caddy
+# Docker-published ports skip ufw; Caddy runs on the host and does not.
+if command -v ufw >/dev/null && ufw status | grep -q 'Status: active'; then
+  ufw allow 80/tcp >/dev/null && ufw allow 443/tcp >/dev/null
+fi
 install -m 0644 deploy/tatu.service /etc/systemd/system/tatu.service
 systemctl daemon-reload
 systemctl enable caddy tatu
