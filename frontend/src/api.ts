@@ -5,6 +5,8 @@ export type { Check } from './bindings/Check'
 export type { CloneCheck } from './bindings/CloneCheck'
 export type { Deployment } from './bindings/Deployment'
 export type { Key } from './bindings/Key'
+export type { GitHub } from './bindings/GitHub'
+export type { Repo } from './bindings/Repo'
 
 export class HttpError extends Error {
   constructor(
@@ -57,4 +59,24 @@ export function ago(iso: string): string {
     if (Math.abs(s) >= size) return rtf.format(Math.round(s / size), unit)
   }
   return 'agora'
+}
+
+export const fetchGitHub = (): Promise<import('./bindings/GitHub').GitHub> =>
+  api('/api/github').then((r) => r.json())
+
+/** Creates the GitHub App: GitHub's manifest flow wants a real form POST. */
+export async function connectGitHub() {
+  const { action, manifest } = await api(
+    `/api/github/manifest?origin=${encodeURIComponent(window.location.origin)}`,
+  ).then((r) => r.json())
+  const form = document.createElement('form')
+  form.method = 'post'
+  form.action = action
+  const input = document.createElement('input')
+  input.type = 'hidden'
+  input.name = 'manifest'
+  input.value = manifest
+  form.append(input)
+  document.body.append(form)
+  form.submit()
 }

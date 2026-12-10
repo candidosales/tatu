@@ -26,6 +26,7 @@ impl Task for AppCreate {
             slug: arg("slug")?,
             repo_url: arg("repo")?,
             branch: arg("branch")?,
+            github_repo: None,
         };
         let settings = Settings::from_ctx(ctx)?;
         let app = apps::Model::create(&ctx.db, &params).await?;

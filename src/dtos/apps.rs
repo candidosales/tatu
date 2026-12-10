@@ -44,6 +44,8 @@ pub struct App {
     pub port: Option<i64>,
     pub https: bool,
     pub webhook_url: String,
+    /// `owner/name` when the app clones through the GitHub App.
+    pub github_repo: Option<String>,
     /// Only in the create response: the secret is shown once.
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -77,6 +79,7 @@ impl App {
             webhook_url: settings.webhook_url(&app.slug),
             slug: app.slug,
             repo_url: app.repo_url,
+            github_repo: app.github_repo,
             branch: app.branch,
             domain: app.domain,
             port: app.port,

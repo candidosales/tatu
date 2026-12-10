@@ -7,7 +7,7 @@ use loco_rs::{
 use serde::Deserialize;
 
 use crate::{
-    models::{apps, deployments},
+    models::{apps, deployments, github},
     workers::deploy::DeployWorker,
 };
 
@@ -15,6 +15,71 @@ use crate::{
 struct Push {
     #[serde(rename = "ref")]
     git_ref: String,
+}
+
+#[derive(Deserialize)]
+struct AppPush {
+    #[serde(rename = "ref")]
+    git_ref: String,
+    repository: Repository,
+}
+
+#[derive(Deserialize)]
+struct Repository {
+    full_name: String,
+}
+
+fn hmac(secret: &str) -> Webhook {
+    Webhook {
+        secret: secret.to_string(),
+        scheme: WebhookScheme::Hmac,
+        header: None,
+        prefix: None,
+        encoding: SignatureEncoding::Hex,
+        tolerance_secs: 300,
+    }
+}
+
+/// The GitHub App's webhook: one for every installed repo. Deploys each app
+/// that follows the pushed repo and branch.
+#[debug_handler]
+async fn github_app(
+    State(ctx): State<AppContext>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response> {
+    let app = github::Model::current(&ctx.db)
+        .await?
+        .ok_or_else(|| Error::Unauthorized(String::new()))?;
+    webhook::verify(
+        &hmac(&app.webhook_secret),
+        &headers,
+        &body,
+        chrono::Utc::now().timestamp(),
+    )
+    .map_err(|_| Error::Unauthorized(String::new()))?;
+    if headers.get("x-github-event").and_then(|v| v.to_str().ok()) != Some("push") {
+        return format::json(serde_json::json!({ "ignored": "event" }));
+    }
+    let push: AppPush =
+        serde_json::from_slice(&body).map_err(|_| Error::BadRequest(String::new()))?;
+    let mut ids = Vec::new();
+    for app in apps::Model::all(&ctx.db).await? {
+        let follows = app
+            .github_repo
+            .as_deref()
+            .is_some_and(|r| r.eq_ignore_ascii_case(&push.repository.full_name));
+        if follows && push.git_ref == format!("refs/heads/{}", app.branch) {
+            ids.push(
+                DeployWorker::enqueue(&ctx, app.id, deployments::TRIGGER_PUSH)
+                    .await?
+                    .id,
+            );
+        }
+    }
+    format::render()
+        .status(axum::http::StatusCode::ACCEPTED)
+        .json(serde_json::json!({ "deployment_ids": ids }))
 }
 
 /// GitHub webhook. The payload only triggers a deploy of the app's configured
@@ -30,16 +95,17 @@ async fn github(
     let app = apps::Model::find_by_slug(&ctx.db, &slug)
         .await
         .map_err(|_| Error::Unauthorized(String::new()))?;
-    let config = Webhook {
-        secret: app.webhook_secret.clone(),
-        scheme: WebhookScheme::Hmac,
-        header: None,
-        prefix: None,
-        encoding: SignatureEncoding::Hex,
-        tolerance_secs: 300,
-    };
-    webhook::verify(&config, &headers, &body, chrono::Utc::now().timestamp())
-        .map_err(|_| Error::Unauthorized(String::new()))?;
+    webhook::verify(
+        &hmac(&app.webhook_secret),
+        &headers,
+        &body,
+        chrono::Utc::now().timestamp(),
+    )
+    .map_err(|_| Error::Unauthorized(String::new()))?;
+    // Its pushes arrive on the GitHub App's webhook; this one would deploy twice.
+    if app.github_repo.is_some() {
+        return format::json(serde_json::json!({ "ignored": "github app" }));
+    }
 
     match headers.get("x-github-event").and_then(|v| v.to_str().ok()) {
         Some("push") => {}
@@ -69,5 +135,9 @@ async fn github(
 }
 
 pub fn routes() -> Routes {
-    Routes::new().prefix("/hooks").add("/{slug}", post(github))
+    // `_github` cannot be a slug, so it never shadows an app's hook.
+    Routes::new()
+        .prefix("/hooks")
+        .add("/_github", post(github_app))
+        .add("/{slug}", post(github))
 }

@@ -23,6 +23,20 @@ pub struct Settings {
     pub caddy_global: Option<String>,
     /// Unix socket of `tatu-root`, which runs the server page's root actions.
     pub root_socket: PathBuf,
+    /// GitHub's REST API. Only the E2E points it elsewhere.
+    #[serde(default = "github_api")]
+    pub github_api: String,
+    /// GitHub's web host: clone URLs and the app's install page.
+    #[serde(default = "github_web")]
+    pub github_web: String,
+}
+
+fn github_api() -> String {
+    "https://api.github.com".into()
+}
+
+fn github_web() -> String {
+    "https://github.com".into()
 }
 
 impl Settings {
@@ -48,6 +62,18 @@ impl Settings {
         let site = self.hooks_site.trim_end_matches('/');
         let scheme = if site.contains("://") { "" } else { "https://" };
         format!("{scheme}{site}/hooks/{slug}")
+    }
+
+    /// Where the GitHub App sends every push.
+    #[must_use]
+    pub fn github_hook_url(&self) -> String {
+        self.webhook_url("_github")
+    }
+
+    /// Clone URL of a GitHub repo, `owner/name`.
+    #[must_use]
+    pub fn github_clone_url(&self, repo: &str) -> String {
+        format!("{}/{repo}.git", self.github_web.trim_end_matches('/'))
     }
 
     #[must_use]

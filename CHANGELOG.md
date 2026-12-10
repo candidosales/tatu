@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ### Added
 
+- GitHub App: "Novo app" connects GitHub once (GitHub's manifest flow creates a private, read-only app), then lists the repos it can read; picking one creates the app and deploys it. Clones use a one-hour installation token passed through git's environment, never written to logs or `.git/config`. One webhook (`/hooks/_github`) deploys every app on the pushed repo and branch. Deploy-key apps on GitHub show "Passar para o GitHub App". The Servidor page links to GitHub's access settings. "usar outro git" keeps the URL + deploy key flow.
 - Logs tab per app: the containers' output, last 300 lines then live. Selecting text in any log copies it.
 - The webhook secret and env values stay hidden until the eye button reveals them; env names stay visible.
 - Servidor page: open ports (flags ones Docker publishes past ufw), fail2ban (install, limits, ban/unban), SSH (password and root login, max tries, root keys), security updates (install now, daily on/off) and who is connected or failing to log in. Root actions run through `tatu-root`, a fixed-action helper on a systemd socket; `install.sh` sets it up. An SSH change reverts after 60 s unless confirmed from a new session.

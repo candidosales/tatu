@@ -3,6 +3,10 @@ import type { Deployment } from "./Deployment";
 
 export type App = { slug: string, repo_url: string, branch: string, domain: string | null, port: number | null, https: boolean, webhook_url: string, 
 /**
+ * `owner/name` when the app clones through the GitHub App.
+ */
+github_repo: string | null, 
+/**
  * Only in the create response: the secret is shown once.
  */
 webhook_secret?: string, 

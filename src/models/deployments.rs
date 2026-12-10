@@ -143,7 +143,8 @@ impl Model {
         let (branch, repo, slug) = (&app.branch, &app.repo_url, &app.slug);
         let mut steps: Vec<Vec<&str>> = if app_dir.join(".git").exists() {
             vec![
-                vec!["git", "-C", &dir, "fetch", "origin", "--", branch],
+                // By URL, not `origin`: the repo URL changes when an app moves to the GitHub App.
+                vec!["git", "-C", &dir, "fetch", repo, "--", branch],
                 vec!["git", "-C", &dir, "reset", "--hard", "FETCH_HEAD"],
             ]
         } else {
@@ -165,13 +166,24 @@ impl Model {
         ]);
 
         let ssh = crate::data::keys::git_ssh(settings, slug);
+        let git_env = match crate::data::github::git_env_for(db, settings, &app).await {
+            Ok(env) => env,
+            Err(e) => {
+                writeln!(&log, "GitHub App: {e}")?;
+                return Ok(deployment
+                    .into_active_model()
+                    .finish(db, false, None)
+                    .await?);
+            }
+        };
 
         let mut ok = true;
         for argv in &steps {
             writeln!(&log, "$ {}", argv.join(" "))?;
             let mut cmd = tokio::process::Command::new(argv[0]);
             if argv[0] == "git" {
-                cmd.env("GIT_SSH_COMMAND", &ssh);
+                cmd.env("GIT_SSH_COMMAND", &ssh)
+                    .envs(git_env.iter().cloned());
             }
             let status = cmd
                 .args(&argv[1..])

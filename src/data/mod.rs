@@ -1,4 +1,5 @@
 pub mod caddy;
+pub mod github;
 pub mod keys;
 pub mod security;
 pub mod server;

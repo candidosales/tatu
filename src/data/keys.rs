@@ -68,11 +68,13 @@ pub fn git_ssh(settings: &Settings, slug: &str) -> String {
 pub async fn check_clone(
     settings: &Settings,
     app: &apps::Model,
+    git_env: Vec<(String, String)>,
 ) -> std::result::Result<String, String> {
     let run = tokio::process::Command::new("git")
         .args(["ls-remote", "--heads", &app.repo_url, &app.branch])
         .env("GIT_SSH_COMMAND", git_ssh(settings, &app.slug))
         .env("GIT_TERMINAL_PROMPT", "0")
+        .envs(git_env)
         .stdin(std::process::Stdio::null())
         .kill_on_drop(true)
         .output();

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
-import { api, json } from '../api'
+import { api, connectGitHub, fetchGitHub, json } from '../api'
 import type { Port } from '../bindings/Port'
 import type { Security } from '../bindings/Security'
 import { Button } from '../ui/kit'
@@ -66,8 +66,32 @@ export function Server() {
             {open === it.key && <div className="px-5 py-4">{it.body}</div>}
           </section>
         ))}
+        <GitHubCard />
       </div>
     </div>
+  )
+}
+
+function GitHubCard() {
+  const { data: gh } = useQuery({ queryKey: ['github'], queryFn: fetchGitHub })
+  if (!gh) return null
+  return (
+    <section className="rounded-2xl bg-white ring-1 ring-line px-5 py-4 flex items-center gap-3">
+      <Status level={gh.connected ? 'ok' : 'warn'} />
+      <span className="font-medium">GitHub</span>
+      <span className="text-xs text-muted">{gh.connected ? 'conectado' : 'não conectado'}</span>
+      <span className="ml-auto">
+        {gh.manage_url ? (
+          <a href={gh.manage_url} target="_blank" rel="noreferrer" className="text-xs underline">
+            Gerenciar acesso ↗
+          </a>
+        ) : (
+          <Button ghost onClick={() => void connectGitHub()}>
+            Conectar
+          </Button>
+        )}
+      </span>
+    </section>
   )
 }
 

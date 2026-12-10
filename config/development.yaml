@@ -52,6 +52,8 @@ settings:
   hooks_site: <%= get_env(name="TATU_HOOKS_SITE", default="http://hooks.localhost") %>
   caddy_global: <%= get_env(name="TATU_CADDY_GLOBAL", default="") %>
   root_socket: <%= get_env(name="TATU_ROOT_SOCKET", default="tmp/tatu-root.sock") %>
+  github_api: <%= get_env(name="TATU_GITHUB_API", default="https://api.github.com") %>
+  github_web: <%= get_env(name="TATU_GITHUB_WEB", default="https://github.com") %>
 
 # Worker Configuration
 workers:

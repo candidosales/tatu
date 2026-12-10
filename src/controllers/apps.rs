@@ -9,7 +9,7 @@ use loco_rs::prelude::*;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncSeekExt};
 
 use crate::{
-    data::{caddy, keys, server, settings::Settings},
+    data::{caddy, github, keys, server, settings::Settings},
     dtos::{
         apps::{App, Deployment},
         server::{CloneCheck, Key},
@@ -38,9 +38,12 @@ async fn list(_: Signed, State(ctx): State<AppContext>) -> Result<Response> {
 async fn create(
     _: Signed,
     State(ctx): State<AppContext>,
-    Json(params): Json<apps::CreateParams>,
+    Json(mut params): Json<apps::CreateParams>,
 ) -> Result<Response> {
     let settings = Settings::from_ctx(&ctx)?;
+    if let Some(repo) = &params.github_repo {
+        params.repo_url = settings.github_clone_url(repo);
+    }
     if apps::Model::find_by_slug(&ctx.db, &params.slug)
         .await
         .is_ok()
@@ -51,7 +54,12 @@ async fn create(
         )));
     }
     let app = apps::Model::create(&ctx.db, &params).await?;
-    keys::generate(&settings, &app.slug).await?;
+    // A GitHub App app is ready to deploy; a deploy-key app first needs its key on GitHub.
+    if app.github_repo.is_some() {
+        DeployWorker::enqueue(&ctx, app.id, deployments::TRIGGER_MANUAL).await?;
+    } else {
+        keys::generate(&settings, &app.slug).await?;
+    }
     format::render()
         .status(StatusCode::CREATED)
         .json(App::created(&settings, app))
@@ -90,7 +98,9 @@ async fn clone_check(
     Path(slug): Path<String>,
 ) -> Result<Response> {
     let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
-    let (ok, message) = match keys::check_clone(&Settings::from_ctx(&ctx)?, &app).await {
+    let settings = Settings::from_ctx(&ctx)?;
+    let git_env = github::git_env_for(&ctx.db, &settings, &app).await?;
+    let (ok, message) = match keys::check_clone(&settings, &app, git_env).await {
         Ok(commit) => (true, commit),
         Err(e) => (false, e),
     };

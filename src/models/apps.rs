@@ -16,10 +16,10 @@ static SLUG_RE: LazyLock<Regex> =
 static BRANCH_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[A-Za-z0-9_][A-Za-z0-9._/-]{0,199}$").expect("valid regex"));
 // https, scp-style ssh, or an absolute local path. Rejects `ext::` and other
-// git transports that run commands.
+// git transports that run commands. Plain http only on loopback, for the E2E's fake GitHub.
 static REPO_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"^(https://[A-Za-z0-9.-]+/[A-Za-z0-9._/-]+|git@[A-Za-z0-9.-]+:[A-Za-z0-9._/-]+|/[A-Za-z0-9._/-]+)$",
+        r"^(https://[A-Za-z0-9.-]+/[A-Za-z0-9._/-]+|http://127\.0\.0\.1:[0-9]+/[A-Za-z0-9._/-]+|git@[A-Za-z0-9.-]+:[A-Za-z0-9._/-]+|/[A-Za-z0-9._/-]+)$",
     )
     .expect("valid regex")
 });
@@ -41,6 +41,8 @@ pub struct Validator {
     pub domain: Option<String>,
     #[validate(range(min = 1, max = 65535, message = "1 to 65535"))]
     pub port: Option<i64>,
+    #[validate(regex(path = *crate::data::github::REPO_RE, message = "owner/name"))]
+    pub github_repo: Option<String>,
 }
 
 impl Validatable for ActiveModel {
@@ -51,6 +53,7 @@ impl Validatable for ActiveModel {
             branch: self.branch.as_ref().to_owned(),
             domain: self.domain.try_as_ref().cloned().flatten(),
             port: self.port.try_as_ref().copied().flatten(),
+            github_repo: self.github_repo.try_as_ref().cloned().flatten(),
         })
     }
 }
@@ -75,8 +78,11 @@ impl ActiveModelBehavior for ActiveModel {
 #[derive(Debug, Deserialize)]
 pub struct CreateParams {
     pub slug: String,
+    /// Filled from `github_repo` when the app clones through the GitHub App.
+    #[serde(default)]
     pub repo_url: String,
     pub branch: String,
+    pub github_repo: Option<String>,
 }
 
 impl Model {
@@ -87,6 +93,7 @@ impl Model {
             slug: ActiveValue::set(params.slug.clone()),
             repo_url: ActiveValue::set(params.repo_url.clone()),
             branch: ActiveValue::set(params.branch.clone()),
+            github_repo: ActiveValue::set(params.github_repo.clone()),
             https: ActiveValue::set(true),
             // Replaced in `before_save`.
             webhook_secret: ActiveValue::set(String::new()),
@@ -102,6 +109,32 @@ impl Model {
         let mut am = self.into_active_model();
         am.webhook_secret = ActiveValue::Set(hash::random_string(WEBHOOK_SECRET_LENGTH));
         Ok(am.update(db).await?)
+    }
+
+    /// Moves the app from its deploy key to the GitHub App.
+    ///
+    /// # Errors
+    /// On database errors.
+    pub async fn use_github(
+        self,
+        db: &DatabaseConnection,
+        repo: String,
+        repo_url: String,
+    ) -> ModelResult<Self> {
+        let mut am = self.into_active_model();
+        am.github_repo = ActiveValue::Set(Some(repo));
+        am.repo_url = ActiveValue::Set(repo_url);
+        Ok(am.update(db).await?)
+    }
+
+    /// `owner/name` when `repo_url` points at GitHub.
+    #[must_use]
+    pub fn github_name(&self) -> Option<String> {
+        static RE: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(r"github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(\.git)?/?$")
+                .expect("valid regex")
+        });
+        RE.captures(&self.repo_url).map(|c| c[1].to_string())
     }
 
     /// # Errors

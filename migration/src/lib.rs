@@ -5,6 +5,7 @@ mod m20220101_000001_users;
 
 mod m20261209_232659_apps;
 mod m20261209_232733_deployments;
+mod m20261210_000001_github;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -14,6 +15,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20220101_000001_users::Migration),
             Box::new(m20261209_232659_apps::Migration),
             Box::new(m20261209_232733_deployments::Migration),
+            Box::new(m20261210_000001_github::Migration),
             // inject-above (do not remove this comment)
         ]
     }

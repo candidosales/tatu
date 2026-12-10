@@ -50,7 +50,7 @@ Tatu holds the keys to the server: whoever controls it can run any container, wh
 | Path traversal | Paths come from validated slugs and database ids only. |
 | Secrets leak | `.env` files have mode `0600`. Their values never go to tracing logs or deploy logs. Webhook secrets are shown once, at creation. |
 | Root blast radius | Tatu runs as user `tatu` in the `docker` group under systemd with `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, and `ReadWritePaths=/srv/tatu`. Docker group access is still root-equivalent; the hardening limits everything else. |
-| Git credentials | A read-only deploy key per repo. |
+| Git credentials | A GitHub App (read-only contents, push events) with installation tokens; a read-only deploy key per repo for other git hosts. |
 | Stolen or forged session | The cookie is `HttpOnly`, `SameSite=Lax`, `Secure` in production, and carries only a signed random id. Sessions live in SQLite, so signing out ends them on the server. `TATU_SESSION_SECRET` is required in production, with at least 32 random bytes. |
 | Cross-site requests | Forgery protection refuses cross-site `POST`/`PUT`/`DELETE` (`Sec-Fetch-Site`/`Origin`). `/hooks/*` is exempt and signed instead. |
 | Caddyfile injection | Domains must match a strict hostname pattern before they reach the Caddyfile. Global options come only from `TATU_CADDY_GLOBAL`, set by the operator. |

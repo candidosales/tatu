@@ -1,11 +1,176 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { api, json, type App } from '../api'
+import { ago, api, connectGitHub, fetchGitHub, json, type App, type Repo } from '../api'
 import { DeployKeyForm, WebhookForm } from '../ui/github'
 import { Button, Input } from '../ui/kit'
 
+const label = 'block text-xs text-muted'
+
 export function NewApp() {
+  const { data: gh } = useQuery({ queryKey: ['github'], queryFn: fetchGitHub })
+  const [manual, setManual] = useState(false)
+  const other = (
+    <button
+      type="button"
+      onClick={() => setManual(!manual)}
+      className="mt-6 text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
+    >
+      {manual ? 'escolher do GitHub' : 'usar outro git (URL + deploy key)'}
+    </button>
+  )
+  return (
+    <div className="max-w-2xl mx-auto py-10 px-6">
+      <Link to="/" className="text-xs text-muted hover:text-ink">
+        ← apps
+      </Link>
+      {!gh ? null : manual ? (
+        <Manual>{other}</Manual>
+      ) : gh.connected ? (
+        <Picker>{other}</Picker>
+      ) : (
+        <>
+          <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">Novo app</h1>
+          <div className="rounded-2xl bg-white ring-1 ring-line px-6 py-8 text-center">
+            <p className="mb-5">Conecte o GitHub para escolher o repositório.</p>
+            <Button onClick={() => void connectGitHub()}>Conectar GitHub</Button>
+          </div>
+          {other}
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Repo list from the GitHub App; creating deploys right away. */
+function Picker({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const repos = useQuery({
+    queryKey: ['github-repos'],
+    queryFn: (): Promise<Repo[]> => api('/api/github/repos').then((r) => r.json()),
+  })
+  const [q, setQ] = useState('')
+  const [repo, setRepo] = useState<Repo>()
+  const [slug, setSlug] = useState('')
+  const [branch, setBranch] = useState('')
+  const branches = useQuery({
+    queryKey: ['github-branches', repo?.full_name],
+    enabled: !!repo,
+    queryFn: (): Promise<string[]> =>
+      api(`/api/github/branches?repo=${encodeURIComponent(repo!.full_name)}`).then((r) => r.json()),
+  })
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  function pick(r: Repo) {
+    setRepo(r)
+    setSlug(
+      r.full_name
+        .split('/')[1]
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/^-+/, ''),
+    )
+    setBranch(r.default_branch)
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await api('/api/apps', {
+        method: 'POST',
+        ...json({ slug, branch, github_repo: repo!.full_name }),
+      })
+      await queryClient.invalidateQueries({ queryKey: ['apps'] })
+      void navigate({ to: '/apps/$slug', params: { slug } })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+      setBusy(false)
+    }
+  }
+
+  const shown = repos.data?.filter((r) => r.full_name.toLowerCase().includes(q.toLowerCase()))
+  return (
+    <>
+      <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">Novo app</h1>
+      {!repo ? (
+        <>
+          <Input
+            placeholder="buscar repositório"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            autoFocus
+          />
+          {repos.error && <p className="mt-4 text-bad text-xs">{repos.error.message}</p>}
+          <ul className="mt-3 rounded-2xl bg-white ring-1 ring-line divide-y divide-line">
+            {shown?.map((r) => (
+              <li key={r.full_name}>
+                <button
+                  type="button"
+                  onClick={() => pick(r)}
+                  className="w-full px-5 py-3 flex items-center gap-3 text-left cursor-pointer hover:bg-sand"
+                >
+                  <span className="font-mono text-sm">{r.full_name}</span>
+                  {r.private && <span className="text-xs text-muted">privado</span>}
+                  {r.pushed_at && (
+                    <span className="ml-auto text-xs text-muted">{ago(r.pushed_at)}</span>
+                  )}
+                </button>
+              </li>
+            ))}
+            {shown?.length === 0 && (
+              <li className="px-5 py-3 text-xs text-muted">nenhum repositório</li>
+            )}
+          </ul>
+        </>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <div className="flex items-center gap-3 rounded-xl bg-white ring-1 ring-line px-4 py-3">
+            <span className="font-mono text-sm">{repo.full_name}</span>
+            <button
+              type="button"
+              onClick={() => setRepo(undefined)}
+              className="ml-auto text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
+            >
+              trocar
+            </button>
+          </div>
+          <label className={label}>
+            nome
+            <Input
+              value={slug}
+              onChange={(e) => setSlug(e.target.value)}
+              className="mt-1 text-sm text-ink"
+              pattern="[a-z0-9][a-z0-9-]*"
+              required
+            />
+          </label>
+          <label className={label}>
+            branch
+            <select
+              value={branch}
+              onChange={(e) => setBranch(e.target.value)}
+              className="mt-1 w-full rounded-xl bg-white ring-1 ring-line px-4 py-3 font-mono text-ink outline-none focus:ring-ink"
+            >
+              {(branches.data ?? [branch]).map((b) => (
+                <option key={b}>{b}</option>
+              ))}
+            </select>
+          </label>
+          {error && <p className="text-bad text-xs">{error}</p>}
+          <Button disabled={busy}>Criar e fazer deploy</Button>
+        </form>
+      )}
+      {children}
+    </>
+  )
+}
+
+/** Any git remote: URL, then a deploy key and webhook to paste on GitHub. */
+function Manual({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient()
   const [created, setCreated] = useState<App>()
   const [error, setError] = useState('')
@@ -30,53 +195,40 @@ export function NewApp() {
     }
   }
 
-  const label = 'block text-xs text-muted'
+  if (created) return <Connect app={created} />
   return (
-    <div className="max-w-2xl mx-auto py-10 px-6">
-      <Link to="/" className="text-xs text-muted hover:text-ink">
-        ← apps
-      </Link>
-      {!created ? (
-        <>
-          <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">Novo app</h1>
-          <form onSubmit={submit} className="space-y-4">
-            <label className={label}>
-              nome
-              <Input
-                name="slug"
-                className="mt-1 text-sm text-ink"
-                placeholder="robotnews-api"
-                pattern="[a-z0-9][a-z0-9-]*"
-                required
-                autoFocus
-              />
-            </label>
-            <label className={label}>
-              repositório
-              <Input
-                name="repo_url"
-                className="mt-1 font-mono text-ink"
-                placeholder="git@github.com:usuario/repo.git"
-                required
-              />
-            </label>
-            <label className={label}>
-              branch
-              <Input
-                name="branch"
-                className="mt-1 font-mono text-ink"
-                defaultValue="main"
-                required
-              />
-            </label>
-            {error && <p className="text-bad text-xs">{error}</p>}
-            <Button disabled={busy}>Criar</Button>
-          </form>
-        </>
-      ) : (
-        <Connect app={created} />
-      )}
-    </div>
+    <>
+      <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">Novo app</h1>
+      <form onSubmit={submit} className="space-y-4">
+        <label className={label}>
+          nome
+          <Input
+            name="slug"
+            className="mt-1 text-sm text-ink"
+            placeholder="robotnews-api"
+            pattern="[a-z0-9][a-z0-9-]*"
+            required
+            autoFocus
+          />
+        </label>
+        <label className={label}>
+          repositório
+          <Input
+            name="repo_url"
+            className="mt-1 font-mono text-ink"
+            placeholder="git@github.com:usuario/repo.git"
+            required
+          />
+        </label>
+        <label className={label}>
+          branch
+          <Input name="branch" className="mt-1 font-mono text-ink" defaultValue="main" required />
+        </label>
+        {error && <p className="text-bad text-xs">{error}</p>}
+        <Button disabled={busy}>Criar</Button>
+      </form>
+      {children}
+    </>
   )
 }
 

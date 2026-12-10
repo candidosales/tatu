@@ -2,4 +2,5 @@
 
 pub use super::apps::Entity as Apps;
 pub use super::deployments::Entity as Deployments;
+pub use super::github::Entity as Github;
 pub use super::users::Entity as Users;

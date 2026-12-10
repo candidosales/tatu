@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Outlet, useParams } from '@tanstack/react-router'
 import { useState } from 'react'
-import { ago, api, deploy, fetchApps, isActive } from '../api'
-import { DeployKeyForm, WebhookForm } from '../ui/github'
+import { ago, api, deploy, fetchApps, fetchGitHub, isActive } from '../api'
+import { DeployKeyForm, githubRepo, WebhookForm } from '../ui/github'
 import { LiveLog } from '../ui/LiveLog'
 import { Button, Dot, Eye, Input, MASK } from '../ui/kit'
 
@@ -298,14 +298,57 @@ export function Domain() {
 
 export function GitHub() {
   const { app } = useApp()
+  const queryClient = useQueryClient()
+  const { data: gh } = useQuery({ queryKey: ['github'], queryFn: fetchGitHub })
+  const migrate = useMutation({
+    mutationFn: () => api(`/api/apps/${app!.slug}/github`, { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['apps'] }),
+  })
   if (!app) return null
+  if (app.github_repo) {
+    const push = app.deployments.find((d) => d.trigger === 'push')
+    return (
+      <section className="rounded-2xl bg-white ring-1 ring-line px-5 divide-y divide-line">
+        <Line label="repositório">
+          <a
+            href={`https://github.com/${app.github_repo}`}
+            target="_blank"
+            rel="noreferrer"
+            className="font-mono underline underline-offset-4 decoration-line hover:decoration-ink"
+          >
+            {app.github_repo} ↗
+          </a>
+        </Line>
+        <Line label="branch">
+          <span className="font-mono">{app.branch}</span>
+        </Line>
+        <Line label="último push">{push ? ago(push.created_at) : '—'}</Line>
+      </section>
+    )
+  }
   return (
     <div className="space-y-4">
+      {gh?.connected && githubRepo(app.repo_url) && (
+        <div className="rounded-2xl bg-white ring-2 ring-run px-5 py-4 flex items-center gap-4">
+          <span className="flex-1 font-medium">Passar para o GitHub App</span>
+          {migrate.error && <span className="text-xs text-bad">{migrate.error.message}</span>}
+          <Button disabled={migrate.isPending} onClick={() => migrate.mutate()}>
+            Passar
+          </Button>
+        </div>
+      )}
       <DeployKeyForm app={app} />
       <WebhookForm app={app} />
     </div>
   )
 }
+
+const Line = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div className="grid grid-cols-[8.5rem_1fr] gap-4 items-center py-3 text-sm">
+    <span className="text-xs text-muted">{label}</span>
+    <div>{children}</div>
+  </div>
+)
 
 export function Logs() {
   const { slug } = useApp()
