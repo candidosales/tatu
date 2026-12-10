@@ -3,7 +3,7 @@ import { Link, Outlet, useParams } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ago, api, deploy, fetchApps, isActive } from '../api'
 import { LiveLog } from '../ui/LiveLog'
-import { Button, Dot } from '../ui/kit'
+import { Button, Dot, Input } from '../ui/kit'
 
 export function useApp() {
   const { slug } = useParams({ strict: false }) as { slug: string }
@@ -52,6 +52,9 @@ export function AppPage() {
         </Link>
         <Link to="/apps/$slug/variaveis" params={{ slug }} className={tab} activeProps={on}>
           variáveis
+        </Link>
+        <Link to="/apps/$slug/dominio" params={{ slug }} className={tab} activeProps={on}>
+          domínio
         </Link>
         <Link to="/apps/$slug/webhook" params={{ slug }} className={tab} activeProps={on}>
           webhook
@@ -142,6 +145,99 @@ export function Env() {
         </Button>
       </div>
     </div>
+  )
+}
+
+type DomainBody = { domain: string | null; port: number | null; https: boolean }
+
+export function Domain() {
+  const { slug, app } = useApp()
+  const queryClient = useQueryClient()
+  const [draft, setDraft] = useState<{ domain: string; port: string; https: boolean }>()
+  const save = useMutation({
+    mutationFn: (body: DomainBody) =>
+      api(`/api/apps/${slug}/domain`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
+      setDraft(undefined)
+      void queryClient.invalidateQueries({ queryKey: ['apps'] })
+    },
+  })
+  if (!app) return null
+  const form = draft ?? {
+    domain: app.domain ?? '',
+    port: app.port?.toString() ?? '',
+    https: app.https,
+  }
+  const edit = (patch: Partial<typeof form>) => setDraft({ ...form, ...patch })
+  const domain = form.domain.trim().toLowerCase()
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        save.mutate({ domain, port: Number(form.port) || null, https: form.https })
+      }}
+    >
+      <div className="grid grid-cols-[1fr_8rem] gap-3">
+        <label className="block text-xs text-muted">
+          domínio
+          <Input
+            className="mt-1 font-mono text-xs text-ink"
+            placeholder="app.exemplo.com"
+            value={form.domain}
+            onChange={(e) => edit({ domain: e.target.value })}
+          />
+        </label>
+        <label className="block text-xs text-muted">
+          porta local
+          <Input
+            className="mt-1 font-mono text-xs text-ink"
+            inputMode="numeric"
+            placeholder="8080"
+            value={form.port}
+            onChange={(e) => edit({ port: e.target.value })}
+          />
+        </label>
+      </div>
+      <label className="mt-4 flex items-center gap-3 w-fit cursor-pointer">
+        <input
+          type="checkbox"
+          className="peer sr-only"
+          checked={form.https}
+          onChange={(e) => edit({ https: e.target.checked })}
+        />
+        <span className="w-9 h-5 rounded-full bg-line peer-checked:bg-ok peer-focus-visible:ring-2 ring-ink relative after:absolute after:top-0.5 after:left-0.5 peer-checked:after:left-4.5 after:size-4 after:rounded-full after:bg-white after:transition-all" />
+        HTTPS automático
+      </label>
+      {domain && form.port && (
+        <pre className="mt-6 font-mono text-xs leading-6 p-4 rounded-xl bg-term text-term-text">
+          {`${form.https ? '' : 'http://'}${domain} {\n  reverse_proxy 127.0.0.1:${form.port}\n}`}
+        </pre>
+      )}
+      {save.error && (
+        <p className="mt-3 text-bad text-xs font-mono whitespace-pre-wrap">{save.error.message}</p>
+      )}
+      <div className="mt-6 flex gap-2 justify-end items-center">
+        {save.isSuccess && !draft && <span className="text-xs text-ok mr-2">salvo</span>}
+        {app.domain && (
+          <Button
+            ghost
+            type="button"
+            disabled={save.isPending}
+            onClick={() => save.mutate({ domain: null, port: null, https: form.https })}
+          >
+            Remover domínio
+          </Button>
+        )}
+        <Button type="submit" disabled={save.isPending || !domain}>
+          Salvar
+        </Button>
+      </div>
+    </form>
   )
 }
 

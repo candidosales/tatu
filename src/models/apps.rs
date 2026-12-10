@@ -23,6 +23,11 @@ static REPO_RE: LazyLock<Regex> = LazyLock::new(|| {
     )
     .expect("valid regex")
 });
+// Lowercase hostname with at least one dot. Nothing else can reach the
+// generated Caddyfile, so braces, spaces and newlines cannot inject config.
+static DOMAIN_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$").expect("valid regex")
+});
 
 #[derive(Debug, Validate, Deserialize)]
 pub struct Validator {
@@ -32,6 +37,10 @@ pub struct Validator {
     pub repo_url: String,
     #[validate(regex(path = *BRANCH_RE, message = "invalid branch name"))]
     pub branch: String,
+    #[validate(length(max = 253), regex(path = *DOMAIN_RE, message = "lowercase domain, like app.example.com"))]
+    pub domain: Option<String>,
+    #[validate(range(min = 1, max = 65535, message = "1 to 65535"))]
+    pub port: Option<i64>,
 }
 
 impl Validatable for ActiveModel {
@@ -40,6 +49,8 @@ impl Validatable for ActiveModel {
             slug: self.slug.as_ref().to_owned(),
             repo_url: self.repo_url.as_ref().to_owned(),
             branch: self.branch.as_ref().to_owned(),
+            domain: self.domain.try_as_ref().cloned().flatten(),
+            port: self.port.try_as_ref().copied().flatten(),
         })
     }
 }

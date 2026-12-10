@@ -53,6 +53,9 @@ Tatu holds the keys to the server: whoever controls it can run any container, wh
 | Git credentials | A read-only deploy key per repo. |
 | Stolen or forged session | The cookie is `HttpOnly`, `SameSite=Lax`, `Secure` in production, and carries only a signed random id. Sessions live in SQLite, so signing out ends them on the server. `TATU_SESSION_SECRET` is required in production, with at least 32 random bytes. |
 | Cross-site requests | Forgery protection refuses cross-site `POST`/`PUT`/`DELETE` (`Sec-Fetch-Site`/`Origin`). `/hooks/*` is exempt and signed instead. |
+| Caddyfile injection | Domains must match a strict hostname pattern before they reach the Caddyfile. Global options come only from `TATU_CADDY_GLOBAL`, set by the operator. |
+| Domain pointed at the panel | An app's port can be neither Tatu's own port nor Caddy's admin port (2019). |
+| Broken proxy config | Tatu writes `Caddyfile.next` and runs `caddy reload` on it. Only when Caddy accepts it does it replace the live file and save the domain; otherwise Caddy's error is shown and nothing changes. |
 | Vulnerable dependencies | `cargo audit` and `pnpm audit` in CI. |
 | Open ports | The firewall allows only 22, 80 and 443. |
 
@@ -63,5 +66,5 @@ Strapi sends the Meilisearch master key over plain HTTP to `178.156.181.30:7700`
 ## Phases
 
 1. **Engine.** Strip auth to login and current. Add models, `DeployWorker`, the webhook endpoint and the CLI task `deploy <slug>`. E2E: push to a local test repo, then the webhook, then the container answers `curl`. The run leaves a log artifact.
-2. **UI.** Design: option C (`design/app-detail/c-lista.html`): warm beige palette, Fraunces wordmark, one column of app cards, the deploying app opens its live log inline. Login, app detail, variables and new app are separate pages (`design/flows/3-paginas.html`). Pages: Login, Apps, App (deploys, live log, `.env`). Caddyfile generation and reload.
+2. **UI.** Design: option C (`design/app-detail/c-lista.html`): warm beige palette, Fraunces wordmark, one column of app cards, the deploying app opens its live log inline. Login, app detail, variables and new app are separate pages (`design/flows/3-paginas.html`). Pages: Login, Apps, App (deploys, live log, `.env`, domain, webhook). Domain tab: option A (`design/domain/a-aba.html`). Tatu writes the whole Caddyfile and reloads Caddy; `cargo loco task caddy:sync` rebuilds it from the apps table. The frontend ships next to the binary (`TATU_WEB_DIR`) instead of being embedded: Loco's SPA middleware already sets cache headers and ETags.
 3. **Migration.** Install Tatu and Caddy on the server, stop Dokploy's Traefik, move `robotnews-api`, then `meilisearch` (and reindex from Strapi), switch the GitHub webhooks, then cancel Dokploy.

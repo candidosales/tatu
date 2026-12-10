@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # End-to-end: signed GitHub webhook -> git clone/fetch -> docker compose up,
-# then the web API: session sign-in, CSRF, .env editing, manual deploy, live log.
-# Needs git, docker, curl, openssl. Writes e2e/artifacts/<timestamp>.log.
+# then the web API: session sign-in, CSRF, .env editing, manual deploy, live log,
+# and domains through a real Caddy. Needs git, docker, caddy, curl, openssl. Writes e2e/artifacts/<timestamp>.log.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d)
 PORT=15150
 APP_PORT=18080
+CADDY_PORT=18880
 SLUG=e2e-whoami
 ART="$ROOT/e2e/artifacts/$(date +%Y%m%d-%H%M%S).log"
 mkdir -p "$(dirname "$ART")"
@@ -16,10 +17,13 @@ exec > >(tee "$ART") 2>&1
 export LOCO_ENV=development
 export PORT DATABASE_URL="sqlite://$WORK/tatu.sqlite?mode=rwc"
 export TATU_APPS_DIR="$WORK/apps" TATU_LOGS_DIR="$WORK/logs" TATU_ENV_DIR="$WORK/env"
+export TATU_CADDYFILE="$WORK/Caddyfile" TATU_HOOKS_SITE=http://hooks.localhost
+export TATU_CADDY_GLOBAL="http_port $CADDY_PORT"
 BIN="$ROOT/target/debug/tatu-cli"
 
 cleanup() {
   [[ -n "${SERVER_PID:-}" ]] && kill "$SERVER_PID" 2>/dev/null || true
+  [[ -n "${CADDY_PID:-}" ]] && kill "$CADDY_PID" 2>/dev/null || true
   docker compose -p "$SLUG" --project-directory "$WORK/apps/$SLUG" down --rmi local -v >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
@@ -61,6 +65,12 @@ SECRET=$(echo "$OUT" | sed -n 's/^secret: //p')
   && fail "ext:: repo accepted" || pass "ext:: repo rejected"
 "$BIN" task app:create slug:evil2 repo:"$WORK/repo.git" branch:'--upload-pack=x' >/dev/null 2>&1 \
   && fail "option-like branch accepted" || pass "option-like branch rejected"
+
+echo "== start caddy (admin API only, Tatu loads the config)"
+caddy run >"$WORK/caddy.log" 2>&1 &
+CADDY_PID=$!
+for _ in $(seq 20); do curl -sf localhost:2019/config/ >/dev/null && break; sleep 0.5; done
+curl -sf localhost:2019/config/ >/dev/null || { cat "$WORK/caddy.log"; fail "caddy did not start"; }
 
 echo "== start server"
 "$BIN" start >"$WORK/server.log" 2>&1 &
@@ -128,6 +138,38 @@ grep -q 'docker compose' <<<"$STREAM" && pass "log streamed" || fail "log not st
 grep -A1 '^event: end' <<<"$STREAM" | grep -q 'data: success' && pass "stream ends with success" || fail "no end event: $STREAM"
 for _ in $(seq 30); do [[ $(curl -s "localhost:$APP_PORT/env.txt" || true) == v3 ]] && break; sleep 1; done
 [[ $(curl -s "localhost:$APP_PORT/env.txt") == v3 ]] && pass ".env reached the app" || fail ".env not applied"
+echo "== domains via caddy"
+domain() { api PUT /api/apps/$SLUG/domain -H 'Content-Type: application/json' -d "$1"; }
+via_caddy() { curl -s -H "Host: $1" "localhost:$CADDY_PORT$2"; }
+[[ $(domain "{\"domain\":\"e2e.localhost\",\"port\":$PORT,\"https\":false}") == 400 ]] \
+  && pass "tatu's own port refused" || fail "tatu's own port accepted"
+[[ $(domain '{"domain":"e2e.localhost","port":2019,"https":false}') == 400 ]] \
+  && pass "caddy admin port refused" || fail "caddy admin port accepted"
+[[ $(domain '{"domain":"x.localhost {\n}\n:80 {","port":8080,"https":false}') == 400 ]] \
+  && pass "caddyfile injection refused" || fail "caddyfile injection accepted"
+[[ $(domain '{"domain":"e2e.localhost","port":null,"https":false}') == 400 ]] \
+  && pass "domain without port refused" || fail "domain without port accepted"
+[[ $(domain "{\"domain\":\"e2e.localhost\",\"port\":$APP_PORT,\"https\":false}") == 204 ]] \
+  && pass "domain saved" || fail "domain not saved"
+[[ $(via_caddy e2e.localhost /) == v2 ]] && pass "app served through caddy" || fail "app not served through caddy"
+[[ $(curl -s -o /dev/null -w '%{http_code}' -H 'Host: hooks.localhost' -X POST "localhost:$CADDY_PORT/hooks/$SLUG" -d '{}') == 401 ]] \
+  && pass "hooks proxied" || fail "hooks not proxied"
+[[ $(curl -s -o /dev/null -w '%{http_code}' -H 'Host: hooks.localhost' "localhost:$CADDY_PORT/api/apps") == 404 ]] \
+  && pass "panel not exposed on hooks site" || fail "panel exposed on hooks site"
+[[ $(domain "{\"domain\":\"hooks.localhost\",\"port\":$APP_PORT,\"https\":false}") == 400 ]] \
+  && pass "caddy rejection -> 400" || fail "caddy rejection not 400"
+grep -q e2e.localhost "$TATU_CADDYFILE" && [[ ! -e $WORK/Caddyfile.next ]] \
+  && pass "live caddyfile kept after rejection" || fail "caddyfile changed after rejection"
+curl -s -b "$JAR" "localhost:$PORT/api/apps" | grep -q '"domain":"e2e.localhost"' \
+  && pass "db kept after rejection" || fail "db changed after rejection"
+[[ $(via_caddy e2e.localhost /) == v2 ]] && pass "still served after rejection" || fail "not served after rejection"
+rm "$TATU_CADDYFILE"
+"$BIN" task caddy:sync >/dev/null && grep -q e2e.localhost "$TATU_CADDYFILE" \
+  && pass "caddy:sync rewrites caddyfile" || fail "caddy:sync"
+[[ $(domain '{"domain":null,"port":null,"https":true}') == 204 ]] && pass "domain removed" || fail "domain not removed"
+[[ $(via_caddy e2e.localhost /) != v2 ]] && pass "app no longer served" || fail "app still served"
+cat "$TATU_CADDYFILE"
+
 [[ $(api DELETE /api/session) == 204 && $(api GET /api/apps) == 401 ]] && pass "sign out ends session" || fail "sign out"
 
 echo "== secrets on disk"

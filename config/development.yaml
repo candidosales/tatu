@@ -21,7 +21,7 @@ server:
   # collide. Override without editing this file: `PORT=5151 cargo loco start`.
   port: <%= get_env(name="PORT", default="5150") %>
   # Binding for the server (which interface to bind to)
-  binding: <%= get_env(name="BINDING", default="localhost") %>
+  binding: <%= get_env(name="BINDING", default="127.0.0.1") %>
   host: http://localhost
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares:
@@ -47,6 +47,9 @@ settings:
   apps_dir: <%= get_env(name="TATU_APPS_DIR", default="tmp/apps") %>
   logs_dir: <%= get_env(name="TATU_LOGS_DIR", default="tmp/logs") %>
   env_dir: <%= get_env(name="TATU_ENV_DIR", default="tmp/env") %>
+  caddyfile: <%= get_env(name="TATU_CADDYFILE", default="tmp/Caddyfile") %>
+  hooks_site: <%= get_env(name="TATU_HOOKS_SITE", default="http://hooks.localhost") %>
+  caddy_global: <%= get_env(name="TATU_CADDY_GLOBAL", default="") %>
 
 # Worker Configuration
 workers:

@@ -37,6 +37,9 @@ pub struct App {
     pub repo_url: String,
     pub branch: String,
     pub domain: Option<String>,
+    #[ts(type = "number | null")]
+    pub port: Option<i64>,
+    pub https: bool,
     /// Only in the create response: the secret is shown once.
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -62,6 +65,8 @@ impl App {
             repo_url: app.repo_url,
             branch: app.branch,
             domain: app.domain,
+            port: app.port,
+            https: app.https,
             webhook_secret: with_secret.then_some(app.webhook_secret),
             deployments: deployments.into_iter().map(Into::into).collect(),
         }

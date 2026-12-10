@@ -9,7 +9,7 @@ import {
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import { AppPage, Deploys, Env, Webhook } from './pages/AppPage'
+import { AppPage, Deploys, Domain, Env, Webhook } from './pages/AppPage'
 import { Apps } from './pages/Apps'
 import { Login } from './pages/Login'
 import { NewApp } from './pages/NewApp'
@@ -23,6 +23,7 @@ const routeTree = root.addChildren([
   app.addChildren([
     createRoute({ getParentRoute: () => app, path: '/', component: Deploys }),
     createRoute({ getParentRoute: () => app, path: '/variaveis', component: Env }),
+    createRoute({ getParentRoute: () => app, path: '/dominio', component: Domain }),
     createRoute({ getParentRoute: () => app, path: '/webhook', component: Webhook }),
   ]),
 ])

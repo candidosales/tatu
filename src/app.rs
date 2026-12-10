@@ -63,6 +63,7 @@ impl Hooks for App {
         tasks.register(tasks::user_delete::UserDelete);
         tasks.register(tasks::app_create::AppCreate);
         tasks.register(tasks::deploy::Deploy);
+        tasks.register(tasks::caddy_sync::CaddySync);
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
         truncate_table(&ctx.db, users::Entity).await?;

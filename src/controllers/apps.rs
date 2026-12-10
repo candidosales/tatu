@@ -8,7 +8,7 @@ use loco_rs::prelude::*;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
 use crate::{
-    data::settings::Settings,
+    data::{caddy, settings::Settings},
     dtos::apps::{App, Deployment},
     models::{apps, deployments, users},
     workers::deploy::DeployWorker,
@@ -148,6 +148,52 @@ async fn read_from(path: &std::path::Path, offset: u64) -> Vec<u8> {
     buf
 }
 
+#[derive(Debug, serde::Deserialize)]
+struct DomainParams {
+    domain: Option<String>,
+    port: Option<i64>,
+    https: bool,
+}
+
+/// Sets or clears the app's public domain, then reloads Caddy. Nothing is
+/// saved when Caddy refuses the new config.
+#[debug_handler]
+async fn domain_update(
+    _: Signed,
+    State(ctx): State<AppContext>,
+    Path(slug): Path<String>,
+    Json(params): Json<DomainParams>,
+) -> Result<Response> {
+    let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
+    let domain = params.domain.filter(|d| !d.is_empty());
+    let port = match (&domain, params.port) {
+        (None, _) => None,
+        (Some(_), None) => return Err(Error::BadRequest("port is required".into())),
+        (Some(_), Some(p)) if caddy::is_reserved_port(&ctx, p) => {
+            return Err(Error::BadRequest(format!("port {p} is reserved")));
+        }
+        (Some(_), p) => p,
+    };
+    let mut am = app.clone().into_active_model();
+    am.domain = ActiveValue::Set(domain);
+    am.port = ActiveValue::Set(port);
+    am.https = ActiveValue::Set(params.https);
+    am.validate()?;
+
+    let settings = Settings::from_ctx(&ctx)?;
+    let mut all = apps::Model::all(&ctx.db).await?;
+    for a in &mut all {
+        if a.id == app.id {
+            a.domain.clone_from(am.domain.as_ref());
+            a.port = *am.port.as_ref();
+            a.https = params.https;
+        }
+    }
+    caddy::apply(&settings, &caddy::render(&ctx, &settings, &all)).await?;
+    am.update(&ctx.db).await?;
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api")
@@ -156,5 +202,6 @@ pub fn routes() -> Routes {
         .add("/apps/{slug}/deploy", post(deploy))
         .add("/apps/{slug}/env", get(env_show))
         .add("/apps/{slug}/env", put(env_update))
+        .add("/apps/{slug}/domain", put(domain_update))
         .add("/deployments/{id}/log", get(log))
 }

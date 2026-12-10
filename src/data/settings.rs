@@ -12,6 +12,13 @@ pub struct Settings {
     pub logs_dir: PathBuf,
     /// Each app's environment lives in `<env_dir>/<slug>.env`, outside the git checkout.
     pub env_dir: PathBuf,
+    /// The Caddyfile Tatu writes. Caddy runs with `--config` pointing at it.
+    pub caddyfile: PathBuf,
+    /// Caddy site address that exposes `/hooks/*`, like `tatu.example.com`.
+    pub hooks_site: String,
+    /// Caddy global options, written verbatim into the Caddyfile's first
+    /// block, like `email ops@example.com` or `http_port 8080`.
+    pub caddy_global: Option<String>,
 }
 
 impl Settings {

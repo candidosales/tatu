@@ -39,26 +39,29 @@ server:
   middlewares:
     fallback:
       enable: false
-    # Serves the frontend build. Hashed files under `assets/` are cached
-    # for a year; `index.html` is served for client-side routes and is
-    # always revalidated.
     # Refuses cross-site POST/PUT/DELETE. Webhooks are signed instead.
     forgery_protection:
       enable: true
       mode: header
       exempt:
         - /hooks/
+    # Serves the frontend build. Hashed files under `assets/` are cached
+    # for a year; `index.html` is served for client-side routes and is
+    # always revalidated.
     spa:
       enable: true
       must_exist: true
       uri: "/"
-      path: "frontend/dist"
+      path: <%= get_env(name="TATU_WEB_DIR", default="frontend/dist") %>
 
 # Tatu settings. Paths are created on first use.
 settings:
   apps_dir: <%= get_env(name="TATU_APPS_DIR", default="/srv/tatu/apps") %>
   logs_dir: <%= get_env(name="TATU_LOGS_DIR", default="/srv/tatu/logs") %>
   env_dir: <%= get_env(name="TATU_ENV_DIR", default="/srv/tatu/env") %>
+  caddyfile: <%= get_env(name="TATU_CADDYFILE", default="/srv/tatu/Caddyfile") %>
+  hooks_site: <%= get_env(name="TATU_HOOKS_SITE") %>
+  caddy_global: <%= get_env(name="TATU_CADDY_GLOBAL", default="") %>
 
 # Worker Configuration
 workers:
