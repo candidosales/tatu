@@ -14,9 +14,11 @@ export function Login() {
     setBusy(true)
     try {
       await api('/api/session', { method: 'POST', ...json(Object.fromEntries(form)) })
-      navigate({ to: '/' })
+      void navigate({ to: '/' })
     } catch (err) {
-      setError(err instanceof HttpError && err.status === 401 ? 'Email ou senha incorretos.' : String(err))
+      setError(
+        err instanceof HttpError && err.status === 401 ? 'Email ou senha incorretos.' : String(err),
+      )
     } finally {
       setBusy(false)
     }
@@ -30,10 +32,25 @@ export function Login() {
       <div className="flex items-center justify-center p-6">
         <form onSubmit={submit} className="w-80 space-y-3">
           <h2 className="font-serif text-2xl font-semibold mb-4">Entrar</h2>
-          <Input name="email" type="email" placeholder="email" autoComplete="username" required autoFocus />
-          <Input name="password" type="password" placeholder="senha" autoComplete="current-password" required />
+          <Input
+            name="email"
+            type="email"
+            placeholder="email"
+            autoComplete="username"
+            required
+            autoFocus
+          />
+          <Input
+            name="password"
+            type="password"
+            placeholder="senha"
+            autoComplete="current-password"
+            required
+          />
           {error && <p className="text-bad text-xs">{error}</p>}
-          <Button className="w-full" disabled={busy}>Entrar</Button>
+          <Button className="w-full" disabled={busy}>
+            Entrar
+          </Button>
         </form>
       </div>
     </div>

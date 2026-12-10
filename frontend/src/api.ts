@@ -4,7 +4,10 @@ export type { App }
 export type { Deployment } from './bindings/Deployment'
 
 export class HttpError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
     super(message)
   }
 }
@@ -43,7 +46,11 @@ export const isActive = (status: string) => status === 'queued' || status === 'r
 const rtf = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' })
 export function ago(iso: string): string {
   const s = (new Date(iso).getTime() - Date.now()) / 1000
-  for (const [unit, size] of [['day', 86400], ['hour', 3600], ['minute', 60]] as const) {
+  for (const [unit, size] of [
+    ['day', 86400],
+    ['hour', 3600],
+    ['minute', 60],
+  ] as const) {
     if (Math.abs(s) >= size) return rtf.format(Math.round(s / size), unit)
   }
   return 'agora'

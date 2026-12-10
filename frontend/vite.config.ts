@@ -1,4 +1,4 @@
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, lazyPlugins } from 'vite-plus'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -14,7 +14,14 @@ export default defineConfig(({ mode }) => {
   const backendPort = env.PORT || '5150'
 
   return {
-    plugins: [react(), tailwindcss()],
+    fmt: { singleQuote: true, semi: false, ignorePatterns: ['src/bindings/**'] },
+    lint: {
+      ignorePatterns: ['src/bindings/**', 'dist/**'],
+      jsPlugins: [{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' }],
+      rules: { 'vite-plus/prefer-vite-plus-imports': 'error' },
+      options: { typeAware: true, typeCheck: true },
+    },
+    plugins: lazyPlugins(() => [react(), tailwindcss()]),
     build: { outDir: 'dist' },
     server: {
       port: 5173,

@@ -13,7 +13,7 @@ export function LiveLog({ id, className = '' }: { id: number; className?: string
     source.onmessage = (e) => setText((t) => t + JSON.parse(e.data))
     source.addEventListener('end', () => {
       source.close()
-      queryClient.invalidateQueries({ queryKey: ['apps'] })
+      void queryClient.invalidateQueries({ queryKey: ['apps'] })
     })
     return () => source.close()
   }, [id, queryClient])
