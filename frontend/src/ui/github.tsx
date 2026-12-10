@@ -49,7 +49,13 @@ export function CloneTest({ slug, ghost }: { slug: string; ghost?: boolean }) {
   const r = test.data
   return (
     <div className="flex items-center gap-3 min-w-0">
-      <Button ghost={ghost} type="button" disabled={test.isPending} onClick={() => test.mutate()}>
+      <Button
+        ghost={ghost}
+        type="button"
+        className="shrink-0 whitespace-nowrap"
+        disabled={test.isPending}
+        onClick={() => test.mutate()}
+      >
         {test.isPending ? 'Testando…' : 'Testar clone'}
       </Button>
       {r && (

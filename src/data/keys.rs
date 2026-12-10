@@ -81,7 +81,11 @@ pub async fn check_clone(
         .map_err(|_| "sem resposta em 20 s".to_string())?
         .map_err(|e| e.to_string())?;
     if !out.status.success() {
-        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+        let err = String::from_utf8_lossy(&out.stderr);
+        if err.contains("Permission denied (publickey)") || err.contains("Repository not found") {
+            return Err("GitHub recusou a chave. Adicione-a em Deploy keys.".into());
+        }
+        return Err(err.trim().to_string());
     }
     String::from_utf8_lossy(&out.stdout)
         .split_whitespace()

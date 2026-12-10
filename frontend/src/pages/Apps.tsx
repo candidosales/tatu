@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
 import { ago, api, deploy, fetchApps, isActive, type App, type Check } from '../api'
 import { LiveLog } from '../ui/LiveLog'
 import { Button, Copy, Dot, Square } from '../ui/kit'
@@ -106,6 +107,7 @@ function Server() {
     queryKey: ['server'],
     queryFn: (): Promise<Check[]> => api('/api/server').then((r) => r.json()),
   })
+  const [all, setAll] = useState(false)
   if (!checks) return null
   const problems = checks
     .filter((c) => c.level !== 'ok')
@@ -129,7 +131,7 @@ function Server() {
         </Button>
       </div>
       <ul className="divide-y divide-line">
-        {problems.map((c) => (
+        {(all ? problems : problems.slice(0, 3)).map((c) => (
           <li key={c.title} className="p-5 flex gap-3">
             <span className={c.level === 'bad' ? 'text-bad' : 'text-run'}>!</span>
             <div className="flex-1 min-w-0">
@@ -146,6 +148,16 @@ function Server() {
             </div>
           </li>
         ))}
+        {!all && n > 3 && (
+          <li>
+            <button
+              className="w-full px-5 py-3 text-left text-sm text-muted hover:text-ink"
+              onClick={() => setAll(true)}
+            >
+              ver mais {n - 3}
+            </button>
+          </li>
+        )}
       </ul>
     </section>
   )

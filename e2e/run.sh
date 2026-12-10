@@ -188,7 +188,7 @@ grep -q '"ok":false' <<<"$(curl -s -b "$JAR" -X POST "localhost:$PORT/api/apps/e
   && pass "missing branch reported" || fail "missing branch not reported"
 create e2e-private git@github.com:candidosales/tatu.git main >/dev/null
 T0=$SECONDS
-grep -q '"ok":false' <<<"$(curl -s -b "$JAR" --max-time 30 -X POST "localhost:$PORT/api/apps/e2e-private/check")" \
+grep -q "GitHub recusou a chave" <<<"$(curl -s -b "$JAR" --max-time 30 -X POST "localhost:$PORT/api/apps/e2e-private/check")" \
   && (( SECONDS - T0 < 25 )) && pass "unauthorized ssh repo fails without hanging" || fail "ssh check hung or passed"
 NEWKEY=$(curl -s -b "$JAR" -X POST "localhost:$PORT/api/apps/e2e-key/key")
 [[ $NEWKEY != "$KEY" ]] && grep -q ssh-ed25519 <<<"$NEWKEY" && pass "key rotated" || fail "key not rotated"
