@@ -181,7 +181,10 @@ impl Model {
                 .status()
                 .await;
             if !matches!(status, Ok(s) if s.success()) {
-                writeln!(&log, "step failed: {status:?}")?;
+                match &status {
+                    Ok(s) => writeln!(&log, "step failed: {s}")?,
+                    Err(e) => writeln!(&log, "step failed: {e}")?,
+                }
                 ok = false;
                 break;
             }

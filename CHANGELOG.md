@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Fixed
+
+- A failed deploy step logs `step failed: exit status: 1` instead of a Rust debug dump.
+
 ## [0.1.1] - 2026-12-10
 
 Fixes found while installing 0.1.0 on the first server.
