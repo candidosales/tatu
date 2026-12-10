@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-10
+
+### Changed
+
+- The logs tab keeps the page's usual width again; a ⤢ button next to the filter opens the log full screen, and Esc or ⤡ closes it.
+
 ## [0.5.3] - 2026-12-10
 
 ### Changed

@@ -146,6 +146,8 @@ const pt = {
     errors: (n: number) => plural(n, 'erro', 'erros'),
     warnings: (n: number) => plural(n, 'aviso', 'avisos'),
     filter: 'filtrar',
+    expand: 'Expandir',
+    shrink: 'Reduzir (Esc)',
   },
   server: {
     title: 'Servidor',
@@ -432,6 +434,8 @@ const en: typeof pt = {
     errors: (n) => plural(n, 'error', 'errors'),
     warnings: (n) => plural(n, 'warning', 'warnings'),
     filter: 'filter',
+    expand: 'Expand',
+    shrink: 'Shrink (Esc)',
   },
   server: {
     title: 'Server',

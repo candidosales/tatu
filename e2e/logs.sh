@@ -80,8 +80,6 @@ GAP=$(agent-browser eval "(() => { const b = document.querySelector('.bg-term');
 echo "bottom gap: $GAP"
 LEFT=$(agent-browser eval "Math.round(innerHeight - document.querySelector('.bg-term').getBoundingClientRect().bottom)")
 (( LEFT >= 0 && LEFT <= 40 )) && pass "box ends at the window bottom ($LEFT px left)" || fail "box does not fill the window ($LEFT px left)"
-WIDTH=$(agent-browser eval "Math.round(document.querySelector('.bg-term').getBoundingClientRect().width)")
-(( WIDTH >= 1100 )) && pass "box is wide (${WIDTH}px)" || fail "box is narrow (${WIDTH}px)"
 [[ "$GAP" == 0 ]] && pass "opens at the newest line" || fail "not at the bottom (gap $GAP)"
 
 grep -q '\[0m\|\[2m\|\[32m' <<<"$TEXT" && fail "ANSI codes leaked" || pass "no ANSI codes in page"
@@ -94,5 +92,18 @@ agent-browser fill 'input[placeholder=filtrar]' multi-search >/dev/null
 sleep 0.5
 FILTERED=$(agent-browser get text body)
 grep -q 'invalid_api_key' <<<"$FILTERED" && fail "filter kept other lines" || pass "filter hides other lines"
-echo "screenshot: $ART.png"
+BOX="document.querySelector('.bg-term').getBoundingClientRect()"
+WIDE=$(agent-browser eval "Math.round($BOX.width)")
+agent-browser fill 'input[placeholder=filtrar]' ' ' >/dev/null
+agent-browser click '[aria-label=Expandir]' >/dev/null
+sleep 0.5
+agent-browser screenshot "$ART-full.png" >/dev/null
+FULL=$(agent-browser eval "Math.round($BOX.width) + ' ' + Math.round($BOX.bottom) + ' ' + innerWidth + ' ' + innerHeight")
+read -r FW FB VW VH <<<"${FULL//\"/}"
+(( FW == VW && FB == VH )) && pass "expand fills the screen (${FW}x${FB})" || fail "expand did not fill ($FULL)"
+agent-browser press Escape >/dev/null
+sleep 0.3
+BACK=$(agent-browser eval "Math.round($BOX.width)")
+[[ "$BACK" == "$WIDE" ]] && pass "Esc shrinks back (${BACK}px)" || fail "Esc left it at ${BACK}px, was ${WIDE}px"
+echo "screenshot: $ART.png $ART-full.png"
 echo "ALL PASSED"

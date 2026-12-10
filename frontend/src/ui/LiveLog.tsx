@@ -137,7 +137,8 @@ const MAX_LINES = 5000
 
 /**
  * Streams a log over SSE; a deploy log ends with an `end` event that refreshes the apps.
- * `toolbar` adds error/warning jumps and a filter. `fill` stretches the box to the window's bottom.
+ * `toolbar` adds error/warning jumps, a filter and a full-screen toggle.
+ * `fill` stretches the box to the window's bottom.
  */
 export function LiveLog({
   url,
@@ -156,18 +157,29 @@ export function LiveLog({
   const stick = useRef(true)
   const cursor = useRef<Record<string, number>>({})
   const queryClient = useQueryClient()
+  const [full, setFull] = useState(false)
 
   useLayoutEffect(() => {
-    if (!fill) return
+    if (!fill || full) return
+    const b = box.current!
     const size = () => {
-      const b = box.current!
       const top = b.getBoundingClientRect().top + window.scrollY
       b.style.height = `${Math.max(240, window.innerHeight - top - 24)}px`
     }
     size()
     window.addEventListener('resize', size)
-    return () => window.removeEventListener('resize', size)
-  }, [fill])
+    return () => {
+      window.removeEventListener('resize', size)
+      b.style.height = ''
+    }
+  }, [fill, full])
+
+  useEffect(() => {
+    if (!full) return
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setFull(false)
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [full])
 
   useEffect(() => {
     const source = new EventSource(url)
@@ -236,9 +248,11 @@ export function LiveLog({
   }
 
   return (
-    <div>
+    <div className={full ? 'fixed inset-0 z-50 flex flex-col bg-term' : ''}>
       {toolbar && (
-        <div className="flex items-center gap-2 mb-3 text-xs">
+        <div
+          className={`flex items-center gap-2 text-xs ${full ? 'px-4 py-3 border-b border-white/10' : 'mb-3'}`}
+        >
           {errors > 0 && (
             <button
               onClick={() => jump('error')}
@@ -259,11 +273,19 @@ export function LiveLog({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={t.log.filter}
-            className="ml-auto w-56 rounded-full px-4 py-1.5 bg-white ring-1 ring-line outline-none focus:ring-ink"
+            className={`ml-auto w-56 rounded-full px-4 py-1.5 outline-none ${full ? 'bg-white/10 text-sand ring-1 ring-white/15 focus:ring-sand' : 'bg-white ring-1 ring-line focus:ring-ink'}`}
           />
+          <button
+            onClick={() => setFull(!full)}
+            title={full ? t.log.shrink : t.log.expand}
+            aria-label={full ? t.log.shrink : t.log.expand}
+            className={`size-8 rounded-full grid place-items-center text-base cursor-pointer ${full ? 'ring-1 ring-white/15 text-sand hover:bg-white/10' : 'ring-1 ring-line bg-white hover:ring-ink'}`}
+          >
+            {full ? '⤡' : '⤢'}
+          </button>
         </div>
       )}
-      <div className="relative">
+      <div className={`relative ${full ? 'flex-1 min-h-0 flex flex-col' : ''}`}>
         {copied && (
           <span className="absolute z-10 top-3 right-4 px-3 py-1 rounded-full bg-sand text-ink text-xs">
             {t.kit.copied}
@@ -273,7 +295,7 @@ export function LiveLog({
           ref={box}
           onScroll={onScroll}
           onMouseUp={copy}
-          className={`font-mono text-xs leading-5 py-3 rounded-xl bg-term text-term-text overflow-auto ${className}`}
+          className={`font-mono text-xs leading-5 py-3 bg-term text-term-text overflow-auto ${full ? 'flex-1 min-h-0' : `rounded-xl ${className}`}`}
         >
           <div ref={rows}>
             {shown.length === 0 && <div className="px-4">…</div>}
