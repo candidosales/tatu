@@ -4022,7 +4022,7 @@ dependencies = [
 
 [[package]]
 name = "tatu"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "async-trait",
  "axum",

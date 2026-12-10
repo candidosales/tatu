@@ -80,6 +80,8 @@ GAP=$(agent-browser eval "(() => { const b = document.querySelector('.bg-term');
 echo "bottom gap: $GAP"
 LEFT=$(agent-browser eval "Math.round(innerHeight - document.querySelector('.bg-term').getBoundingClientRect().bottom)")
 (( LEFT >= 0 && LEFT <= 40 )) && pass "box ends at the window bottom ($LEFT px left)" || fail "box does not fill the window ($LEFT px left)"
+WIDTH=$(agent-browser eval "Math.round(document.querySelector('.bg-term').getBoundingClientRect().width)")
+(( WIDTH >= 1100 )) && pass "box is wide (${WIDTH}px)" || fail "box is narrow (${WIDTH}px)"
 [[ "$GAP" == 0 ]] && pass "opens at the newest line" || fail "not at the bottom (gap $GAP)"
 
 grep -q '\[0m\|\[2m\|\[32m' <<<"$TEXT" && fail "ANSI codes leaked" || pass "no ANSI codes in page"

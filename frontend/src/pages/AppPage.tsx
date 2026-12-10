@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, Outlet, useParams } from '@tanstack/react-router'
+import { Link, Outlet, useLocation, useParams } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ago, api, deploy, fetchApps, fetchGitHub, isActive } from '../api'
 import { t } from '../i18n'
@@ -27,9 +27,11 @@ export function AppPage() {
   const active = app?.deployments[0] && isActive(app.deployments[0].status)
   const tab = 'pb-3 -mb-px border-b-2 border-transparent hover:text-ink'
   const on = { className: 'text-ink font-medium !border-ink' }
+  // Log lines are long; the logs tab widens the whole page so the header stays aligned.
+  const wide = useLocation({ select: (l) => l.pathname.endsWith('/logs') })
 
   return (
-    <div className="max-w-3xl mx-auto py-10 px-6">
+    <div className={`${wide ? 'max-w-7xl' : 'max-w-3xl'} mx-auto py-10 px-6`}>
       <Link to="/" className="text-xs text-muted hover:text-ink">
         {t.nav.back}
       </Link>

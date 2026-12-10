@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-10
+
+### Changed
+
+- The logs tab widens the page to 80rem, so long lines wrap far less.
+
 ## [0.5.2] - 2026-12-10
 
 ### Changed
