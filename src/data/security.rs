@@ -102,13 +102,14 @@ async fn connect(settings: &Settings, line: &str) -> Result<UnixStream> {
     Ok(s)
 }
 
-/// Runs `apt-get upgrade` and hands back its output as it comes; the last
-/// line is the exit code.
+/// Starts `apt-get upgrade` (unless one runs) when `start`, then hands back
+/// the last run's log as it grows; the last line is the exit code. Empty when
+/// it never ran.
 ///
 /// # Errors
 /// When `tatu-root` is not listening.
-pub async fn upgrade(settings: &Settings) -> Result<UnixStream> {
-    connect(settings, "upgrade").await
+pub async fn upgrade(settings: &Settings, start: bool) -> Result<UnixStream> {
+    connect(settings, if start { "upgrade" } else { "upgrade-log" }).await
 }
 
 /// Sends one line to `tatu-root` and returns its output. A non-zero exit

@@ -23,11 +23,16 @@ async fn act(
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
-/// Streams `apt-get upgrade` as plain text; the last line is its exit code.
-/// Leaving the page does not stop apt: `tatu-root` keeps running.
+/// POST starts `apt-get upgrade`, GET follows the last run. Both stream its
+/// log as plain text; the last line is the exit code. apt runs detached.
 #[debug_handler]
-async fn upgrade(_: Signed, State(ctx): State<AppContext>) -> Result<Response> {
-    let s = security::upgrade(&Settings::from_ctx(&ctx)?).await?;
+async fn upgrade(
+    _: Signed,
+    method: axum::http::Method,
+    State(ctx): State<AppContext>,
+) -> Result<Response> {
+    let start = method == axum::http::Method::POST;
+    let s = security::upgrade(&Settings::from_ctx(&ctx)?, start).await?;
     let chunks = futures_util::stream::unfold(s, |mut s| async move {
         let mut buf = vec![0; 4096];
         match tokio::io::AsyncReadExt::read(&mut s, &mut buf).await {
@@ -49,5 +54,5 @@ pub fn routes() -> Routes {
         .prefix("/api/server/security")
         .add("/", get(show))
         .add("/", post(act))
-        .add("/upgrade", post(upgrade))
+        .add("/upgrade", get(upgrade).post(upgrade))
 }

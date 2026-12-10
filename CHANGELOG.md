@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Fixed
+
+- The panel no longer stops when Docker restarts (a `docker-ce` upgrade did that mid "Atualizar tudo"): `tatu.service` now `Wants=` Docker instead of `Requires=`, and stops within 5 s.
+- "Atualizar tudo" runs apt detached and keeps its log in `/var/log/tatu-upgrade.log`. Closing or reloading the page no longer loses it: the card shows the last run and follows it live while apt still runs.
+
 ## [0.4.0] - 2026-12-10
 
 ### Added

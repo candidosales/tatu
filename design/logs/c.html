@@ -1,0 +1,28 @@
+<!doctype html><html lang="pt-br"><head><meta charset="utf-8"><title>logs</title><script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>body{font-family:Inter,sans-serif}.serif{font-family:Fraunces,serif}.mono{font-family:"JetBrains Mono",monospace}.tag{position:absolute;top:10px;left:12px;font-size:11px;color:#b3a794}</style></head>
+<body class="bg-[#f4efe6] text-[#2b2620] text-sm"><div class="relative min-h-screen">
+<div class="max-w-5xl mx-auto py-10 px-6">
+  <a class="text-xs text-[#8a7f70]">← apps</a>
+  <div class="mt-3 flex items-center gap-4"><h1 class="serif text-3xl font-semibold">meilisearch</h1><span class="text-xs text-[#8a7f70]">meilisearch.vps-wings.org · main</span><button class="ml-auto px-5 py-2.5 rounded-full bg-[#2b2620] text-[#f4efe6]">Deploy</button></div>
+  <nav class="mt-6 flex gap-5 text-[#8a7f70] border-b border-[#e5dccd]"><a class="pb-3 -mb-px border-b-2 border-transparent">deploys</a><a class="pb-3 -mb-px border-b-2 text-[#2b2620] font-medium border-[#2b2620]">logs</a><a class="pb-3 -mb-px border-b-2 border-transparent">variáveis</a><a class="pb-3 -mb-px border-b-2 border-transparent">domínio</a><a class="pb-3 -mb-px border-b-2 border-transparent">github</a></nav>
+  <div class="mt-6">
+<span class="tag">C · terminal compacto: repetidos agrupados, erros viram cartão, contadores pulam até eles</span>
+<div class="flex items-center gap-3 mb-3 text-xs text-[#8a7f70]"><span class="size-2 rounded-full bg-[#6b9a5b] animate-pulse"></span>ao vivo
+<span class="ml-auto"></span><button class="px-3 py-1 rounded-full bg-[#c25b45] text-white">1 erro ↓</button><button class="px-3 py-1 rounded-full bg-[#c98a2b] text-white">2 avisos ↓</button></div>
+<div class="mono text-xs leading-6 p-3 rounded-xl bg-[#1f1b16] text-[#d9cfbf] h-[34rem] overflow-auto space-y-px">
+<style>.c{display:flex;gap:.75rem;padding:0 .5rem;white-space:nowrap;border-radius:6px}.c:hover{background:#2a251e}.c>.x{overflow:hidden;text-overflow:ellipsis;min-width:0}.t{color:#6f6556}.g{color:#8fb87d}.a{color:#e0a64a}.d{color:#6f6556}.n{background:#2f2a22;color:#b3a794;border-radius:999px;padding:0 .5rem}</style>
+<div class="c"><span class="t">02:54:24</span><span class="g">200</span><span class="x">POST /multi-search <span class="d">654µs · node</span></span></div>
+<div class="c"><span class="t">02:54:24</span><span class="g">200</span><span class="x">GET /health <span class="d">84µs · curl/8.7.1</span></span><span class="n ml-auto">×14</span></div>
+<div class="c"><span class="t">02:54:24</span><span class="a">403</span><span class="x">GET /indexes?limit=100 <span class="a">The provided API key is invalid.</span></span><span class="n ml-auto">×2</span></div>
+<div class="my-2 rounded-lg ring-1 ring-[#c25b45]/60 bg-[#c25b45]/10 p-3 whitespace-normal">
+  <div class="flex items-center gap-3"><span class="t">02:54:24</span><span class="text-[#e07a63] font-semibold">ResponseError 403 · invalid_api_key</span><a class="ml-auto underline text-[#e0a64a]">docs ↗</a></div>
+  <div class="mt-1 text-[#b3a794]">The provided API key is invalid. <span class="d">tracing_actix_web::middleware</span></div>
+</div>
+<div class="c"><span class="t">02:54:26</span><span class="g">200</span><span class="x">GET /api/posts?fields[0]=id&amp;fields[1]=title&amp;fields[2]=slug&amp;fields[3]=excerpt&amp;pagination[limit]=3&amp;sort[0]=publishedIn%3Adesc&amp;populate[image][fields][0]=id <span class="d">80ms</span></span></div>
+<div class="c"><span class="t">02:54:26</span><span class="g">200</span><span class="x">GET /api/advertisings?filters[startDate][$lte]=2026-12-10T04%3A56%3A33.750Z&amp;filters[advertisingPlaces][slug][$in][0]=home-main-carousel <span class="d">65ms</span></span></div>
+<div class="c"><span class="t">02:54:27</span><span class="g">200</span><span class="x">POST /multi-search <span class="d">702µs · node</span></span></div>
+<div class="c"><span class="t">02:54:27</span><span class="a">WARN</span><span class="x">index "attractions" has 0 documents</span></div>
+<div class="c"><span class="t">02:54:28</span><span class="g">200</span><span class="x">GET /health <span class="d">66µs · curl/8.7.1</span></span><span class="n ml-auto">×3</span></div>
+</div>
+</div></div></div></body></html>

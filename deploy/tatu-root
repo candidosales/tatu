@@ -13,6 +13,8 @@ JAIL=/etc/fail2ban/jail.d/tatu.local
 AUTO=/etc/apt/apt.conf.d/20auto-upgrades
 KEYS=/root/.ssh/authorized_keys
 REVERT_AFTER=60
+UPLOG=/var/log/tatu-upgrade.log
+UPPID=/run/tatu-upgrade.pid
 
 die() { echo "$*"; exit 2; }
 want() { [[ $1 =~ $2 ]] || die "valor inválido: $1"; }
@@ -102,10 +104,18 @@ ban | unban) # ban|unban <ip>
   out=$({ only 1; want "$a" "$IP"; fail2ban-client set sshd "${action}ip" "$a"; } 2>&1) ;;
 kick) # kick <tty>: ends that SSH session
   out=$({ only 1; want "$a" '^pts/[0-9]{1,4}$'; pkill -KILL -t "$a"; } 2>&1) ;;
-upgrade) # every package; streams apt's output as it runs, then the exit code
-  { apt-get update -q && apt-get upgrade -y -q -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold; } 2>&1
-  echo $?
-  exit ;;
+upgrade | upgrade-log) # upgrade: every package, unless one is running. Both
+  # stream the last run's log (exit code last) until apt ends. apt runs
+  # detached and writes to $UPLOG, so a closed page or a restarted panel
+  # does not cut it.
+  running() { [[ -s $UPPID ]] && kill -0 "$(<"$UPPID")" 2>/dev/null; }
+  if [[ $action == upgrade ]] && ! running; then
+    : >"$UPLOG"
+    setsid bash -c '{ apt-get update -q && apt-get upgrade -y -q -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold; } >>"$1" 2>&1; echo $? >>"$1"' _ "$UPLOG" </dev/null >/dev/null 2>&1 &
+    echo $! >"$UPPID"
+  fi
+  if running; then tail -n +1 -f --pid="$(<"$UPPID")" "$UPLOG"; else cat "$UPLOG" 2>/dev/null; fi
+  exit 0 ;;
 reboot) # answers first, reboots 2 s later
   out=$(setsid bash -c 'sleep 2; systemctl reboot' </dev/null >/dev/null 2>&1 &) ;;
 auto) # auto yes|no: daily security updates

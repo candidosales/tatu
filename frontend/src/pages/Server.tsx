@@ -217,20 +217,19 @@ function Updates({ s, onReboot }: { s: Security; onReboot: () => void }) {
     pre.current?.scrollTo({ top: pre.current.scrollHeight })
   }, [log])
 
-  async function upgrade() {
-    setRunning(true)
-    setFailed(false)
-    setLog('')
+  async function follow(method: 'GET' | 'POST') {
     let all = ''
     try {
-      const res = await api('/api/server/security/upgrade', { method: 'POST' })
+      const res = await api('/api/server/security/upgrade', { method })
       const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader()
       for (;;) {
         const { value, done } = await reader.read()
         if (done) break
         all += value
         setLog(all)
+        setRunning(true)
       }
+      if (!all) return setLog(undefined)
       const lines = all.trimEnd().split('\n')
       const code = lines.pop()
       setLog(lines.join('\n'))
@@ -243,34 +242,44 @@ function Updates({ s, onReboot }: { s: Security; onReboot: () => void }) {
     void queryClient.invalidateQueries({ queryKey: ['security'] })
   }
 
+  useEffect(() => {
+    void follow('GET')
+  }, [])
+
+  function upgrade() {
+    setRunning(true)
+    setFailed(false)
+    setLog('')
+    void follow('POST')
+  }
+
   return (
     <>
-      {log != null ? (
+      {log != null && (
         <pre
           ref={pre}
           className={`font-mono text-xs leading-5 p-4 rounded-xl bg-term text-term-text overflow-auto whitespace-pre-wrap h-56 ${failed ? 'ring-2 ring-bad' : ''}`}
         >
           {log || '…'}
         </pre>
-      ) : (
-        s.updates.length > 0 && (
-          <>
-            <div className="flex justify-end mb-3">
-              <Button ghost onClick={() => void upgrade()}>
-                Atualizar tudo
-              </Button>
-            </div>
-            <Table
-              cols={['pacote', 'atual', 'nova', '']}
-              rows={s.updates.map((u) => [
-                <span className="font-mono">{u.name}</span>,
-                <span className="font-mono text-muted">{u.current}</span>,
-                <span className="font-mono">{u.new}</span>,
-                u.security ? <span className="text-bad">segurança</span> : '',
-              ])}
-            />
-          </>
-        )
+      )}
+      {!running && s.updates.length > 0 && (
+        <div className={log != null ? 'mt-4' : ''}>
+          <div className="flex justify-end mb-3">
+            <Button ghost onClick={upgrade}>
+              Atualizar tudo
+            </Button>
+          </div>
+          <Table
+            cols={['pacote', 'atual', 'nova', '']}
+            rows={s.updates.map((u) => [
+              <span className="font-mono">{u.name}</span>,
+              <span className="font-mono text-muted">{u.current}</span>,
+              <span className="font-mono">{u.new}</span>,
+              u.security ? <span className="text-bad">segurança</span> : '',
+            ])}
+          />
+        </div>
       )}
       {log != null && !running && !s.updates.length && !failed && (
         <p className="mt-3 text-muted">Tudo atualizado.</p>

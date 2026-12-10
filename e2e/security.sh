@@ -207,6 +207,12 @@ TIMES=$(curl -s -o "$WORK/upgrade" -w '%{time_starttransfer} %{time_total}' -b "
 [[ $(tail -1 "$WORK/upgrade") == 0 ]] && grep -q 'Reading package lists' "$WORK/upgrade" \
   && pass "apt upgrade ran" || fail "upgrade: $(tail -20 "$WORK/upgrade")"
 awk '{exit !($2 - $1 > 1)}' <<<"$TIMES" && pass "output streamed while apt ran ($TIMES)" || fail "output not streamed: $TIMES"
+curl -s -b "$JAR" "localhost:$PORT/api/server/security/upgrade" -o "$WORK/replay"
+cmp -s "$WORK/upgrade" "$WORK/replay" && pass "last run replays after the page closes" || fail "replay differs: $(tail -5 "$WORK/replay")"
+curl -s -m 1 -b "$JAR" -X POST "localhost:$PORT/api/server/security/upgrade" >/dev/null || true
+curl -s -b "$JAR" "localhost:$PORT/api/server/security/upgrade" -o "$WORK/again"
+[[ $(tail -1 "$WORK/again") == 0 ]] && grep -q 'Reading package lists' "$WORK/again" \
+  && pass "apt finishes after the page closes mid-run, log followed to the end" || fail "cut run: $(tail -5 "$WORK/again")"
 [[ $(q '.updates | length') == 0 ]] && pass "nothing left to update ($BEFORE before)" || fail "still pending: $(q .updates)"
 [[ $(curl -s -o /dev/null -w '%{http_code}' -X POST "localhost:$PORT/api/server/security/upgrade") == 401 ]] \
   && pass "upgrade needs sign-in" || fail "upgrade open without sign-in"
