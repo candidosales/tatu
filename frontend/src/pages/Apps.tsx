@@ -22,10 +22,10 @@ export function Apps() {
     <div className="max-w-3xl mx-auto py-10 px-6">
       <header className="flex items-baseline mb-8">
         <h1 className="font-serif text-3xl font-semibold">tatu</h1>
-        <button
-          onClick={signOut}
-          className="ml-auto text-muted text-xs cursor-pointer hover:text-ink"
-        >
+        <Link to="/servidor" className="ml-auto text-muted text-xs hover:text-ink">
+          servidor
+        </Link>
+        <button onClick={signOut} className="ml-4 text-muted text-xs cursor-pointer hover:text-ink">
           sair
         </button>
       </header>

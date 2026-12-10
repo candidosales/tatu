@@ -4,8 +4,8 @@ use axum::{
     http::StatusCode,
     response::sse::{Event, KeepAlive, Sse},
 };
-use loco_rs::prelude::*;
 use futures_util::StreamExt;
+use loco_rs::prelude::*;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncSeekExt};
 
 use crate::{
@@ -41,8 +41,14 @@ async fn create(
     Json(params): Json<apps::CreateParams>,
 ) -> Result<Response> {
     let settings = Settings::from_ctx(&ctx)?;
-    if apps::Model::find_by_slug(&ctx.db, &params.slug).await.is_ok() {
-        return Err(Error::BadRequest(format!("já existe um app chamado {}", params.slug)));
+    if apps::Model::find_by_slug(&ctx.db, &params.slug)
+        .await
+        .is_ok()
+    {
+        return Err(Error::BadRequest(format!(
+            "já existe um app chamado {}",
+            params.slug
+        )));
     }
     let app = apps::Model::create(&ctx.db, &params).await?;
     keys::generate(&settings, &app.slug).await?;
@@ -124,7 +130,16 @@ async fn app_logs(
 ) -> Result<Response> {
     let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
     let mut child = tokio::process::Command::new("docker")
-        .args(["compose", "-p", &app.slug, "logs", "--follow", "--tail", "300", "--no-color"])
+        .args([
+            "compose",
+            "-p",
+            &app.slug,
+            "logs",
+            "--follow",
+            "--tail",
+            "300",
+            "--no-color",
+        ])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -139,7 +154,9 @@ async fn app_logs(
     let err = lines(Box::new(child.stderr.take().expect("piped")));
     let stream = futures_util::stream::select(out, err).map(move |line| {
         let _alive = &child;
-        Event::default().json_data(line + "\n").map_err(|e| Error::string(&e.to_string()))
+        Event::default()
+            .json_data(line + "\n")
+            .map_err(|e| Error::string(&e.to_string()))
     });
     Ok(Sse::new(stream)
         .keep_alive(KeepAlive::default())

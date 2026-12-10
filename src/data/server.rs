@@ -7,7 +7,7 @@ const DISK_WARN: u32 = 80;
 const DISK_BAD: u32 = 95;
 
 /// stdout of a command, or `None` when it is missing or fails.
-async fn output(cmd: &str, args: &[&str]) -> Option<String> {
+pub async fn output(cmd: &str, args: &[&str]) -> Option<String> {
     let run = tokio::process::Command::new(cmd)
         .args(args)
         .stdin(std::process::Stdio::null())
@@ -93,6 +93,28 @@ pub async fn run() -> Vec<Check> {
     let ps = output("docker", &["ps", "--format", "{{.Names}}\t{{.Ports}}"])
         .await
         .unwrap_or_default();
+    let open = published(&ps);
+    if open.is_empty() {
+        checks.push(check("ok", "Nenhuma porta de container aberta".into()));
+    }
+    for (name, port, inner) in open {
+        checks.push(Check {
+            detail: Some("O Docker ignora o firewall. No compose:".into()),
+            fix: Some(format!("ports: [\"127.0.0.1:{port}:{inner}\"]")),
+            ..check(
+                "bad",
+                format!("{name} aberto para a internet na porta {port}"),
+            )
+        });
+    }
+
+    checks
+}
+
+/// `(container, host port, container port)` for each port Docker publishes on
+/// all interfaces, from `docker ps --format '{{.Names}}\t{{.Ports}}'`.
+#[must_use]
+pub fn published(ps: &str) -> Vec<(String, String, String)> {
     let mut open = Vec::new();
     for line in ps.lines() {
         let Some((name, ports)) = line.split_once('\t') else {
@@ -118,19 +140,5 @@ pub async fn run() -> Vec<Check> {
             }
         }
     }
-    if open.is_empty() {
-        checks.push(check("ok", "Nenhuma porta de container aberta".into()));
-    }
-    for (name, port, inner) in open {
-        checks.push(Check {
-            detail: Some("O Docker ignora o firewall. No compose:".into()),
-            fix: Some(format!("ports: [\"127.0.0.1:{port}:{inner}\"]")),
-            ..check(
-                "bad",
-                format!("{name} aberto para a internet na porta {port}"),
-            )
-        });
-    }
-
-    checks
+    open
 }

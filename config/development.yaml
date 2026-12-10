@@ -51,6 +51,7 @@ settings:
   caddyfile: <%= get_env(name="TATU_CADDYFILE", default="tmp/Caddyfile") %>
   hooks_site: <%= get_env(name="TATU_HOOKS_SITE", default="http://hooks.localhost") %>
   caddy_global: <%= get_env(name="TATU_CADDY_GLOBAL", default="") %>
+  root_socket: <%= get_env(name="TATU_ROOT_SOCKET", default="tmp/tatu-root.sock") %>
 
 # Worker Configuration
 workers:

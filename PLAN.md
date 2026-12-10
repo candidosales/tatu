@@ -58,6 +58,8 @@ Tatu holds the keys to the server: whoever controls it can run any container, wh
 | Broken proxy config | Tatu writes `Caddyfile.next` and runs `caddy reload` on it. Only when Caddy accepts it does it replace the live file and save the domain; otherwise Caddy's error is shown and nothing changes. |
 | Vulnerable dependencies | `cargo audit` and `pnpm audit` in CI. |
 | Open ports | The firewall allows only 22, 80 and 443. |
+| Server page needs root | `tatu-root` (root, started per connection by `tatu-root.socket`, group `tatu`, mode 0660) runs a fixed list of actions and checks every argument against a pattern. No sudo: `NoNewPrivileges` blocks it anyway. |
+| SSH change locks the owner out | `sshd -t` before reload; the change sits in `sshd_config.d/00-tatu.conf` and reverts after 60 s unless confirmed. Removing the last root key is refused. |
 
 ### Existing issue to fix during migration
 

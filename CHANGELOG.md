@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 - Logs tab per app: the containers' output, last 300 lines then live. Selecting text in any log copies it.
 - The webhook secret and env values stay hidden until the eye button reveals them; env names stay visible.
+- Servidor page: open ports (flags ones Docker publishes past ufw), fail2ban (install, limits, ban/unban), SSH (password and root login, max tries, root keys), security updates (install now, daily on/off) and who is connected or failing to log in. Root actions run through `tatu-root`, a fixed-action helper on a systemd socket; `install.sh` sets it up. An SSH change reverts after 60 s unless confirmed from a new session.
 - The GitHub tab lists each field in the order GitHub's "Add deploy key" and "Add webhook" forms ask for it, and marks each step ✓ once the clone test passes or the first push arrives.
 
 ### Fixed

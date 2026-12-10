@@ -1,0 +1,12 @@
+[Unit]
+Description=Root actions for Tatu's server page
+
+[Socket]
+ListenStream=/run/tatu-root.sock
+SocketUser=root
+SocketGroup=tatu
+SocketMode=0660
+Accept=yes
+
+[Install]
+WantedBy=sockets.target

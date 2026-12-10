@@ -46,9 +46,10 @@ async fn github(
         _ => return format::json(serde_json::json!({ "ignored": "event" })),
     }
     // GitHub defaults to form encoding: the JSON then sits in a `payload` field.
-    let form = headers
-        .get("content-type")
-        .is_some_and(|v| v.as_bytes().starts_with(b"application/x-www-form-urlencoded"));
+    let form = headers.get("content-type").is_some_and(|v| {
+        v.as_bytes()
+            .starts_with(b"application/x-www-form-urlencoded")
+    });
     let json = if form {
         form_urlencoded::parse(&body)
             .find(|(k, _)| k == "payload")

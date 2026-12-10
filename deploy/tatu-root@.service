@@ -1,0 +1,10 @@
+[Unit]
+Description=Tatu root action
+
+[Service]
+ExecStart=/srv/tatu/bin/tatu-root
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# The SSH revert timer outlives the connection.
+KillMode=process

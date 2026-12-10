@@ -13,6 +13,7 @@ import { AppPage, Deploys, Domain, Env, GitHub, Logs } from './pages/AppPage'
 import { Apps } from './pages/Apps'
 import { Login } from './pages/Login'
 import { NewApp } from './pages/NewApp'
+import { Server } from './pages/Server'
 
 const root = createRootRoute({ component: Outlet })
 const app = createRoute({
@@ -24,6 +25,7 @@ const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: '/', component: Apps }),
   createRoute({ getParentRoute: () => root, path: '/login', component: Login }),
   createRoute({ getParentRoute: () => root, path: '/novo', component: NewApp }),
+  createRoute({ getParentRoute: () => root, path: '/servidor', component: Server }),
   app.addChildren([
     createRoute({ getParentRoute: () => app, path: '/', component: Deploys }),
     createRoute({ getParentRoute: () => app, path: '/logs', component: Logs }),

@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Root actions behind Tatu's server page. systemd starts one copy per
+# connection on /run/tatu-root.sock (mode 0660, group tatu). It reads one line,
+# "<action> [args]", writes the output, then the exit code on the last line.
+# Only the actions below exist, and every argument is checked here: this is
+# the boundary between user tatu and root.
+set -uo pipefail
+export LC_ALL=C DEBIAN_FRONTEND=noninteractive
+
+DROPIN=/etc/ssh/sshd_config.d/00-tatu.conf
+PENDING=/run/tatu-ssh-pending
+JAIL=/etc/fail2ban/jail.d/tatu.local
+AUTO=/etc/apt/apt.conf.d/20auto-upgrades
+KEYS=/root/.ssh/authorized_keys
+REVERT_AFTER=60
+
+die() { echo "$*"; exit 2; }
+want() { [[ $1 =~ $2 ]] || die "valor inválido: $1"; }
+only() { # only <n>: the action takes exactly n arguments
+  local n
+  n=$(wc -w <<<"$a $b $c $rest")
+  ((n == $1)) || die "esperava $1 argumento(s), veio $n"
+}
+IP='^[0-9a-fA-F:.]{2,39}(/[0-9]{1,3})?$'
+
+ssh_reload() { sshd -t 2>&1 && systemctl reload ssh 2>&1; }
+
+ssh_revert() {
+  if [[ -e $DROPIN.prev ]]; then mv "$DROPIN.prev" "$DROPIN"; else rm -f "$DROPIN"; fi
+  rm -f "$PENDING"
+  ssh_reload
+}
+
+status() {
+  echo "### os"; (. /etc/os-release && echo "$PRETTY_NAME")
+  echo "### ports"; ss -Htlnp
+  echo "### ufw"; command -v ufw >/dev/null && ufw status
+  echo "### sshd"; sshd -T 2>/dev/null | grep -E '^(port|permitrootlogin|passwordauthentication|maxauthtries) '
+  echo "### keys"; [[ -s $KEYS ]] && ssh-keygen -lf "$KEYS"
+  echo "### pending"; [[ -e $PENDING ]] && echo $(( $(cat "$PENDING") - $(date +%s) ))
+  echo "### f2b"
+  if command -v fail2ban-client >/dev/null; then
+    echo "installed"
+    systemctl is-active -q fail2ban && echo "active"
+    [[ -e $JAIL ]] && echo "configured"
+    for k in maxretry findtime bantime; do echo "$k $(fail2ban-client get sshd $k 2>/dev/null)"; done
+    echo "### ignore"; fail2ban-client get sshd ignoreip 2>/dev/null
+    echo "### banned"; fail2ban-client get sshd banip --with-time 2>/dev/null
+  fi
+  echo "### updates"; apt list --upgradable 2>/dev/null | grep -- '-security'
+  echo "### reboot"; [[ -e /var/run/reboot-required ]] && echo yes
+  echo "### auto"; command -v unattended-upgrade >/dev/null && { echo installed; apt-config dump APT::Periodic::Unattended-Upgrade; }
+  echo "### who"; who
+  echo "### failed"
+  { journalctl -u ssh --since -24h -o cat 2>/dev/null || cat /var/log/auth.log 2>/dev/null; } \
+    | grep -E 'Invalid user|Failed password|Connection closed by authenticating user' | tail -n 5000
+  true
+}
+
+read -r action a b c rest || true
+case "${action:-}" in
+status) out=$(status 2>&1) ;;
+ssh) # ssh <password yes|no> <root prohibit-password|yes|no> <max auth tries>
+  out=$({
+    only 3; want "$a" '^(yes|no)$'; want "$b" '^(prohibit-password|yes|no)$'; want "$c" '^([1-9]|10)$'
+    [[ -e $PENDING ]] && die "confirme ou espere a mudança anterior voltar"
+    if [[ -e $DROPIN ]]; then cp -a "$DROPIN" "$DROPIN.prev"; else rm -f "$DROPIN.prev"; fi
+    printf 'PasswordAuthentication %s\nKbdInteractiveAuthentication no\nPermitRootLogin %s\nMaxAuthTries %s\n' "$a" "$b" "$c" > "$DROPIN"
+    ssh_reload || { ssh_revert >/dev/null; die "sshd recusou a configuração"; }
+    echo $(( $(date +%s) + REVERT_AFTER )) > "$PENDING"
+    # Undone unless confirmed: a broken setting must not lock the owner out.
+    setsid bash -c "sleep $REVERT_AFTER; [[ -e $PENDING ]] && '$0' <<<ssh-revert" </dev/null >/dev/null 2>&1 &
+  } 2>&1) ;;
+ssh-confirm) out=$(rm -f "$PENDING" "$DROPIN.prev" 2>&1) ;;
+ssh-revert) out=$([[ -e $PENDING ]] && ssh_revert 2>&1) ;;
+key-remove) # key-remove <SHA256 fingerprint>
+  out=$({
+    only 1; want "$a" '^SHA256:[A-Za-z0-9+/]{43}$'
+    keep=$(while IFS= read -r line; do
+      [[ $(ssh-keygen -lf - <<<"$line" 2>/dev/null | awk '{print $2}') == "$a" ]] || echo "$line"
+    done < "$KEYS")
+    [[ $(grep -c . <<<"$keep") -lt $(grep -c . "$KEYS") ]] || die "chave não encontrada"
+    grep -q '^[^#]' <<<"$keep" || die "é a última chave: sem ela ninguém entra"
+    printf '%s\n' "$keep" > "$KEYS"
+  } 2>&1) ;;
+f2b-install) out=$({ apt-get update -q && apt-get install -y -q fail2ban && systemctl enable --now fail2ban; } 2>&1) ;;
+f2b-enable) # f2b-enable yes|no
+  out=$({
+    only 1; want "$a" '^(yes|no)$'
+    if [[ $a == yes ]]; then systemctl enable --now fail2ban; else systemctl disable --now fail2ban; fi
+  } 2>&1) ;;
+f2b) # f2b <max retries> <find time min> <ban time min, -1 = forever> [ignored ip...]
+  out=$({
+    want "$a" '^[0-9]{1,3}$'; want "$b" '^[0-9]{1,5}$'; want "$c" '^(-1|[0-9]{1,6})$'
+    for ip in $rest; do want "$ip" "$IP"; done
+    ban=$([[ $c == -1 ]] && echo -1 || echo "${c}m")
+    printf '[sshd]\nenabled = true\nmaxretry = %s\nfindtime = %sm\nbantime = %s\nignoreip = 127.0.0.1/8 ::1 %s\n' "$a" "$b" "$ban" "$rest" > "$JAIL"
+    systemctl restart fail2ban
+  } 2>&1) ;;
+ban | unban) # ban|unban <ip>
+  out=$({ only 1; want "$a" "$IP"; fail2ban-client set sshd "${action}ip" "$a"; } 2>&1) ;;
+kick) # kick <tty>: ends that SSH session
+  out=$({ only 1; want "$a" '^pts/[0-9]{1,4}$'; pkill -KILL -t "$a"; } 2>&1) ;;
+upgrade) # security updates only: Docker's own repo stays untouched
+  out=$({
+    command -v unattended-upgrade >/dev/null || apt-get install -y -q unattended-upgrades
+    apt-get update -q && unattended-upgrade
+  } 2>&1) ;;
+auto) # auto yes|no: daily security updates
+  out=$({
+    only 1; want "$a" '^(yes|no)$'
+    command -v unattended-upgrade >/dev/null || apt-get install -y -q unattended-upgrades
+    n=$([[ $a == yes ]] && echo 1 || echo 0)
+    printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "%s";\n' "$n" > "$AUTO"
+  } 2>&1) ;;
+*) out="ação desconhecida: ${action:-}"; false ;;
+esac
+rc=$?
+printf '%s\n%d\n' "$out" "$rc"

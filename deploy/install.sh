@@ -17,6 +17,7 @@ install -d -o tatu -g tatu -m 0755 /srv/tatu
 install -d -o tatu -g tatu -m 0700 /srv/tatu/{apps,logs,env,.ssh}
 install -d -o root -g root -m 0755 /srv/tatu/bin
 install -o root -g root -m 0755 tatu-cli /srv/tatu/bin/tatu-cli
+install -o root -g root -m 0755 deploy/tatu-root /srv/tatu/bin/tatu-root
 install -d -o root -g root -m 0755 /srv/tatu/config
 install -o root -g root -m 0644 config/production.yaml /srv/tatu/config/production.yaml
 rm -rf /srv/tatu/web && cp -R web /srv/tatu/web && chmod -R a+rX /srv/tatu/web
@@ -57,9 +58,10 @@ command -v caddy >/dev/null || apt-get install -y caddy
 if command -v ufw >/dev/null && grep -q 'Status: active' <<<"$(ufw status)"; then
   ufw allow 80/tcp >/dev/null && ufw allow 443/tcp >/dev/null
 fi
-install -m 0644 deploy/tatu.service /etc/systemd/system/tatu.service
+install -m 0644 deploy/tatu.service deploy/tatu-root.socket deploy/tatu-root@.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable caddy tatu
+systemctl enable --now tatu-root.socket
 systemctl restart caddy
 
 if grep -q CHANGE_ME /srv/tatu/tatu.env; then

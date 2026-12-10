@@ -21,6 +21,8 @@ pub struct Settings {
     /// Caddy global options, written verbatim into the Caddyfile's first
     /// block, like `email ops@example.com` or `http_port 8080`.
     pub caddy_global: Option<String>,
+    /// Unix socket of `tatu-root`, which runs the server page's root actions.
+    pub root_socket: PathBuf,
 }
 
 impl Settings {
