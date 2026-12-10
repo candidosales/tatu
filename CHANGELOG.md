@@ -1,0 +1,35 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow [SemVer](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-09
+
+First release. Tatu replaces Dokploy for one server: it deploys Docker Compose apps from GitHub pushes and serves them through Caddy.
+
+### Added
+
+- Deploys: a GitHub push to the app's branch clones the repo, runs `docker compose up -d --build`, and streams the log live. Deploys can also be started by hand.
+- GitHub webhook at `/hooks/<slug>`. Signed with HMAC-SHA256; unsigned or wrongly signed requests get 401.
+- Per-app deploy keys (ed25519). The private key stays on the server at 0600. The panel shows the public key, tests the clone, and rotates the key.
+- Webhook secret rotation. The new secret is shown once.
+- "Conecte ao GitHub" screen after creating an app: deploy key, Payload URL and secret, in the order GitHub's settings ask for them.
+- Per-app `.env` editing. Files are stored at 0600 and never returned with the app list.
+- Domains through Caddy with automatic HTTPS. A domain Caddy rejects leaves the live Caddyfile and the database untouched.
+- Server checks on the apps screen: Docker and Caddy running, disk usage, and container ports published on all interfaces, each with its fix.
+- Web panel: login, apps list, and per-app pages for deploys, variables, domain and GitHub.
+- Cookie sessions (HttpOnly) and CSRF protection on every write.
+- CLI tasks: `user:create`, `app:create`, `caddy:sync`.
+- Deploy kit: systemd unit, install script, root-only `tatu` wrapper, and a migration runbook from Dokploy in `PLAN.md`.
+- E2E suite (`e2e/run.sh`) with a real Docker and Caddy. Each run writes a log to `e2e/artifacts`.
+- CI: strict lints, `cargo-deny` supply-chain checks, E2E. Tagged releases build binaries.
+
+### Security
+
+- The panel listens on `127.0.0.1` only. You reach it through an SSH tunnel or Tailscale. Caddy exposes only `/hooks/*`.
+- Git runs with `BatchMode=yes`, so a rejected key fails within seconds instead of waiting for a password prompt.
+- Inputs are validated at the API: no option-like branches, no `ext::` repos, no Caddyfile injection through domains.
+
+[Unreleased]: https://github.com/candidosales/tatu/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/candidosales/tatu/releases/tag/v0.1.0
