@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# README screenshot of the apps screen. The apps are fictional: /api/apps and
-# /api/server are mocked in the browser. Writes docs/apps.webp.
+# README screenshots: the sign-in page (docs/login.webp) and the apps screen
+# (docs/apps.webp). The apps are fictional: /api/apps and /api/server are
+# mocked in the browser.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 WORK=$(mktemp -d)
@@ -15,6 +16,11 @@ cd "$ROOT"
 "$BIN" task user:create email:readme@tatu.test name:readme password:readme-pass-123 >/dev/null
 "$BIN" start >"$WORK/server.log" 2>&1 & PID=$!
 for _ in $(seq 60); do curl -sf "$URL/_ping" >/dev/null && break; sleep 0.5; done
+agent-browser set viewport 1280 1000 >/dev/null
+agent-browser open "$URL/" >/dev/null
+sleep 2
+agent-browser screenshot /tmp/readme-login.png >/dev/null
+cwebp -quiet -q 85 /tmp/readme-login.png -o "$ROOT/docs/login.webp"
 . "$ROOT/e2e/signin.sh"
 browser_signin "$URL" readme@tatu.test readme-pass-123
 agent-browser network route "$URL/api/apps" --body "$(cat /tmp/readme-apps.json)" >/dev/null
