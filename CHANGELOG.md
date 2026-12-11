@@ -4,6 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.7] - 2026-12-10
+
+### Added
+
+- Hovering or focusing a deploy square on the apps list shows its number, status, trigger, commit, age and duration.
+
+### Changed
+
+- The server page groups its checks into Security and Integrations sections, with Update all in the updates row.
+
 ## [0.6.6] - 2026-12-10
 
 ### Added
