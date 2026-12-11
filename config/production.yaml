@@ -67,6 +67,19 @@ settings:
   github_api: <%= get_env(name="TATU_GITHUB_API", default="https://api.github.com") %>
   github_web: <%= get_env(name="TATU_GITHUB_WEB", default="https://github.com") %>
 
+  # Email alerts: CPU or memory over the limit for 5 checks, docker/caddy down,
+  # full disk, an app that stops, a failed deploy. Off while TATU_ALERT_TO is empty.
+  alerts:
+    to: <%= get_env(name="TATU_ALERT_TO", default="") %>
+    from: <%= get_env(name="TATU_ALERT_FROM", default="") %>
+    provider: <%= get_env(name="TATU_MAIL_PROVIDER", default="resend") %>
+    api_key: <%= get_env(name="TATU_MAIL_KEY", default="") %>
+    cloudflare_account: <%= get_env(name="TATU_CF_ACCOUNT", default="") %>
+    api: <%= get_env(name="TATU_MAIL_API", default="") %>
+    cpu_pct: <%= get_env(name="TATU_ALERT_CPU", default="90") %>
+    mem_pct: <%= get_env(name="TATU_ALERT_MEM", default="90") %>
+    every_secs: <%= get_env(name="TATU_ALERT_EVERY", default="60") %>
+
 # Worker Configuration
 workers:
   # specifies the worker mode. Options:

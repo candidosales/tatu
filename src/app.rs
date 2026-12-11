@@ -53,6 +53,10 @@ impl Hooks for App {
         Ok(router)
     }
 
+    async fn before_run(ctx: &AppContext) -> Result<()> {
+        crate::data::alerts::start(ctx)
+    }
+
     fn routes(ctx: &AppContext) -> AppRoutes {
         AppRoutes::with_default_routes() // controller routes below
             .add_route(controllers::hooks::routes())
