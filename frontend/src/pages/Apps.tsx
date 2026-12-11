@@ -97,7 +97,7 @@ function AppCard({ app }: { app: App }) {
       {app.deployments.length > 0 && (
         <div className="px-5 pb-4 flex gap-1.5 items-center text-xs text-muted">
           {app.deployments.slice(0, 10).map((d) => (
-            <Square key={d.id} status={d.status} />
+            <Square key={d.id} d={d} />
           ))}
         </div>
       )}

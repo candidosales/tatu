@@ -1,0 +1,36 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+@theme{--font-sans:system-ui,sans-serif;--font-mono:ui-monospace,'SF Mono',Menlo,monospace;
+--color-sand:#f4efe6;--color-ink:#2b2620;--color-muted:#8a7f70;--color-line:#e5dccd;--color-ok:#6b9a5b;--color-run:#c98a2b;--color-bad:#c25b45;--color-term:#1f1b16;--color-term-text:#d9cfbf}
+body{@apply bg-sand text-ink text-sm antialiased}
+.dot{@apply size-2.5 rounded-full shrink-0 inline-block}
+.sq{@apply size-3 rounded-sm inline-block cursor-pointer}
+.card{@apply rounded-2xl ring-1 ring-line bg-white/60}
+.btn{@apply px-5 py-2 rounded-full ring-1 ring-line text-ink}
+.bar{@apply w-2.5 rounded-sm cursor-pointer}
+.w .pop{@apply hidden}
+.w:hover .pop,.w.show .pop{@apply block}
+.w:hover .bar,.w.show .bar{@apply ring-2 ring-ink/30 ring-offset-1}
+</style></head><body><div class="max-w-3xl mx-auto py-10 px-6 space-y-3">
+<section class="card"><div class="p-5 flex items-center gap-3"><span class="dot bg-ok"></span><div><div class="font-medium text-base">meilisearch</div><div class="text-xs text-muted">meilisearch.vps-wings.org · main · live yesterday</div></div><button class="btn ml-auto">Deploy</button></div>
+<div class="px-5 pb-4 flex gap-1 items-end h-9">
+<span class="bar bg-ok" style="display:inline-block;width:10px;border-radius:3px;height:25px"></span>
+<span class="bar bg-ok" style="display:inline-block;width:10px;border-radius:3px;height:27px"></span>
+<span class="bar bg-bad" style="display:inline-block;width:10px;border-radius:3px;height:9px"></span>
+<span class="bar bg-bad" style="display:inline-block;width:10px;border-radius:3px;height:7px"></span>
+<span class="ml-3 text-xs text-muted self-center">~50s</span></div></section>
+<section class="card"><div class="p-5 flex items-center gap-3"><span class="dot bg-ok"></span><div><div class="font-medium text-base">robotnews-api</div><div class="text-xs text-muted">robotnews-api.vps-wings.org · main · live 2 minutes ago</div></div><button class="btn ml-auto">Deploy</button></div>
+<div class="px-5 pb-4 flex gap-1 items-end h-9">
+<span class="bar bg-ok" style="display:inline-block;width:10px;border-radius:3px;height:32px"></span>
+<span class="bar bg-ok" style="display:inline-block;width:10px;border-radius:3px;height:29px"></span>
+<span class="bar bg-ok" style="display:inline-block;width:10px;border-radius:3px;height:36px"></span>
+<span class="bar bg-ok" style="display:inline-block;width:10px;border-radius:3px;height:30px"></span>
+<span class="w show relative h-full flex items-end"><span class="bar bg-bad" style="display:inline-block;width:10px;border-radius:3px;height:11px"></span>
+<div class="pop absolute left-full ml-3 -bottom-2 w-60 rounded-xl bg-white ring-1 ring-line shadow-lg p-3 z-10">
+<div class="flex items-center gap-2"><span class="dot bg-bad"></span><b>#54</b><span class="text-bad">failed</span><span class="ml-auto text-xs text-muted">yesterday</span></div>
+<div class="mt-2 text-xs text-muted space-y-1"><div>push · <span class="font-mono text-ink">a1b2c3d</span></div><div>22s</div></div>
+<div class="mt-3 flex"><a class="text-xs underline underline-offset-4">log</a></div></div></span>
+<span class="bar bg-ok" style="display:inline-block;width:10px;border-radius:3px;height:30px"></span>
+<span class="bar bg-bad" style="display:inline-block;width:10px;border-radius:3px;height:9px"></span>
+<span class="ml-3 text-xs text-muted self-center">~1m</span></div></section></div></body></html>
