@@ -168,6 +168,15 @@ To upgrade, download the new release and run `./deploy/install.sh` again. It is 
 | `TATU_CADDYFILE` | `/srv/tatu/Caddyfile` | Caddyfile Tatu writes |
 | `TATU_ROOT_SOCKET` | `/run/tatu-root.sock` | Root helper socket |
 | `LOG_LEVEL` | `info` | Server log level |
+| `TATU_ALERT_TO` | `""` | Email for alerts; empty turns them off |
+| `TATU_ALERT_FROM` | — | Sender, on a domain verified with the provider |
+| `TATU_MAIL_PROVIDER` | `resend` | `resend` or `cloudflare` |
+| `TATU_MAIL_KEY` | — | Resend API key, or Cloudflare API token with email send permission |
+| `TATU_CF_ACCOUNT` | — | Cloudflare account id, with `cloudflare` |
+| `TATU_ALERT_CPU` / `TATU_ALERT_MEM` | `90` | Percent that, held for 5 checks, sends an alert |
+| `TATU_ALERT_EVERY` | `60` | Seconds between checks |
+
+Alerts mail once when something breaks and once when it recovers: CPU or memory over the limit, Docker or Caddy down, a full disk, a port open to the internet, an app with a crashed or stopped container, a failed deploy.
 
 ## CLI
 

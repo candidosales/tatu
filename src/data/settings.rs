@@ -29,6 +29,46 @@ pub struct Settings {
     /// GitHub's web host: clone URLs and the app's install page.
     #[serde(default = "github_web")]
     pub github_web: String,
+    /// Email alerts. Off while `to` is empty.
+    #[serde(default)]
+    pub alerts: Option<Alerts>,
+}
+
+/// The `alerts:` block: who gets mail, through which provider, and the limits.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Alerts {
+    pub to: Option<String>,
+    pub from: Option<String>,
+    #[serde(default)]
+    pub provider: MailProvider,
+    pub api_key: Option<String>,
+    /// Required with the `cloudflare` provider.
+    pub cloudflare_account: Option<String>,
+    /// The provider's API base. Only the E2E points it elsewhere.
+    pub api: Option<String>,
+    #[serde(default = "ninety")]
+    pub cpu_pct: f64,
+    #[serde(default = "ninety")]
+    pub mem_pct: f64,
+    /// Seconds between checks.
+    #[serde(default = "sixty")]
+    pub every_secs: u64,
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MailProvider {
+    #[default]
+    Resend,
+    Cloudflare,
+}
+
+const fn ninety() -> f64 {
+    90.0
+}
+
+const fn sixty() -> u64 {
+    60
 }
 
 fn github_api() -> String {

@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# End-to-end: email alerts. An app's container stops -> mail through Resend;
+# it starts again -> "resolved" mail; a pushed deploy fails -> mail through
+# Cloudflare. A stub stands in for both APIs. Needs git, docker, curl, jq,
+# openssl, python3. Writes e2e/artifacts/alerts-<timestamp>/ with the run log
+# and mails.jsonl, every request the stub received.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+WORK=$(mktemp -d)
+PORT=15152
+APP_PORT=18082
+MAIL_PORT=18983
+SLUG=e2e-alerts
+ART="$ROOT/e2e/artifacts/alerts-$(date +%Y%m%d-%H%M%S)"
+MAILS="$ART/mails.jsonl"
+mkdir -p "$ART"
+exec > >(tee "$ART/run.log") 2>&1
+
+export LOCO_ENV=development
+export PORT DATABASE_URL="sqlite://$WORK/tatu.sqlite?mode=rwc"
+export TATU_APPS_DIR="$WORK/apps" TATU_LOGS_DIR="$WORK/logs" TATU_ENV_DIR="$WORK/env"
+export TATU_KEYS_DIR="$WORK/keys" TATU_CADDYFILE="$WORK/Caddyfile" TATU_HOOKS_SITE=http://hooks.localhost
+export TATU_ALERT_TO=dev@tatu.test TATU_ALERT_FROM=tatu@tatu.test TATU_MAIL_KEY=e2e-key TATU_ALERT_EVERY=1
+BIN="$ROOT/target/debug/tatu-cli"
+
+cleanup() {
+  [[ -n "${SERVER_PID:-}" ]] && kill "$SERVER_PID" 2>/dev/null || true
+  [[ -n "${STUB_PID:-}" ]] && kill "$STUB_PID" 2>/dev/null || true
+  docker compose -p "$SLUG" --project-directory "$WORK/apps/$SLUG" down --rmi local -v >/dev/null 2>&1 || true
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+pass() { echo "PASS $*"; }
+fail() { echo "FAIL $*"; cat "$WORK/server.log" 2>/dev/null | tail -30; exit 1; }
+# mail_with <jq filter>: waits up to 30 s for a received mail matching the filter
+mail_with() {
+  for _ in $(seq 30); do
+    [[ -f $MAILS ]] && jq -e "select($1)" "$MAILS" >/dev/null 2>&1 && return 0
+    sleep 1
+  done
+  return 1
+}
+serve() { # serve <provider>
+  [[ -n "${SERVER_PID:-}" ]] && { kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null || true; }
+  TATU_MAIL_PROVIDER=$1 "$BIN" start >>"$WORK/server.log" 2>&1 &
+  SERVER_PID=$!
+  for _ in $(seq 30); do curl -sf "localhost:$PORT/_ping" >/dev/null && return 0; sleep 0.5; done
+  fail "server did not start"
+}
+
+echo "== build"
+(cd "$ROOT" && cargo build -q)
+
+echo "== fixture app"
+git init -q -b main "$WORK/src"
+git init -q --bare -b main "$WORK/repo.git"
+printf 'FROM mirror.gcr.io/library/nginx:alpine\nCOPY index.html /usr/share/nginx/html/index.html\n' > "$WORK/src/Dockerfile"
+printf 'services:\n  web:\n    build: .\n    ports: ["127.0.0.1:%s:80"]\n' "$APP_PORT" > "$WORK/src/compose.yaml"
+echo v1 > "$WORK/src/index.html"
+git -C "$WORK/src" add -A && git -C "$WORK/src" -c user.name=e2e -c user.email=e2e@tatu.test commit -qm v1
+git -C "$WORK/src" push -q "$WORK/repo.git" main
+"$BIN" db migrate >/dev/null
+SECRET=$("$BIN" task app:create slug:$SLUG repo:"$WORK/repo.git" branch:main | sed -n 's/^secret: //p')
+"$BIN" task deploy slug:$SLUG 2>/dev/null | grep -q ' success ' && pass "v1 deployed" || fail "v1 deploy"
+
+echo "== stub + server (resend)"
+python3 "$ROOT/e2e/mail_stub.py" "$MAIL_PORT" "$MAILS" &
+STUB_PID=$!
+export TATU_MAIL_API="http://127.0.0.1:$MAIL_PORT"
+TATU_MAIL_API="$TATU_MAIL_API/emails" serve resend
+sleep 3
+mail_with ".body.subject == \"[tatu] app $SLUG\"" && fail "alert while the app runs" || pass "no app alert while it runs"
+
+echo "== app stops -> alert"
+docker compose -p "$SLUG" stop >/dev/null 2>&1
+mail_with ".body.subject == \"[tatu] app $SLUG\"" && pass "stop alert mailed" || fail "no stop alert"
+jq -e "select(.body.subject == \"[tatu] app $SLUG\") | .path == \"/emails\" and .auth == \"Bearer e2e-key\" and .body.to == \"dev@tatu.test\" and .body.from == \"tatu@tatu.test\" and (.body.text | contains(\"web: exited\"))" "$MAILS" >/dev/null \
+  && pass "resend request: path, key, to, from, text" || fail "bad resend request: $(cat "$MAILS")"
+
+echo "== app starts -> resolved"
+docker compose -p "$SLUG" start >/dev/null 2>&1
+mail_with ".body.subject == \"[tatu] resolved: app $SLUG\"" && pass "resolved mailed" || fail "no resolved mail"
+[[ $(jq -s "map(select(.body.subject == \"[tatu] app $SLUG\")) | length" "$MAILS") == 1 ]] \
+  && pass "stop alert sent once" || fail "stop alert repeated"
+
+echo "== failed deploy -> alert (cloudflare)"
+TATU_MAIL_PROVIDER=cloudflare TATU_CF_ACCOUNT=acc-e2e serve cloudflare
+echo 'RUN exit 1' >> "$WORK/src/Dockerfile"
+git -C "$WORK/src" -c user.name=e2e -c user.email=e2e@tatu.test commit -qam broken
+git -C "$WORK/src" push -q "$WORK/repo.git" main
+BODY='{"ref":"refs/heads/main"}'
+SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$SECRET" | awk '{print $NF}')
+curl -sf -o /dev/null -X POST "localhost:$PORT/hooks/$SLUG" -H "X-GitHub-Event: push" \
+  -H "X-Hub-Signature-256: sha256=$SIG" -H 'Content-Type: application/json' --data-binary "$BODY" \
+  && pass "push accepted" || fail "push rejected"
+for _ in $(seq 4); do mail_with ".body.subject == \"[tatu] deploy failed: $SLUG\"" && break; done
+jq -e "select(.body.subject == \"[tatu] deploy failed: $SLUG\") | .path == \"/accounts/acc-e2e/email/sending/send\" and .auth == \"Bearer e2e-key\"" "$MAILS" >/dev/null \
+  && pass "deploy failure mailed through cloudflare" || fail "no cloudflare deploy mail: $(cat "$MAILS")"
+
+echo "ALL PASSED"
