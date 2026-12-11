@@ -22,7 +22,7 @@ export function Apps() {
   return (
     <div className="max-w-3xl mx-auto py-10 px-6">
       <header className="flex items-baseline mb-8">
-        <h1 className="font-serif text-3xl font-semibold">tatu</h1>
+        <h1 className="font-display tracking-tight text-3xl font-bold">tatu</h1>
         <Link to="/server" className="ml-auto text-muted text-xs hover:text-ink">
           {t.nav.server}
         </Link>

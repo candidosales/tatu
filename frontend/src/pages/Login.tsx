@@ -81,13 +81,15 @@ export function Login() {
     <div className="min-h-screen grid md:grid-cols-2">
       <div className="relative min-h-64 overflow-hidden flex items-end p-12">
         <img src={art} alt="" className="absolute inset-0 size-full object-cover object-top" />
-        <h1 className="relative font-serif text-7xl font-semibold">tatu</h1>
+        <h1 className="relative font-display tracking-tight text-7xl font-bold">tatu</h1>
       </div>
       <div className="flex items-center justify-center p-6">
         <form onSubmit={submit} className="w-80 space-y-3">
           {step.step === 'password' && (
             <>
-              <h2 className="font-serif text-2xl font-semibold mb-4">{t.login.title}</h2>
+              <h2 className="font-display tracking-tight text-2xl font-bold mb-4">
+                {t.login.title}
+              </h2>
               <Input
                 name="email"
                 type="email"
@@ -107,13 +109,17 @@ export function Login() {
           )}
           {step.step === 'code' && (
             <>
-              <h2 className="font-serif text-2xl font-semibold mb-4">{t.login.code}</h2>
+              <h2 className="font-display tracking-tight text-2xl font-bold mb-4">
+                {t.login.code}
+              </h2>
               {code}
             </>
           )}
           {step.step === 'enroll' && (
             <>
-              <h2 className="font-serif text-2xl font-semibold mb-4">{t.login.enroll}</h2>
+              <h2 className="font-display tracking-tight text-2xl font-bold mb-4">
+                {t.login.enroll}
+              </h2>
               <img
                 src={step.qr}
                 alt=""

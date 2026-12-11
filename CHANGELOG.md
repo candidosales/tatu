@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.6.9] - 2026-12-10
+
+### Changed
+
+- The panel uses Bricolage Grotesque for titles, Geist for text and Geist Mono for code and logs.
+
 ## [0.6.8] - 2026-12-10
 
 ### Changed

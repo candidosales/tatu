@@ -61,7 +61,7 @@ export function Server() {
         {t.nav.back}
       </Link>
       <div className="mt-3 flex items-baseline gap-4">
-        <h1 className="font-serif text-3xl font-semibold">{t.server.title}</h1>
+        <h1 className="font-display tracking-tight text-3xl font-bold">{t.server.title}</h1>
         <span className="text-xs text-muted">{s?.os}</span>
       </div>
       {rebooting && <Rebooting />}

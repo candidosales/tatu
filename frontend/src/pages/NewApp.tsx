@@ -55,7 +55,9 @@ export function NewApp() {
         <Manual>{other}</Manual>
       ) : (
         <>
-          <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">{t.newApp.title}</h1>
+          <h1 className="font-display tracking-tight text-3xl font-bold mt-3 mb-6">
+            {t.newApp.title}
+          </h1>
           <nav className="mb-6 flex gap-5 text-muted border-b border-line">
             {tab('github', 'GitHub')}
             {tab('gitlab', 'GitLab')}
@@ -234,7 +236,7 @@ function Manual({ children }: { children: React.ReactNode }) {
   if (created) return <Connect app={created} />
   return (
     <>
-      <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">{t.newApp.title}</h1>
+      <h1 className="font-display tracking-tight text-3xl font-bold mt-3 mb-6">{t.newApp.title}</h1>
       <form onSubmit={submit} className="space-y-4">
         <label className={label}>
           {t.newApp.name}
@@ -272,7 +274,9 @@ function Manual({ children }: { children: React.ReactNode }) {
 function Connect({ app }: { app: App }) {
   return (
     <>
-      <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">{t.newApp.connectTitle}</h1>
+      <h1 className="font-display tracking-tight text-3xl font-bold mt-3 mb-6">
+        {t.newApp.connectTitle}
+      </h1>
       <div className="space-y-4">
         <DeployKeyForm app={app} />
         <WebhookForm app={app} secret={app.webhook_secret} />

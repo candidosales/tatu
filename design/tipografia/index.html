@@ -1,0 +1,86 @@
+<!doctype html><html lang="pt-BR"><head><meta charset=utf-8><title>Tipografia</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Geist:wght@400;500;600&family=Geist+Mono&family=Martian+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono&family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap">
+<style>
+  body{background:#e5dccd;color:#2b2620}
+  .frame{background:#f4efe6;font-family:var(--sans);font-size:14px;-webkit-font-smoothing:antialiased;border-bottom:8px solid #e5dccd;position:relative}
+  .frame .t{font-family:var(--title);font-weight:var(--tw);font-variation-settings:var(--tv,normal);letter-spacing:var(--tls,0)}
+  .frame code,.frame .m{font-family:var(--mono);font-variation-settings:var(--mv,normal)}
+  .frame .s{font-variation-settings:var(--sv,normal)}
+  .tag{position:absolute;top:10px;left:12px;font:11px system-ui;color:#b3a794}
+  #atual{--title:'Fraunces',serif;--tw:600;--sans:system-ui,sans-serif;--mono:ui-monospace,'SF Mono',Menlo,monospace}
+  #a{--title:'Bricolage Grotesque',sans-serif;--tw:700;--tls:-0.02em;--sans:'Geist',sans-serif;--mono:'Geist Mono',monospace}
+  #b{--title:'Martian Mono',monospace;--tw:700;--tls:-0.04em;--sans:'IBM Plex Sans',sans-serif;--mono:'IBM Plex Mono',monospace}
+  #c{--title:'Recursive',sans-serif;--tw:800;--tv:'CASL' 1,'MONO' 0;--sans:'Recursive',sans-serif;--sv:'CASL' 0,'MONO' 0;--mono:'Recursive',monospace;--mv:'MONO' 1,'CASL' 0}
+</style></head><body>
+
+<template id="screen">
+  <div class="tag"></div>
+  <div class="s max-w-3xl mx-auto px-6 pt-16 pb-10">
+    <div class="text-center mb-14"><div class="t text-7xl">tatu</div></div>
+
+    <header class="flex items-baseline mb-8">
+      <h1 class="t text-3xl">tatu</h1>
+      <span class="ml-auto text-[#8a7f70] text-xs">servidor</span>
+      <span class="ml-4 text-[#8a7f70] text-xs">conta</span>
+      <span class="ml-4 text-[#8a7f70] text-xs">sair</span>
+    </header>
+
+    <section class="mb-6 rounded-2xl bg-white ring-1 ring-[#efc9bd] overflow-hidden">
+      <div class="px-5 py-3 flex items-center gap-3 bg-[#fbeee9]">
+        <span class="size-2.5 rounded-full bg-[#c25b45]"></span>
+        <span class="font-medium">1 aviso no servidor</span>
+        <span class="ml-auto rounded-full ring-1 ring-[#d8cdbb] px-3 py-1.5 text-xs">verificar de novo</span>
+      </div>
+      <div class="p-5 flex gap-3">
+        <span class="text-[#c25b45]">!</span>
+        <div class="flex-1 min-w-0">
+          <div>Porta 5432 aberta para a internet</div>
+          <div class="text-xs text-[#8a7f70] mt-0.5">Qualquer um pode tentar se conectar ao banco.</div>
+          <code class="mt-2 block text-xs bg-[#1f1b16] text-[#d9cfbf] rounded-lg px-3 py-2">ufw delete allow 5432</code>
+        </div>
+      </div>
+    </section>
+
+    <div class="space-y-3">
+      <section class="rounded-2xl ring-1 ring-[#e5dccd] bg-white shadow-sm">
+        <div class="p-5 flex items-center gap-3">
+          <span class="size-2.5 rounded-full bg-[#c98a2b]"></span>
+          <div><div class="font-medium text-base">blog</div><div class="text-xs text-[#8a7f70]">blog.trinhub.com · main · publicando…</div></div>
+          <span class="ml-auto rounded-full bg-[#2b2620] text-[#f4efe6] px-5 py-2.5 opacity-50">Deploy</span>
+        </div>
+        <pre class="m mx-5 mb-4 text-xs leading-5 p-4 rounded-xl bg-[#1f1b16] text-[#d9cfbf]"><code>#7 [web 3/5] RUN cargo build --release
+#7 41.2   Compiling tatu v0.6.8
+#9 exporting to image  0.8s done
+ Container blog-web-1  Started</code></pre>
+        <div class="px-5 pb-4 flex gap-1.5"><i class="size-3 rounded-sm bg-[#c98a2b]"></i><i class="size-3 rounded-sm bg-[#6b9a5b]"></i><i class="size-3 rounded-sm bg-[#6b9a5b]"></i><i class="size-3 rounded-sm bg-[#c25b45]"></i><i class="size-3 rounded-sm bg-[#6b9a5b]"></i></div>
+      </section>
+      <section class="rounded-2xl ring-1 ring-[#e5dccd] bg-white/60">
+        <div class="p-5 flex items-center gap-3">
+          <span class="size-2.5 rounded-full bg-[#6b9a5b]"></span>
+          <div><div class="font-medium text-base">api-pagamentos</div><div class="text-xs text-[#8a7f70]">api.trinhub.com · main · no ar há 2 h</div></div>
+          <span class="ml-auto rounded-full ring-1 ring-[#d8cdbb] px-5 py-2.5">Deploy</span>
+        </div>
+      </section>
+      <div class="text-center rounded-2xl border border-dashed border-[#d8cdbb] p-4 text-[#8a7f70]">+ novo app</div>
+    </div>
+
+    <div class="mt-6 text-xs text-[#8a7f70] flex items-center gap-2">
+      <span class="size-2 rounded-full bg-[#6b9a5b]"></span>
+      servidor ok · disco 41% · memória 1,2 GB de 4 GB · <span class="m">ssh :22</span>
+    </div>
+  </div>
+</template>
+
+<div class="frame" id="atual" data-tag="Atual · Fraunces + system-ui"></div>
+<div class="frame" id="a" data-tag="A · Bricolage Grotesque + Geist"></div>
+<div class="frame" id="b" data-tag="B · Martian Mono + IBM Plex Sans"></div>
+<div class="frame" id="c" data-tag="C · Recursive (casual no título, linear no texto, mono no código)"></div>
+
+<script>
+  for (const f of document.querySelectorAll('.frame')) {
+    f.append(document.getElementById('screen').content.cloneNode(true))
+    f.querySelector('.tag').textContent = f.dataset.tag
+  }
+</script>
+</body></html>

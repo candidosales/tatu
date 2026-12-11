@@ -100,7 +100,7 @@ export function AppPage() {
         {t.nav.back}
       </Link>
       <div className="mt-3 flex items-center gap-4">
-        <h1 className="font-serif text-3xl font-semibold">{slug}</h1>
+        <h1 className="font-display tracking-tight text-3xl font-bold">{slug}</h1>
         <span className="text-xs text-muted">
           {[app?.domain, app?.branch].filter(Boolean).join(' · ')}
         </span>

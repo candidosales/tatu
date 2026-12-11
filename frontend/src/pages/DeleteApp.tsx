@@ -36,7 +36,9 @@ export function DeleteApp() {
       <Link to="/apps/$slug" params={{ slug }} className="text-xs text-muted hover:text-ink">
         ← {slug}
       </Link>
-      <h1 className="font-serif text-3xl font-semibold mt-3 mb-6">{t.remove.title(slug)}</h1>
+      <h1 className="font-display tracking-tight text-3xl font-bold mt-3 mb-6">
+        {t.remove.title(slug)}
+      </h1>
       {!app ? null : deploy && isActive(deploy.status) ? (
         <section className="rounded-2xl bg-white ring-2 ring-run px-6 py-5 flex items-center gap-4">
           <span className="flex-1">{t.remove.deploying}</span>

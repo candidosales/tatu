@@ -44,7 +44,7 @@ export function Account() {
       <Link to="/" className="text-xs text-muted hover:text-ink">
         {t.nav.back}
       </Link>
-      <h1 className="font-serif text-3xl font-semibold mt-3">{t.account.title}</h1>
+      <h1 className="font-display tracking-tight text-3xl font-bold mt-3">{t.account.title}</h1>
       <p className="mt-2 text-xs text-muted">{data?.email}</p>
       {data && masked && (
         <section className="mt-8 rounded-2xl bg-white ring-1 ring-line p-6">
