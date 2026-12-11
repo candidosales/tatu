@@ -1,6 +1,6 @@
 ---
 name: tatu-release
-description: Cut a Tatu release (vX.Y.Z) and roll it out to the production server, from version bump and CHANGELOG through the tag-triggered GitHub build to the idempotent install on the server. Use this whenever the user says release, ship, publish a version, tag, bump the version, cut v0.x, "manda pra produção" or upgrade the server to the latest Tatu, even when they only ask for part of it (only the tag, only the server upgrade).
+description: "Use this skill whenever the user wants to put out a new version of Tatu, the self-hosted Rust deploy panel, or any step of that pipeline: choosing the next SemVer, moving CHANGELOG \"Unreleased\" entries into a version, bumping Cargo.toml, committing and pushing a vX.Y.Z tag, waiting on the release.yaml GitHub workflow, or installing the new tarball on the production panel server. It also applies to bare requests in the Tatu repo such as \"bump to 0.8.0\", \"create tag v0.6.9\", \"wait for the release build\" or \"manda pra produção\", even when the user names only one step. Do not use it for other projects' releases or release notes (Expo/mobile apps, other repos), for deploying or migrating apps *through* Tatu, for OS package upgrades, or for running e2e tests or reading or explaining install.sh when nothing is being released."
 ---
 
 # Release Tatu
