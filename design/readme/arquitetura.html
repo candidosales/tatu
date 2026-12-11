@@ -3,7 +3,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #f4efe6; --card: #fbf8f2; --sub: #f1ebe0; --ink: #2b2620; --muted: #8a7f70; --line: #d8cdbb; --dot: #e3d9c8;
@@ -16,14 +16,14 @@
     --apps: #8cc078; --apps-bg: #1f2a1c; --root: #b293de; --root-bg: #261f30; --src: #a39886;
   }
   * { box-sizing: border-box; margin: 0; }
-  body { width: 1440px; height: 860px; background: var(--bg); color: var(--ink); font: 13px/1.35 Inter, sans-serif;
+  body { width: 1440px; height: 860px; background: var(--bg); color: var(--ink); font: 13px/1.35 Geist, sans-serif;
     background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 16px 16px; position: relative; overflow: hidden; }
-  .mono { font-family: 'JetBrains Mono', monospace; }
+  .mono { font-family: 'Geist Mono', monospace; }
   .abs { position: absolute; }
   .frame { left: 20px; top: 20px; right: 20px; bottom: 20px; border: 1px solid var(--line); background: var(--bg); }
   .head { left: 20px; right: 20px; top: 20px; height: 72px; border-bottom: 1px solid var(--line); display: flex; align-items: center; padding: 0 24px; gap: 14px; }
   .head img { width: 40px; height: 40px; border-radius: 10px; }
-  .word { font: 600 30px Fraunces, serif; }
+  .word { font: 600 30px 'Bricolage Grotesque', sans-serif; }
   .tag { color: var(--muted); font-size: 15px; padding-left: 14px; border-left: 1px solid var(--line); }
   .fig { margin-left: auto; display: flex; gap: 14px; align-items: center; letter-spacing: .12em; font-size: 12px; color: var(--muted); }
   .fig b { border: 1px solid var(--line); padding: 5px 10px; color: var(--ink); font-weight: 500; background: var(--card); }
@@ -32,26 +32,26 @@
   .box h3 { font-size: 15px; font-weight: 600; }
   .box p { color: var(--muted); margin-top: 3px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .chip { font: 11.5px 'JetBrains Mono', monospace; border: 1px solid var(--line); background: var(--sub); border-radius: 5px; padding: 3px 7px; white-space: nowrap; }
-  .foot { font: 11.5px 'JetBrains Mono', monospace; color: var(--muted); border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 8px; display: flex; justify-content: space-between; }
+  .chip { font: 11.5px 'Geist Mono', monospace; border: 1px solid var(--line); background: var(--sub); border-radius: 5px; padding: 3px 7px; white-space: nowrap; }
+  .foot { font: 11.5px 'Geist Mono', monospace; color: var(--muted); border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 8px; display: flex; justify-content: space-between; }
   .group { border-radius: 12px; border: 1.5px solid var(--c); background: var(--cb); }
   .group > .title { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--c); }
   .group > .title h2 { font-size: 16px; font-weight: 600; }
-  .num { font: 500 13px 'JetBrains Mono', monospace; color: var(--c); border: 1px solid var(--c); border-radius: 5px; padding: 2px 6px; background: var(--card); }
-  .path { margin-left: auto; font: 12px 'JetBrains Mono', monospace; color: var(--src); border: 1px solid var(--line); border-radius: 5px; padding: 2px 7px; background: var(--card); }
+  .num { font: 500 13px 'Geist Mono', monospace; color: var(--c); border: 1px solid var(--c); border-radius: 5px; padding: 2px 6px; background: var(--card); }
+  .path { margin-left: auto; font: 12px 'Geist Mono', monospace; color: var(--src); border: 1px solid var(--line); border-radius: 5px; padding: 2px 7px; background: var(--card); }
   .inner { position: absolute; left: 14px; right: 14px; }
   .inner .box { padding: 11px 14px; }
   .row { display: flex; justify-content: space-between; align-items: baseline; }
-  .row .file { font: 11.5px 'JetBrains Mono', monospace; color: var(--src); }
-  .label { font: 11px 'JetBrains Mono', monospace; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; position: absolute; white-space: nowrap; }
+  .row .file { font: 11.5px 'Geist Mono', monospace; color: var(--src); }
+  .label { font: 11px 'Geist Mono', monospace; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; position: absolute; white-space: nowrap; }
   .sect { font-size: 11px; letter-spacing: .14em; color: var(--muted); margin: 2px 0 8px; }
-  .route { display: flex; justify-content: space-between; font: 12px 'JetBrains Mono', monospace; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; margin-bottom: 6px; }
+  .route { display: flex; justify-content: space-between; font: 12px 'Geist Mono', monospace; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; margin-bottom: 6px; }
   .route span:last-child { color: var(--muted); }
   .steps { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 8px; }
-  .step { display: flex; gap: 10px; align-items: center; font: 12px 'JetBrains Mono', monospace; background: var(--sub); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+  .step { display: flex; gap: 10px; align-items: center; font: 12px 'Geist Mono', monospace; background: var(--sub); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
   .step i { font-style: normal; color: var(--core); width: 14px; }
-  .step span:last-child { margin-left: auto; color: var(--muted); font-family: Inter, sans-serif; font-size: 11.5px; }
-  .legend { left: 20px; right: 20px; bottom: 20px; height: 48px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 22px; padding: 0 24px; font: 12px 'JetBrains Mono', monospace; color: var(--muted); }
+  .step span:last-child { margin-left: auto; color: var(--muted); font-family: Geist, sans-serif; font-size: 11.5px; }
+  .legend { left: 20px; right: 20px; bottom: 20px; height: 48px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 22px; padding: 0 24px; font: 12px 'Geist Mono', monospace; color: var(--muted); }
   .legend .sq { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
   .legend .right { margin-left: auto; letter-spacing: .1em; }
   svg { position: absolute; inset: 0; pointer-events: none; }
@@ -151,7 +151,7 @@
   <div class="inner" style="top:516px">
     <div class="box" style="display:flex;gap:12px;align-items:center">
       <div style="flex:1"><div class="row"><h3><span class="num" style="--c:var(--core);font-size:11px">06</span> MCP</h3><span class="file">mcp.rs</span></div>
-      <p style="font-family:'JetBrains Mono',monospace;font-size:11.5px">list_apps · deploy · logs</p></div>
+      <p style="font-family:'Geist Mono',monospace;font-size:11.5px">list_apps · deploy · logs</p></div>
       <div style="border-left:1px solid var(--line);padding-left:12px"><h3 style="font-size:14px">SQLite</h3><p style="font-size:11.5px">apps · deploys</p></div>
     </div>
   </div>
