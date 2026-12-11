@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # End-to-end: email alerts. An app's container stops -> mail through Resend;
 # it starts again -> "resolved" mail; a pushed deploy fails -> mail through
-# Cloudflare. A stub stands in for both APIs. Needs git, docker, curl, jq,
+# Cloudflare; the panel API changes the recipient, sends a test, and turns a
+# rule off. A stub stands in for both APIs. Needs git, docker, curl, jq,
 # openssl, python3. Writes e2e/artifacts/alerts-<timestamp>/ with the run log
 # and mails.jsonl, every request the stub received.
 set -euo pipefail
@@ -98,5 +99,29 @@ curl -sf -o /dev/null -X POST "localhost:$PORT/hooks/$SLUG" -H "X-GitHub-Event: 
 for _ in $(seq 4); do mail_with ".body.subject == \"[tatu] deploy failed: $SLUG\"" && break; done
 jq -e "select(.body.subject == \"[tatu] deploy failed: $SLUG\") | .path == \"/accounts/acc-e2e/email/sending/send\" and .auth == \"Bearer e2e-key\"" "$MAILS" >/dev/null \
   && pass "deploy failure mailed through cloudflare" || fail "no cloudflare deploy mail: $(cat "$MAILS")"
+
+echo "== panel API"
+PW=e2e-alerts-pass-123
+"$BIN" task user:create email:e2e@tatu.test name:e2e password:"$PW" >/dev/null
+JAR="$WORK/cookies"
+. "$ROOT/e2e/signin.sh"
+[[ $(signin "$JAR" "localhost:$PORT" e2e@tatu.test "$PW") == 204 ]] && pass "signed in" || fail "sign in"
+api() { curl -s -b "$JAR" -c "$JAR" -X "$1" "localhost:$PORT$2" -H 'Content-Type: application/json' "${@:3}"; }
+api GET /api/alerts > "$ART/alerts-before.json"
+jq -e '.recipient == "dev@tatu.test" and .provider == "cloudflare" and .key_hint == "-key" and (.rules | length) == 7' "$ART/alerts-before.json" >/dev/null \
+  && pass "GET shows env settings" || fail "bad GET: $(cat "$ART/alerts-before.json")"
+grep -q e2e-key "$ART/alerts-before.json" && fail "API key leaked" || pass "API key not in response"
+api PUT /api/alerts -d '{"recipient":"nope"}' | grep -q alerts.bad_email && pass "bad email refused" || fail "bad email accepted"
+api PUT /api/alerts -d '{"recipient":"ops@tatu.test","off":["apps"]}' > "$ART/alerts-after.json"
+jq -e '.recipient == "ops@tatu.test" and .key_hint == "-key" and (.rules[] | select(.key == "apps") | .on == false)' "$ART/alerts-after.json" >/dev/null \
+  && pass "PUT saves recipient, keeps key, turns apps off" || fail "bad PUT: $(cat "$ART/alerts-after.json")"
+[[ $(api POST /api/alerts/test -o /dev/null -w '%{http_code}') == 204 ]] && pass "test endpoint 204" || fail "test endpoint"
+mail_with '.body.subject == "[tatu] test" and .body.to == "ops@tatu.test"' && pass "test mail to new recipient" || fail "no test mail"
+docker compose -p "$SLUG" stop >/dev/null 2>&1
+sleep 8
+[[ $(jq -s "map(select(.body.subject == \"[tatu] app $SLUG\")) | length" "$MAILS") == 1 ]] \
+  && pass "apps rule off: no mail on stop" || fail "mailed with apps off"
+jq -e '.rules[] | select(.key == "apps") | .firing == ["'$SLUG'"]' <(api GET /api/alerts) >/dev/null \
+  && pass "panel still shows the app down" || fail "panel misses the app"
 
 echo "ALL PASSED"

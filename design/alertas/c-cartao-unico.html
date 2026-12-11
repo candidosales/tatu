@@ -1,0 +1,48 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style type="text/tailwindcss">
+@theme{--font-sans:system-ui,sans-serif;--font-serif:Fraunces,serif;--font-mono:ui-monospace,'SF Mono',Menlo,monospace;
+--color-sand:#f4efe6;--color-ink:#2b2620;--color-muted:#8a7f70;--color-line:#e5dccd;--color-ok:#6b9a5b;--color-run:#c98a2b;--color-bad:#c25b45}
+body{@apply bg-sand text-ink text-sm antialiased}
+.ok{@apply size-5 rounded-full bg-ok text-white grid place-items-center text-[11px] shrink-0}
+.warn{@apply size-5 rounded-full ring-2 ring-run text-run grid place-items-center text-[11px] font-bold shrink-0}
+.bad{@apply size-5 rounded-full bg-bad text-white grid place-items-center text-[11px] font-bold shrink-0}
+.off{@apply size-5 rounded-full ring-2 ring-line shrink-0}
+.h2{@apply text-xs font-medium text-muted uppercase tracking-wider}
+.btn{@apply h-8 px-3 rounded-lg ring-1 ring-line bg-white text-xs}
+.pri{@apply h-8 px-3 rounded-lg bg-ink text-sand text-xs font-medium}
+.row{@apply px-5 py-3.5 flex items-center gap-3}
+.in{@apply h-9 w-full rounded-lg ring-1 ring-line bg-white px-3 text-sm outline-none focus:ring-ink}
+.lbl{@apply text-xs text-muted mb-1 block}
+.seg{@apply inline-flex rounded-lg ring-1 ring-line bg-sand p-0.5 text-xs}
+.seg span{@apply px-3 py-1.5 rounded-md}
+.seg .on{@apply bg-white ring-1 ring-line font-medium}
+.tog{@apply w-8 h-5 rounded-full bg-ok relative shrink-0}
+.tog::after{content:'';@apply absolute right-0.5 top-0.5 size-4 rounded-full bg-white}
+.tog.no{@apply bg-line}
+.tog.no::after{@apply left-0.5 right-auto}
+</style></head><body>
+<div class="max-w-xl mx-auto py-10 px-6"><a class="text-xs text-muted">← servidor</a>
+<h1 class="mt-3 font-serif text-3xl font-semibold">Alertas</h1>
+<div class="mt-6 rounded-2xl bg-white ring-1 ring-line overflow-hidden">
+  <div class="px-5 py-4 bg-bad/10 flex items-center gap-3 border-b border-line"><span class="bad">!</span><div><div class="font-medium">loja parou</div><div class="text-xs text-muted">e-mail enviado há 3 min</div></div></div>
+  <div class="p-5 space-y-4">
+    <label class="block"><span class="lbl">Avisar</span><input class="in text-base !h-11" value="dev@acme.com"></label>
+    <div class="flex items-center gap-3"><span class="lbl !mb-0">via</span><div class="seg"><span class="on">Resend</span><span>Cloudflare</span></div></div>
+    <div class="grid grid-cols-2 gap-3">
+      <label><span class="lbl">De</span><input class="in" value="tatu@acme.com"></label>
+      <label><span class="lbl">Chave da API</span><input class="in font-mono" value="re_•••••3fA9"></label>
+    </div>
+    <details class="rounded-xl ring-1 ring-line" open>
+      <summary class="px-4 py-3 cursor-pointer text-xs text-muted">Limites · CPU 90% · memória 90% · 5 min</summary>
+      <div class="px-4 pb-4 space-y-3">
+        <div class="flex items-center gap-3"><span class="w-20">CPU</span><input type="range" value="90" class="flex-1 accent-[#2b2620]"><span class="w-14 text-right font-mono">90%</span></div>
+        <div class="flex items-center gap-3"><span class="w-20">Memória</span><input type="range" value="90" class="flex-1 accent-[#2b2620]"><span class="w-14 text-right font-mono">90%</span></div>
+        <div class="flex items-center gap-3"><span class="w-20">Por</span><input type="range" value="25" class="flex-1 accent-[#2b2620]"><span class="w-14 text-right font-mono">5 min</span></div>
+      </div>
+    </details>
+  </div>
+  <div class="px-5 py-3 border-t border-line flex gap-2 bg-sand/40"><button class="btn">Enviar teste</button><button class="pri ml-auto">Salvar</button></div>
+</div>
+</div></body></html>

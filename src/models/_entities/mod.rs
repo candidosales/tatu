@@ -2,6 +2,7 @@
 
 pub mod prelude;
 
+pub mod alerts;
 pub mod apps;
 pub mod deployments;
 pub mod github;
