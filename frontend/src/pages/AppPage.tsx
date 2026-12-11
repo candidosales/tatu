@@ -141,10 +141,10 @@ export function AppPage() {
         >
           {t.app.tabs.terminal}
         </Link>
-        <Link to="/apps/$slug/variaveis" params={{ slug }} className={tab} activeProps={on}>
+        <Link to="/apps/$slug/variables" params={{ slug }} className={tab} activeProps={on}>
           {t.app.tabs.env}
         </Link>
-        <Link to="/apps/$slug/dominio" params={{ slug }} className={tab} activeProps={on}>
+        <Link to="/apps/$slug/domain" params={{ slug }} className={tab} activeProps={on}>
           {t.app.tabs.domain}
         </Link>
         <Link to="/apps/$slug/github" params={{ slug }} className={tab} activeProps={on}>
@@ -156,7 +156,7 @@ export function AppPage() {
       </div>
       <div className="mt-16 pt-4 border-t border-line flex">
         <Link
-          to="/apps/$slug/apagar"
+          to="/apps/$slug/delete"
           params={{ slug }}
           className="ml-auto text-xs text-bad underline underline-offset-4"
         >

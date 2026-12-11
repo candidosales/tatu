@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # End-to-end: a coding agent drives Tatu over MCP. curl speaks streamable HTTP to
-# /mcp with the token from /conta: lists tools, deploys a local test repo, follows
+# /mcp with the token from /account: lists tools, deploys a local test repo, follows
 # the build log until the container answers, reads its output, and checks that a
 # missing or rotated token gets 401. No tool touches .env.
 # Needs git, docker, agent-browser, jq, python3.
@@ -68,17 +68,17 @@ cd "$ROOT"
 SERVER_PID=$!
 for _ in $(seq 60); do curl -sf "$URL/_ping" >/dev/null && break; sleep 0.5; done
 
-echo "== token from /conta"
+echo "== token from /account"
 agent-browser open "$URL/login" >/dev/null
 agent-browser set viewport 1280 1000 >/dev/null
 agent-browser eval "localStorage.setItem('lang', 'pt')" >/dev/null
 . "$ROOT/e2e/signin.sh"
 browser_signin "$URL" e2e@tatu.test mcp-pass-123
-agent-browser open "$URL/conta" >/dev/null
+agent-browser open "$URL/account" >/dev/null
 agent-browser wait --text 'mcpServers' >/dev/null
-agent-browser screenshot "$ART/conta.png" >/dev/null
+agent-browser screenshot "$ART/account.png" >/dev/null
 KEY=$(agent-browser eval "fetch('/api/session').then((r) => r.json()).then((s) => s.api_key)" | tr -d '"')
-[[ $KEY == lo-* ]] && pass "token shown on /conta" || fail "token: $KEY"
+[[ $KEY == lo-* ]] && pass "token shown on /account" || fail "token: $KEY"
 agent-browser get text body | grep -q "$KEY" && fail "full token on screen" || pass "token masked on screen"
 
 echo "== auth"

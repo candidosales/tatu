@@ -29,22 +29,22 @@ const app = createRoute({
 const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: '/', component: Apps }),
   createRoute({ getParentRoute: () => root, path: '/login', component: Login }),
-  createRoute({ getParentRoute: () => root, path: '/novo', component: NewApp }),
-  createRoute({ getParentRoute: () => root, path: '/servidor', component: Server }),
-  createRoute({ getParentRoute: () => root, path: '/conta', component: Account }),
-  createRoute({ getParentRoute: () => root, path: '/apps/$slug/apagar', component: DeleteApp }),
+  createRoute({ getParentRoute: () => root, path: '/new', component: NewApp }),
+  createRoute({ getParentRoute: () => root, path: '/server', component: Server }),
+  createRoute({ getParentRoute: () => root, path: '/account', component: Account }),
+  createRoute({ getParentRoute: () => root, path: '/apps/$slug/delete', component: DeleteApp }),
   app.addChildren([
     createRoute({ getParentRoute: () => app, path: '/', component: Deploys }),
     createRoute({ getParentRoute: () => app, path: '/logs', component: Logs }),
     createRoute({ getParentRoute: () => app, path: '/terminal', component: Terminal }),
     createRoute({
       getParentRoute: () => app,
-      path: '/variaveis',
+      path: '/variables',
       component: Env,
     }),
     createRoute({
       getParentRoute: () => app,
-      path: '/dominio',
+      path: '/domain',
       component: Domain,
     }),
     createRoute({

@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed
+
+- Panel routes are English: `/new`, `/server`, `/account`, `/apps/{slug}/variables`, `/apps/{slug}/domain`, `/apps/{slug}/delete`. Old Portuguese links no longer open.
+
 ## [0.6.7] - 2026-12-10
 
 ### Added

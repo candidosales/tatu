@@ -102,8 +102,8 @@ STATE=$(sed -E 's/.*[?&]state=([^&]+).*/\1/' <<<"$AUTH")
   && pass "authorize url" || fail "authorize url: $AUTH"
 [[ $(code GET "/api/gitlab/callback?code=good-code&state=forged") == 400 ]] && pass "wrong state -> 400" || fail "wrong state accepted"
 [[ $(code GET "/api/gitlab/callback?code=bad-code&state=$STATE") == 400 ]] && pass "refused code -> 400" || fail "refused code accepted"
-[[ $(curl -s -o /dev/null -w '%{redirect_url}' -b "$JAR" "localhost:$PORT/api/gitlab/callback?code=good-code&state=$STATE") == "http://localhost:$PORT/novo?git=gitlab" ]] \
-  && pass "callback -> /novo?git=gitlab" || fail "callback did not redirect"
+[[ $(curl -s -o /dev/null -w '%{redirect_url}' -b "$JAR" "localhost:$PORT/api/gitlab/callback?code=good-code&state=$STATE") == "http://localhost:$PORT/new?git=gitlab" ]] \
+  && pass "callback -> /new?git=gitlab" || fail "callback did not redirect"
 [[ $(api GET /api/gitlab | jq -c .) == "{\"connected\":true,\"username\":\"e2e\",\"base_url\":\"$GLB\"}" ]] && pass "connected as @e2e" || fail "not connected: $(api GET /api/gitlab)"
 [[ $(code GET "/api/gitlab/callback?code=good-code&state=$STATE") == 400 ]] && pass "state used once" || fail "state replayed"
 grep -q "csec-e2e\|glrt_" <<<"$(api GET /api/gitlab)$(api GET /api/apps)" && fail "secret leaked" || pass "secret and tokens not served"

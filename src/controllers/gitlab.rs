@@ -85,7 +85,7 @@ async fn callback(
     let t = gitlab::exchange(&g, &q.code).await?;
     let user = gitlab::username(&g.base_url, &t.access).await?;
     g.save_tokens(&ctx.db, t, Some(user)).await?;
-    Ok(Redirect::to("/novo?git=gitlab").into_response())
+    Ok(Redirect::to("/new?git=gitlab").into_response())
 }
 
 #[debug_handler]

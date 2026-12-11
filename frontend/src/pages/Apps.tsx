@@ -23,10 +23,10 @@ export function Apps() {
     <div className="max-w-3xl mx-auto py-10 px-6">
       <header className="flex items-baseline mb-8">
         <h1 className="font-serif text-3xl font-semibold">tatu</h1>
-        <Link to="/servidor" className="ml-auto text-muted text-xs hover:text-ink">
+        <Link to="/server" className="ml-auto text-muted text-xs hover:text-ink">
           {t.nav.server}
         </Link>
-        <Link to="/conta" className="ml-4 text-muted text-xs hover:text-ink">
+        <Link to="/account" className="ml-4 text-muted text-xs hover:text-ink">
           {t.nav.account}
         </Link>
         <button onClick={signOut} className="ml-4 text-muted text-xs cursor-pointer hover:text-ink">
@@ -39,7 +39,7 @@ export function Apps() {
           <AppCard key={app.slug} app={app} />
         ))}
         <Link
-          to="/novo"
+          to="/new"
           className="block text-center rounded-2xl border border-dashed border-[#d8cdbb] p-4 text-muted hover:text-ink"
         >
           {t.apps.newApp}

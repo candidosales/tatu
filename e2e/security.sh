@@ -222,7 +222,7 @@ agent-browser wait 'input[name=code]' >/dev/null || fail "no code step: $(agent-
 sleep $((31 - $(date +%s) % 30)) # the API sign-in spent this window's code
 agent-browser fill 'input[name=code]' "$(python3 "$ROOT/e2e/totp.py" "$(cat "$JAR.secret")")" >/dev/null
 agent-browser wait --fn "location.pathname === '/'" >/dev/null || fail "browser sign in: $(agent-browser get url) $(agent-browser get text body)"
-agent-browser open "$URL/servidor" >/dev/null
+agent-browser open "$URL/server" >/dev/null
 agent-browser wait --fn "document.querySelectorAll('h2').length === 2" >/dev/null || fail "server page: $(agent-browser get text body)"
 [[ $(agent-browser eval "[...document.querySelectorAll('h2')].map((h) => h.textContent).join(',')" | tr -d '"') == Security,Integrations ]] \
   && pass "two sections: Security, Integrations" || fail "sections: $(agent-browser get text body)"

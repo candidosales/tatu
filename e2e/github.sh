@@ -125,7 +125,7 @@ grep -q "BEGIN RSA PRIVATE KEY" <<<"$(api GET /api/github)$(api GET /api/apps)" 
 
 echo "== install it"
 [[ $(code GET '/api/github/installed?installation_id=8') == 400 ]] && pass "foreign installation -> 400" || fail "foreign installation accepted"
-[[ $(location '/api/github/installed?installation_id=7') == "http://localhost:$PORT/novo" ]] && pass "installed -> /novo" || fail "installed did not redirect"
+[[ $(location '/api/github/installed?installation_id=7') == "http://localhost:$PORT/new" ]] && pass "installed -> /new" || fail "installed did not redirect"
 [[ $(api GET /api/github | jq -c .) == "{\"connected\":true,\"manage_url\":\"http://127.0.0.1:$GH_PORT/apps/tatu-e2e/installations/new\",\"account\":\"e2e\",\"repos\":2}" ]] \
   && pass "connected, account e2e with 2 repos" || fail "not connected: $(api GET /api/github)"
 [[ $(api GET /api/github/repos | jq -r '[.[].full_name] | join(",")') == e2e/old,e2e/site ]] \

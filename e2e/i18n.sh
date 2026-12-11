@@ -1,10 +1,6 @@
-for f in favicon.ico apple-touch-icon.png; do
-  curl -sf "$URL/$f" -o "$ART/$f" && [[ $(file -b --mime-type "$ART/$f") == image/* ]] \
-    && pass "$f" || fail "$f missing"
-done
 #!/usr/bin/env bash
 # End-to-end: the panel speaks English and Portuguese. A headless browser signs
-# in, switches the language on /conta, visits every screen and fails if one
+# in, switches the language on /account, visits every screen and fails if one
 # Portuguese word shows in English (or the reverse). A duplicate app name checks
 # that backend error codes reach the screen translated.
 # Needs agent-browser. Writes e2e/artifacts/i18n-<timestamp>/{run.log,<lang>-<page>.png}.
@@ -43,8 +39,8 @@ cd "$ROOT"
 SERVER_PID=$!
 for _ in $(seq 60); do curl -sf "$URL/_ping" >/dev/null && break; sleep 0.5; done
 
-PAGES=(/ /conta /novo /novo?git=gitlab /servidor /apps/demo /apps/demo/logs /apps/demo/terminal
-  /apps/demo/variaveis /apps/demo/dominio /apps/demo/github /apps/demo/apagar)
+PAGES=(/ /account /new /new?git=gitlab /server /apps/demo /apps/demo/logs /apps/demo/terminal
+  /apps/demo/variables /apps/demo/domain /apps/demo/github /apps/demo/delete)
 # Words only one language uses. The language picker names both languages, so it is cut first.
 PT_WORDS='[ãõçáéíóúê]|\b(nenhum|apagar|salvar|servidor|sair|conta|idioma|novo|variáveis|domínio|trocar|chave|aguardando|deixe)\b'
 EN_WORDS='\b(sign out|server|account|language|delete|save|variables|domain|replace|waiting|leave)\b'
@@ -79,13 +75,13 @@ done
 browser_signin "$URL" e2e@tatu.test i18n-pass-123
 
 echo "== english"
-agent-browser open "$URL/conta" >/dev/null
+agent-browser open "$URL/account" >/dev/null
 agent-browser find text English click >/dev/null
 sleep 1.5
 [[ $(agent-browser eval 'document.documentElement.lang') == *en-US* ]] && pass "html lang en-US" || fail "html lang not en-US"
 tour en "$PT_WORDS"
 
-agent-browser open "$URL/novo" >/dev/null
+agent-browser open "$URL/new" >/dev/null
 sleep 1
 agent-browser find text 'use another git' click >/dev/null
 agent-browser fill 'input[name=slug]' demo >/dev/null
@@ -97,7 +93,7 @@ agent-browser get text body | grep -q 'There is already an app named: demo' \
   && pass "en backend error translated" || fail "en backend error not translated"
 
 echo "== português"
-agent-browser open "$URL/conta" >/dev/null
+agent-browser open "$URL/account" >/dev/null
 agent-browser find text português click >/dev/null
 sleep 1.5
 [[ $(agent-browser eval 'document.documentElement.lang') == *pt-BR* ]] && pass "html lang pt-BR" || fail "html lang not pt-BR"

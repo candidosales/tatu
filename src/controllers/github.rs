@@ -129,7 +129,7 @@ async fn installed(
         .ok_or_else(|| Error::BadRequest("crie o GitHub App antes".into()))?;
     github::check_installation(&settings, &app, q.installation_id).await?;
     app.installed(&ctx.db, q.installation_id).await?;
-    Ok(Redirect::to("/novo").into_response())
+    Ok(Redirect::to("/new").into_response())
 }
 
 #[debug_handler]
