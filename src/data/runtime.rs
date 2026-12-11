@@ -1,0 +1,172 @@
+//! An App's Runtime: the containers of its Compose project, named after the
+//! slug. Every docker call about one App's containers goes through here.
+use std::process::Stdio;
+
+use futures_util::{Stream, StreamExt};
+use loco_rs::prelude::*;
+use serde::Deserialize;
+use tokio::io::AsyncBufReadExt;
+
+/// One container of the app.
+#[derive(Debug, Clone)]
+pub struct Container {
+    pub service: String,
+    pub name: String,
+    /// Docker's state: `running`, `exited`, `restarting`, …
+    pub state: String,
+    /// Set when the container exited with a nonzero code.
+    pub exit_code: Option<i32>,
+    pub restarts: u64,
+    /// The first port published on the host.
+    pub port: Option<u16>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct Inspect {
+    name: String,
+    restart_count: u64,
+    state: InspectState,
+    config: InspectConfig,
+    network_settings: InspectNetwork,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct InspectState {
+    status: String,
+    exit_code: i32,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct InspectConfig {
+    #[serde(default)]
+    labels: std::collections::BTreeMap<String, String>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct InspectNetwork {
+    #[serde(default)]
+    ports: std::collections::BTreeMap<String, Option<Vec<Binding>>>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct Binding {
+    host_port: String,
+}
+
+/// Every container of the app, stopped ones included, sorted by service
+/// then name. Empty when docker is unreachable or nothing was ever started.
+pub async fn services(slug: &str) -> Vec<Container> {
+    let Ok(ids) = tokio::process::Command::new("docker")
+        .args(["compose", "-p", slug, "ps", "-aq"])
+        .output()
+        .await
+    else {
+        return vec![];
+    };
+    let ids = String::from_utf8_lossy(&ids.stdout);
+    if ids.trim().is_empty() {
+        return vec![];
+    }
+    let Ok(out) = tokio::process::Command::new("docker")
+        .arg("inspect")
+        .args(ids.split_whitespace())
+        .output()
+        .await
+    else {
+        return vec![];
+    };
+    let mut all: Vec<Container> = serde_json::from_slice::<Vec<Inspect>>(&out.stdout)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|i| Container {
+            service: i
+                .config
+                .labels
+                .get("com.docker.compose.service")
+                .cloned()
+                .unwrap_or_default(),
+            name: i.name.trim_start_matches('/').to_string(),
+            exit_code: (i.state.status == "exited" && i.state.exit_code != 0)
+                .then_some(i.state.exit_code),
+            state: i.state.status,
+            restarts: i.restart_count,
+            port: i
+                .network_settings
+                .ports
+                .into_values()
+                .flatten()
+                .flatten()
+                .find_map(|b| b.host_port.parse().ok()),
+        })
+        .collect();
+    all.sort_by(|a, b| (&a.service, &a.name).cmp(&(&b.service, &b.name)));
+    all
+}
+
+/// The app's container output, or one service's: the last `tail` lines, then
+/// new ones while `follow`. Each line reads `service-1  | <RFC 3339 time> <message>`.
+/// Dropping the stream kills `docker compose logs`.
+///
+/// # Errors
+/// When docker cannot be started.
+///
+/// # Panics
+/// Never: both pipes are requested above.
+pub fn logs(
+    slug: &str,
+    service: Option<&str>,
+    tail: u32,
+    follow: bool,
+) -> Result<impl Stream<Item = String> + Send + 'static> {
+    let tail = tail.to_string();
+    let mut child = tokio::process::Command::new("docker")
+        .args(["compose", "-p", slug, "logs", "--tail", &tail])
+        .args(follow.then_some("--follow"))
+        .args(["--no-color", "--timestamps", "--"])
+        .args(service)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()?;
+    let lines = |r: Box<dyn tokio::io::AsyncRead + Send + Unpin>| {
+        futures_util::stream::unfold(tokio::io::BufReader::new(r).lines(), |mut l| async move {
+            l.next_line().await.ok().flatten().map(|s| (s, l))
+        })
+    };
+    let out = lines(Box::new(child.stdout.take().expect("piped")));
+    let err = lines(Box::new(child.stderr.take().expect("piped")));
+    Ok(futures_util::stream::select(out, err).map(move |line| {
+        let _alive = &child;
+        line
+    }))
+}
+
+/// Stops and removes the app's containers and locally built images; its
+/// named volumes too with `volumes`.
+///
+/// # Errors
+/// `BadRequest` with docker's message when `docker compose down` fails.
+pub async fn down(slug: &str, volumes: bool) -> Result<()> {
+    let out = tokio::process::Command::new("docker")
+        .args([
+            "compose",
+            "-p",
+            slug,
+            "down",
+            "--rmi",
+            "local",
+            "--remove-orphans",
+        ])
+        .args(volumes.then_some("--volumes"))
+        .output()
+        .await?;
+    if !out.status.success() {
+        return Err(Error::BadRequest(format!(
+            "docker compose down falhou: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        )));
+    }
+    Ok(())
+}
