@@ -16,7 +16,7 @@ export function DeleteApp() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const deploy = app?.deployments[0]
-  const repo = app && !app.github_repo && githubRepo(app.repo_url)
+  const repo = app?.source.kind === 'deploy_key' && githubRepo(app.repo_url)
 
   async function remove() {
     setBusy(true)

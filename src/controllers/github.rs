@@ -10,7 +10,7 @@ use serde::Deserialize;
 use crate::{
     data::{github, settings::Settings},
     dtos::{apps::App, github::GitHub},
-    models::{apps, deployments, github as gh, users},
+    models::{apps, deployments, github as gh, source::Source, users},
 };
 
 type Signed = CurrentUser<users::Model>;
@@ -177,15 +177,15 @@ async fn migrate(
         .into_iter()
         .find(|r| r.full_name.eq_ignore_ascii_case(&name))
         .ok_or_else(|| Error::BadRequest(format!("github_no_access: {name}")))?;
-    let url = settings.github_clone_url(&repo.full_name);
-    let app = app.use_github(&ctx.db, repo.full_name, url).await?;
-    let key = settings.key_file(&app.slug);
-    for path in [key.with_extension("pub"), key] {
-        match std::fs::remove_file(path) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
-            _ => {}
-        }
-    }
+    let app = app
+        .set_source(
+            &ctx.db,
+            &settings,
+            Source::GitHub {
+                repo: repo.full_name,
+            },
+        )
+        .await?;
     let recent = deployments::Model::recent_for_app(&ctx.db, app.id, 10).await?;
     format::json(App::new(&settings, app, recent))
 }

@@ -134,9 +134,9 @@ echo "== install it"
 [[ $(code GET '/api/github/branches?repo=../../x') == 400 ]] && pass "bad repo name -> 400" || fail "bad repo name accepted"
 
 echo "== new app from a repo deploys right away"
-[[ $(code POST /api/apps -H 'Content-Type: application/json' -d '{"slug":"bad","branch":"main","github_repo":"e2e/site;rm"}') != 200 ]] \
-  && pass "bad github_repo refused" || fail "bad github_repo accepted"
-api POST /api/apps -H 'Content-Type: application/json' -d '{"slug":"site","branch":"main","github_repo":"e2e/site"}' >/dev/null
+[[ $(code POST /api/apps -H 'Content-Type: application/json' -d '{"slug":"bad","branch":"main","source":{"kind":"github","repo":"e2e/site;rm"}}') != 200 ]] \
+  && pass "bad GitHub repo refused" || fail "bad GitHub repo accepted"
+api POST /api/apps -H 'Content-Type: application/json' -d '{"slug":"site","branch":"main","source":{"kind":"github","repo":"e2e/site"}}' >/dev/null
 [[ $(wait_deploy site) == success ]] && pass "first deploy cloned with the token" || fail "first deploy"
 [[ $(curl -s "localhost:$APP_PORT") == v1 ]] && pass "v1 served" || fail "v1 not served"
 [[ $(api GET /api/apps/site/key | jq -r .public_key) == null ]] && pass "no deploy key made" || fail "deploy key made for GitHub App app"
@@ -158,7 +158,7 @@ OLD_SECRET=$(api GET /api/apps/old/secret | jq -r .webhook_secret)
 api POST /api/apps -H 'Content-Type: application/json' -d '{"slug":"gone","branch":"main","repo_url":"git@github.com:e2e/gone.git"}' >/dev/null
 [[ $(code POST /api/apps/gone/github) == 400 ]] && pass "repo without access -> 400" || fail "migrated a repo the app cannot read"
 MIG=$(api POST /api/apps/old/github)
-[[ $(jq -r .github_repo <<<"$MIG") == e2e/old && $(jq -r .repo_url <<<"$MIG") == "http://127.0.0.1:$GH_PORT/e2e/old.git" ]] \
+[[ $(jq -c .source <<<"$MIG") == '{"kind":"github","repo":"e2e/old"}' && $(jq -r .repo_url <<<"$MIG") == "http://127.0.0.1:$GH_PORT/e2e/old.git" ]] \
   && pass "migrated" || fail "migrate: $MIG"
 [[ ! -e "$WORK/keys/old" ]] && pass "deploy key deleted" || fail "deploy key kept"
 [[ $(hook /hooks/old push "$OLD_SECRET" '{"ref":"refs/heads/main"}' | jq -r .ignored) == "github app" ]] \

@@ -142,12 +142,10 @@ pub async fn remove_app(
     .await?;
 
     let ids: Vec<i64> = mine.all(db).await?.into_iter().map(|d| d.id).collect();
-    let key = settings.key_file(&app.slug);
+    app.source().release(db, settings, &app.slug).await?;
     let mut files = vec![
         settings.env_file(&app.slug),
         settings.generated_compose(&app.slug),
-        key.with_extension("pub"),
-        key,
     ];
     files.extend(ids.iter().map(|id| settings.log_file(*id)));
     for f in files {
@@ -245,7 +243,7 @@ impl Model {
         };
 
         let ssh = crate::data::keys::git_ssh(settings, slug);
-        let git_env = match crate::data::github::git_env_for(db, settings, &app).await {
+        let git_env = match app.source().git_env(db, settings).await {
             Ok(env) => env,
             Err(e) => {
                 writeln!(&log, "git auth: {e}")?;

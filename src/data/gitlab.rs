@@ -7,11 +7,8 @@ use loco_rs::prelude::*;
 use regex::Regex;
 use serde::{de::DeserializeOwned, Deserialize};
 
-use super::github::{git_auth_env, Repo};
-use crate::models::{
-    apps,
-    gitlab::{self, Tokens},
-};
+use super::github::Repo;
+use crate::models::gitlab::{self, Tokens};
 
 /// gitlab.com or a self-hosted GitLab over https. Plain http only on
 /// loopback, for the E2E's fake GitLab.
@@ -237,17 +234,41 @@ pub fn clone_url(base: &str, repo: &str) -> String {
     format!("{base}/{repo}.git")
 }
 
-/// What git needs to clone a GitLab-connected app.
+/// Removes the app's push webhook from its project. A webhook already gone is fine.
 ///
 /// # Errors
-/// When GitLab is not connected or the token cannot be renewed.
-pub async fn git_env_for(
-    db: &DatabaseConnection,
-    app: &apps::Model,
-) -> Result<Vec<(String, String)>> {
-    if app.gitlab_repo.is_none() {
-        return Ok(vec![]);
+/// When GitLab refuses.
+pub async fn remove_hook(base: &str, token: &str, repo: &str, url: &str) -> Result<()> {
+    #[derive(Deserialize)]
+    struct Hook {
+        id: i64,
+        url: String,
     }
-    let (g, token) = connected(db).await?;
-    Ok(git_auth_env(&g.base_url, "oauth2", &token))
+    let hooks: Vec<Hook> = get(
+        base,
+        token,
+        &format!("/projects/{}/hooks?per_page=100", project(repo)),
+    )
+    .await?;
+    for h in hooks.into_iter().filter(|h| h.url == url) {
+        let res = reqwest::Client::new()
+            .delete(format!(
+                "{base}/api/v4/projects/{}/hooks/{}",
+                project(repo),
+                h.id
+            ))
+            .bearer_auth(token)
+            .header("user-agent", "tatu")
+            .send()
+            .await
+            .map_err(unreachable)?;
+        if !res.status().is_success() && res.status() != reqwest::StatusCode::NOT_FOUND {
+            return Err(Error::BadRequest(format!(
+                "GitLab respondeu {}: {}",
+                res.status(),
+                res.text().await.unwrap_or_default()
+            )));
+        }
+    }
+    Ok(())
 }
