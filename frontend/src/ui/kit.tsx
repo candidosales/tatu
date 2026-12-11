@@ -9,6 +9,9 @@ import { ago, isActive } from '../api'
 import type { Deployment } from '../bindings/Deployment'
 import { t } from '../i18n'
 
+/** For motion run from script; CSS animations follow the media query in index.css. */
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
 export const Button = ({
   ghost,
   className = '',

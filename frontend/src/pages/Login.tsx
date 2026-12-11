@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, HttpError, json } from '../api'
 import art from '../assets/login.webp'
 import { t } from '../i18n'
-import { Button, Copy, Input } from '../ui/kit'
+import { Button, calm, Copy, Input } from '../ui/kit'
 
 /** After the password: a code from the app, or on first sign-in a QR code to add Tatu to it. */
 type Step = { step: 'password' } | { step: 'code' } | { step: 'enroll'; qr: string; secret: string }
@@ -17,7 +17,7 @@ export function Login() {
   const [focused, setFocused] = useState(false)
   const boxes = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!error || !boxes.current || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!error || !boxes.current || calm()) return
     boxes.current.animate(
       [0, -6, 5, -3, 2, 0].map((x) => ({ transform: `translateX(${x}px)` })),
       { duration: 320, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },

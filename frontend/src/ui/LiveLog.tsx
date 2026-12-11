@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../i18n'
+import { calm } from './kit'
 
 type Level = 'error' | 'warn' | 'info' | 'debug'
 type Seg = { text: string; cls: string }
@@ -178,7 +179,6 @@ export function LiveLog({
   const shell = useRef<HTMLDivElement>(null)
   const origin = useRef('50% 50%')
   const leaving = useRef<Animation>(undefined)
-  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
   const expand = () => {
     const r = shell.current?.getBoundingClientRect()
     if (r) origin.current = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`
