@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+@theme{--font-sans:system-ui,sans-serif;--font-mono:ui-monospace,'SF Mono',Menlo,monospace;
+--color-sand:#f4efe6;--color-ink:#2b2620;--color-muted:#8a7f70;--color-line:#e5dccd;--color-ok:#6b9a5b;--color-run:#c98a2b;--color-bad:#c25b45;--color-term:#1f1b16;--color-term-text:#d9cfbf}
+body{@apply bg-sand text-ink text-sm antialiased}
+.dot{@apply size-2.5 rounded-full shrink-0 inline-block}
+.sq{@apply size-3 rounded-sm inline-block cursor-pointer}
+.card{@apply rounded-2xl ring-1 ring-line bg-white/60}
+.btn{@apply px-5 py-2 rounded-full ring-1 ring-line text-ink}
+.tip{@apply absolute bottom-full -left-2 mb-2 whitespace-nowrap rounded-lg bg-term text-term-text text-xs px-2.5 py-1.5 pointer-events-none opacity-0 transition-opacity}
+.tip::after{content:'';@apply absolute top-full left-3 border-4 border-transparent border-t-term}
+.w:hover .tip,.w.show .tip{@apply opacity-100}
+.w:hover .sq,.w.show .sq{@apply ring-2 ring-ink/30 ring-offset-1}
+</style></head><body><div class="max-w-3xl mx-auto py-10 px-6 space-y-3">
+<section class="card"><div class="p-5 flex items-center gap-3"><span class="dot bg-ok"></span><div><div class="font-medium text-base">meilisearch</div><div class="text-xs text-muted">meilisearch.vps-wings.org · main · live yesterday</div></div><button class="btn ml-auto">Deploy</button></div>
+<div class="px-5 pb-4 flex gap-1.5">
+<span class="w relative "><span class="sq bg-ok"></span><span class="tip"><b class='text-[#9fc38f]'>#12 live</b> · push <span class='font-mono'>9e1c0a4</span> · yesterday · 48s</span></span>
+<span class="w relative "><span class="sq bg-ok"></span><span class="tip">#11 live · manual · 2 days ago · 51s</span></span>
+<span class="w relative "><span class="sq bg-bad"></span><span class="tip"><b class='text-[#e08a75]'>#10 failed</b> · push <span class='font-mono'>77ab2e0</span> · 3 days ago · 12s</span></span>
+<span class="w relative "><span class="sq bg-bad"></span><span class="tip"><b class='text-[#e08a75]'>#9 failed</b> · push · 3 days ago · 9s</span></span>
+</div></section>
+<section class="card"><div class="p-5 flex items-center gap-3"><span class="dot bg-ok"></span><div><div class="font-medium text-base">robotnews-api</div><div class="text-xs text-muted">robotnews-api.vps-wings.org · main · live 2 minutes ago</div></div><button class="btn ml-auto">Deploy</button></div>
+<div class="px-5 pb-4 flex gap-1.5">
+<span class="w relative "><span class="sq bg-ok"></span><span class="tip">#58 live · push · 2 minutes ago · 1m 04s</span></span>
+<span class="w relative "><span class="sq bg-ok"></span><span class="tip">#57 live · push · 1 hour ago · 58s</span></span>
+<span class="w relative "><span class="sq bg-ok"></span><span class="tip">#56 live · manual · 3 hours ago · 1m 10s</span></span>
+<span class="w relative "><span class="sq bg-ok"></span><span class="tip">#55 live · push · yesterday · 59s</span></span>
+<span class="w relative show"><span class="sq bg-bad"></span><span class="tip"><b class='text-[#e08a75]'>#54 failed</b> · push <span class='font-mono'>a1b2c3d</span> · yesterday · 22s</span></span>
+<span class="w relative "><span class="sq bg-ok"></span><span class="tip">#53 live · push · 2 days ago · 1m 01s</span></span>
+<span class="w relative "><span class="sq bg-bad"></span><span class="tip">#52 failed · manual · 2 days ago · 18s</span></span>
+</div></section></div></body></html>

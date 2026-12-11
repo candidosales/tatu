@@ -1,0 +1,25 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+@theme{--font-sans:system-ui,sans-serif;--font-mono:ui-monospace,'SF Mono',Menlo,monospace;
+--color-sand:#f4efe6;--color-ink:#2b2620;--color-muted:#8a7f70;--color-line:#e5dccd;--color-ok:#6b9a5b;--color-run:#c98a2b;--color-bad:#c25b45;--color-term:#1f1b16;--color-term-text:#d9cfbf}
+body{@apply bg-sand text-ink text-sm antialiased}
+.dot{@apply size-2.5 rounded-full shrink-0 inline-block}
+.sq{@apply size-3 rounded-sm inline-block cursor-pointer}
+.card{@apply rounded-2xl ring-1 ring-line bg-white/60}
+.btn{@apply px-5 py-2 rounded-full ring-1 ring-line text-ink}
+.row:has(.sq:hover) .sum{display:none}
+.row .det{display:none}
+.row:has(.s1:hover) .d1,.row:has(.s2:hover) .d2,.row.show .d2{display:inline}
+.row.show .sum{display:none}
+.sq:hover,.sq.on{@apply ring-2 ring-ink/30 ring-offset-1}
+</style></head><body><div class="max-w-3xl mx-auto py-10 px-6 space-y-3">
+<section class="card"><div class="p-5 flex items-center gap-3"><span class="dot bg-ok"></span><div><div class="font-medium text-base">meilisearch</div><div class="text-xs text-muted">meilisearch.vps-wings.org · main · live yesterday</div></div><button class="btn ml-auto">Deploy</button></div>
+<div class="row px-5 pb-4 flex gap-1.5 items-center text-xs text-muted"><a class="sq s1 bg-ok"></a><a class="sq bg-ok"></a><a class="sq bg-bad"></a><a class="sq bg-bad"></a>
+<span class="ml-3 sum">2 of last 4 failed</span>
+<span class="ml-3 det d1"><span class="text-ok">#12 live</span> · push <span class="font-mono">9e1c0a4</span> · yesterday · 48s</span></div></section>
+<section class="card"><div class="p-5 flex items-center gap-3"><span class="dot bg-ok"></span><div><div class="font-medium text-base">robotnews-api</div><div class="text-xs text-muted">robotnews-api.vps-wings.org · main · live 2 minutes ago</div></div><button class="btn ml-auto">Deploy</button></div>
+<div class="row show px-5 pb-4 flex gap-1.5 items-center text-xs text-muted"><a class="sq bg-ok"></a><a class="sq bg-ok"></a><a class="sq bg-ok"></a><a class="sq bg-ok"></a><a class="sq s2 on bg-bad"></a><a class="sq bg-ok"></a><a class="sq bg-bad"></a>
+<span class="ml-3 sum">2 of last 7 failed</span>
+<span class="ml-3 det d2"><span class="text-bad">#54 failed</span> · push <span class="font-mono">a1b2c3d</span> · yesterday · 22s · <u class="text-ink">log</u></span></div></section>
+</div></body></html>
