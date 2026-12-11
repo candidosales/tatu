@@ -3,7 +3,7 @@ use ts_rs::TS;
 
 use crate::{
     data::settings::Settings,
-    models::{apps, deployments},
+    models::{apps, deployments, source::Source},
 };
 
 #[derive(Serialize, TS)]
@@ -44,10 +44,7 @@ pub struct App {
     pub port: Option<i64>,
     pub https: bool,
     pub webhook_url: String,
-    /// `owner/name` when the app clones through the GitHub App.
-    pub github_repo: Option<String>,
-    /// `group/project` when the app clones through the GitLab connection.
-    pub gitlab_repo: Option<String>,
+    pub source: Source,
     /// Only in the create response: the secret is shown once.
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -79,10 +76,9 @@ impl App {
     ) -> Self {
         Self {
             webhook_url: settings.webhook_url(&app.slug),
+            source: app.source(),
             slug: app.slug,
             repo_url: app.repo_url,
-            github_repo: app.github_repo,
-            gitlab_repo: app.gitlab_repo,
             branch: app.branch,
             domain: app.domain,
             port: app.port,

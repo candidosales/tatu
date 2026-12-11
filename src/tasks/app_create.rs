@@ -2,7 +2,7 @@ use loco_rs::prelude::*;
 
 use crate::{
     data::{keys, settings::Settings},
-    models::apps,
+    models::{apps, source::Source},
 };
 
 pub struct AppCreate;
@@ -26,12 +26,11 @@ impl Task for AppCreate {
             slug: arg("slug")?,
             repo_url: arg("repo")?,
             branch: arg("branch")?,
-            github_repo: None,
-            gitlab_repo: None,
+            source: Source::DeployKey,
         };
+        let app = apps::Model::create(ctx, params).await?;
         let settings = Settings::from_ctx(ctx)?;
-        let app = apps::Model::create(&ctx.db, &params).await?;
-        let key = keys::generate(&settings, &app.slug).await?;
+        let key = keys::public(&settings, &app.slug).unwrap_or_default();
         println!("webhook: {}", settings.webhook_url(&app.slug));
         println!("secret: {}", app.webhook_secret);
         println!("deploy key: {key}");

@@ -2,8 +2,9 @@
 # End-to-end: the GitLab OAuth connection against a fake GitLab
 # (e2e/gitlab_stub.py). Connect -> authorize -> project list -> create app
 # (webhook added on GitLab) -> deploy clones with the access token, which
-# refreshes and rotates -> X-Gitlab-Token push deploys -> disconnect.
-# Needs git, docker, curl, jq, openssl, python3.
+# refreshes and rotates -> X-Gitlab-Token push deploys -> delete removes the
+# webhook -> disconnect.
+# Needs git, docker, caddy, curl, jq, openssl, python3.
 # Writes e2e/artifacts/gitlab-<timestamp>.log.
 set -euo pipefail
 
@@ -21,12 +22,14 @@ export LOCO_ENV=development
 export PORT DATABASE_URL="sqlite://$WORK/tatu.sqlite?mode=rwc"
 export TATU_APPS_DIR="$WORK/apps" TATU_LOGS_DIR="$WORK/logs" TATU_ENV_DIR="$WORK/env"
 export TATU_KEYS_DIR="$WORK/keys" TATU_CADDYFILE="$WORK/Caddyfile" TATU_HOOKS_SITE=http://hooks.localhost
+export TATU_CADDY_GLOBAL="http_port 18881"
 BIN="$ROOT/target/debug/tatu-cli"
 GL="$WORK/gl"
 
 cleanup() {
   [[ -n "${SERVER_PID:-}" ]] && kill "$SERVER_PID" 2>/dev/null || true
   [[ -n "${STUB_PID:-}" ]] && kill "$STUB_PID" 2>/dev/null || true
+  [[ -n "${CADDY_PID:-}" ]] && kill "$CADDY_PID" 2>/dev/null || true
   docker compose -p site --project-directory "$WORK/apps/site" down --rmi local -v >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
@@ -115,12 +118,12 @@ echo "== projects"
 [[ $(stub | jq .refreshes) -ge 2 ]] && pass "expired token refreshed, refresh token rotated" || fail "no refresh: $(stub)"
 
 echo "== new app"
-[[ $(code POST /api/apps -H 'Content-Type: application/json' -d '{"slug":"bad","branch":"main","gitlab_repo":"e2e/site;rm"}') != 200 ]] \
-  && pass "bad gitlab_repo refused" || fail "bad gitlab_repo accepted"
-[[ $(code POST /api/apps -H 'Content-Type: application/json' -d '{"slug":"locked","branch":"main","gitlab_repo":"other/locked"}') == 400 ]] \
+[[ $(code POST /api/apps -H 'Content-Type: application/json' -d '{"slug":"bad","branch":"main","source":{"kind":"gitlab","repo":"e2e/site;rm"}}') != 200 ]] \
+  && pass "bad GitLab repo refused" || fail "bad GitLab repo accepted"
+[[ $(code POST /api/apps -H 'Content-Type: application/json' -d '{"slug":"locked","branch":"main","source":{"kind":"gitlab","repo":"other/locked"}}') == 400 ]] \
   && [[ $(api GET /api/apps | jq '[.[] | select(.slug == "locked")] | length') == 0 ]] \
   && pass "webhook refused -> app not kept" || fail "app kept without its webhook"
-post /api/apps '{"slug":"site","branch":"main","gitlab_repo":"e2e/site"}' >/dev/null
+post /api/apps '{"slug":"site","branch":"main","source":{"kind":"gitlab","repo":"e2e/site"}}' >/dev/null
 SECRET=$(api GET /api/apps/site/secret | jq -r .webhook_secret)
 [[ $(stub | jq -c '.hooks[-1] | [.project, .url, .token == $s, .push_events]' --arg s "$SECRET") == '["e2e/site","http://hooks.localhost/hooks/site",true,true]' ]] \
   && pass "push webhook added on GitLab with the app secret" || fail "hook: $(stub | jq -c .hooks)"
@@ -138,6 +141,15 @@ PUSH='{"ref":"refs/heads/main"}'
 [[ $(hook "$SECRET" "Push Hook" '{"ref":"refs/heads/dev"}') == 200 && $(jq -r .ignored "$WORK/hook") == branch ]] && pass "other branch ignored" || fail "other branch deployed"
 [[ $(hook "$SECRET" "Push Hook" "$PUSH") == 202 ]] && pass "push -> deploy" || fail "push did not enqueue"
 [[ $(wait_deploy site) == success && $(curl -s "localhost:$APP_PORT") == v2 ]] && pass "v2 served" || fail "v2 not served"
+
+echo "== delete"
+# Deleting reloads Caddy without the app's site.
+caddy run >"$WORK/caddy.log" 2>&1 &
+CADDY_PID=$!
+for _ in $(seq 20); do curl -sf localhost:2019/config/ >/dev/null && break; sleep 0.5; done
+[[ $(code DELETE /api/apps/site -H 'Content-Type: application/json' -d '{}') == 204 ]] && pass "app deleted" || fail "delete"
+[[ $(stub | jq '[.hooks[] | select(.project == "e2e/site")] | length') == 0 ]] \
+  && pass "push webhook removed from GitLab" || fail "hook left: $(stub | jq -c .hooks)"
 
 echo "== disconnect"
 [[ $(code DELETE /api/gitlab) == 200 ]] && pass "disconnect" || fail "disconnect"

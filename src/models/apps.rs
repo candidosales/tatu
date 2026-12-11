@@ -4,6 +4,9 @@ use loco_rs::{hash, prelude::*};
 use regex::Regex;
 use serde::Deserialize;
 
+use super::source::Source;
+use crate::data::settings::Settings;
+
 pub use super::_entities::apps::{self, ActiveModel, Entity, Model};
 pub type Apps = Entity;
 
@@ -81,31 +84,83 @@ impl ActiveModelBehavior for ActiveModel {
 #[derive(Debug, Deserialize)]
 pub struct CreateParams {
     pub slug: String,
-    /// Filled from `github_repo` or `gitlab_repo` when the app clones through a connection.
+    /// Only for a deploy key; a connected source sets its own.
     #[serde(default)]
     pub repo_url: String,
     pub branch: String,
-    pub github_repo: Option<String>,
-    pub gitlab_repo: Option<String>,
+    #[serde(default)]
+    pub source: Source,
 }
 
 impl Model {
+    /// Creates the app and readies its source (see `Source::provision`).
+    ///
     /// # Errors
-    /// When validation fails or the slug is taken.
-    pub async fn create(db: &DatabaseConnection, params: &CreateParams) -> ModelResult<Self> {
-        Ok(ActiveModel {
-            slug: ActiveValue::set(params.slug.clone()),
-            repo_url: ActiveValue::set(params.repo_url.clone()),
-            branch: ActiveValue::set(params.branch.clone()),
-            github_repo: ActiveValue::set(params.github_repo.clone()),
-            gitlab_repo: ActiveValue::set(params.gitlab_repo.clone()),
+    /// `app_exists`, validation errors, or what `Source::provision` refuses.
+    pub async fn create(ctx: &AppContext, params: CreateParams) -> Result<Self> {
+        let settings = Settings::from_ctx(ctx)?;
+        if Self::find_by_slug(&ctx.db, &params.slug).await.is_ok() {
+            return Err(Error::BadRequest(format!("app_exists: {}", params.slug)));
+        }
+        let repo_url = match params.source.clone_url(&ctx.db, &settings).await? {
+            Some(url) => url,
+            None => params.repo_url,
+        };
+        let (github_repo, gitlab_repo) = params.source.columns();
+        let app = ActiveModel {
+            slug: ActiveValue::set(params.slug),
+            repo_url: ActiveValue::set(repo_url),
+            branch: ActiveValue::set(params.branch),
+            github_repo: ActiveValue::set(github_repo),
+            gitlab_repo: ActiveValue::set(gitlab_repo),
             https: ActiveValue::set(true),
             // Replaced in `before_save`.
             webhook_secret: ActiveValue::set(String::new()),
             ..Default::default()
         }
-        .insert(db)
-        .await?)
+        .insert(&ctx.db)
+        .await?;
+        params.source.provision(ctx, &settings, &app).await?;
+        Ok(app)
+    }
+
+    #[must_use]
+    pub fn source(&self) -> Source {
+        match (&self.github_repo, &self.gitlab_repo) {
+            (Some(repo), _) => Source::GitHub { repo: repo.clone() },
+            (None, Some(repo)) => Source::GitLab { repo: repo.clone() },
+            (None, None) => Source::DeployKey,
+        }
+    }
+
+    /// Moves the app to another source and releases the old one's leftovers.
+    ///
+    /// # Errors
+    /// On database errors, or what `Source::release` refuses.
+    pub async fn set_source(
+        self,
+        db: &DatabaseConnection,
+        settings: &Settings,
+        source: Source,
+    ) -> Result<Self> {
+        let old = self.source();
+        let repo_url = source.clone_url(db, settings).await?;
+        let (github_repo, gitlab_repo) = source.columns();
+        let mut am = self.into_active_model();
+        am.github_repo = ActiveValue::Set(github_repo);
+        am.gitlab_repo = ActiveValue::Set(gitlab_repo);
+        if let Some(url) = repo_url {
+            am.repo_url = ActiveValue::Set(url);
+        }
+        let app = am.update(db).await?;
+        old.release(db, settings, &app.slug).await?;
+        Ok(app)
+    }
+
+    /// Whether a push to `git_ref` is on the app's branch.
+    #[must_use]
+    pub fn tracks(&self, git_ref: &str) -> bool {
+        git_ref.strip_prefix("refs/heads/") == Some(self.branch.as_str())
     }
 
     /// # Errors
@@ -113,22 +168,6 @@ impl Model {
     pub async fn rotate_secret(self, db: &DatabaseConnection) -> ModelResult<Self> {
         let mut am = self.into_active_model();
         am.webhook_secret = ActiveValue::Set(hash::random_string(WEBHOOK_SECRET_LENGTH));
-        Ok(am.update(db).await?)
-    }
-
-    /// Moves the app from its deploy key to the GitHub App.
-    ///
-    /// # Errors
-    /// On database errors.
-    pub async fn use_github(
-        self,
-        db: &DatabaseConnection,
-        repo: String,
-        repo_url: String,
-    ) -> ModelResult<Self> {
-        let mut am = self.into_active_model();
-        am.github_repo = ActiveValue::Set(Some(repo));
-        am.repo_url = ActiveValue::Set(repo_url);
         Ok(am.update(db).await?)
     }
 

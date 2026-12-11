@@ -200,7 +200,7 @@ function Picker({ forge }: { forge: Forge }) {
     try {
       await api('/api/apps', {
         method: 'POST',
-        ...json({ slug, branch, [`${forge}_repo`]: repo!.full_name }),
+        ...json({ slug, branch, source: { kind: forge, repo: repo!.full_name } }),
       })
       await queryClient.invalidateQueries({ queryKey: ['apps'] })
       void navigate({ to: '/apps/$slug', params: { slug } })

@@ -7,4 +7,5 @@ pub mod apps;
 pub mod deployments;
 pub mod github;
 pub mod gitlab;
+pub mod source;
 pub mod users;

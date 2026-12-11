@@ -7,7 +7,7 @@ use loco_rs::{
 use serde::Deserialize;
 
 use crate::{
-    models::{apps, deployments, github},
+    models::{apps, deployments, github, source::Via},
     workers::deploy::DeployWorker,
 };
 
@@ -65,11 +65,10 @@ async fn github_app(
         serde_json::from_slice(&body).map_err(|_| Error::BadRequest(String::new()))?;
     let mut ids = Vec::new();
     for app in apps::Model::all(&ctx.db).await? {
-        let follows = app
-            .github_repo
-            .as_deref()
-            .is_some_and(|r| r.eq_ignore_ascii_case(&push.repository.full_name));
-        if follows && push.git_ref == format!("refs/heads/{}", app.branch) {
+        let via = Via::GitHubApp {
+            repo: &push.repository.full_name,
+        };
+        if app.source().accepts(&via) && app.tracks(&push.git_ref) {
             ids.push(
                 DeployWorker::enqueue(&ctx, app.id, deployments::TRIGGER_PUSH)
                     .await?
@@ -118,10 +117,6 @@ async fn github(
             chrono::Utc::now().timestamp(),
         )
         .map_err(|_| Error::Unauthorized(String::new()))?;
-        // Its pushes arrive on the GitHub App's webhook; this one would deploy twice.
-        if app.github_repo.is_some() {
-            return format::json(serde_json::json!({ "ignored": "github app" }));
-        }
         match headers.get("x-github-event").and_then(|v| v.to_str().ok()) {
             Some("push") => {}
             _ => return format::json(serde_json::json!({ "ignored": "event" })),
@@ -140,7 +135,10 @@ async fn github(
         };
         serde_json::from_slice(&json).map_err(|_| Error::BadRequest(String::new()))?
     };
-    if push.git_ref != format!("refs/heads/{}", app.branch) {
+    if !app.source().accepts(&Via::AppHook) {
+        return format::json(serde_json::json!({ "ignored": "github app" }));
+    }
+    if !app.tracks(&push.git_ref) {
         return format::json(serde_json::json!({ "ignored": "branch" }));
     }
 

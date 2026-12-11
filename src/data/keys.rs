@@ -14,13 +14,8 @@ use crate::models::apps;
 pub async fn generate(settings: &Settings, slug: &str) -> Result<String> {
     std::fs::create_dir_all(&settings.keys_dir)?;
     std::fs::set_permissions(&settings.keys_dir, std::fs::Permissions::from_mode(0o700))?;
+    remove(settings, slug)?;
     let key = settings.key_file(slug);
-    for path in [key.clone(), key.with_extension("pub")] {
-        match std::fs::remove_file(path) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
-            _ => {}
-        }
-    }
     let out = tokio::process::Command::new("ssh-keygen")
         .args([
             "-q",
@@ -40,6 +35,21 @@ pub async fn generate(settings: &Settings, slug: &str) -> Result<String> {
         return Err(Error::string(&String::from_utf8_lossy(&out.stderr)));
     }
     public(settings, slug).ok_or_else(|| Error::string("ssh-keygen wrote no public key"))
+}
+
+/// Deletes the app's key pair, if it has one.
+///
+/// # Errors
+/// When a file exists but cannot be removed.
+pub fn remove(settings: &Settings, slug: &str) -> Result<()> {
+    let key = settings.key_file(slug);
+    for path in [key.with_extension("pub"), key] {
+        match std::fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 #[must_use]

@@ -148,7 +148,7 @@ export function AppPage() {
           {t.app.tabs.domain}
         </Link>
         <Link to="/apps/$slug/github" params={{ slug }} className={tab} activeProps={on}>
-          {app?.gitlab_repo ? 'gitlab' : t.app.tabs.github}
+          {app?.source.kind === 'gitlab' ? 'gitlab' : t.app.tabs.github}
         </Link>
       </nav>
       <div className="mt-6">
@@ -397,8 +397,8 @@ export function GitHub() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['apps'] }),
   })
   if (!app) return null
-  const repo = app.github_repo ?? app.gitlab_repo
-  if (repo) {
+  if (app.source.kind !== 'deploy_key') {
+    const { repo } = app.source
     const push = app.deployments.find((d) => d.trigger === 'push')
     return (
       <section className="rounded-2xl bg-white ring-1 ring-line px-5 divide-y divide-line">

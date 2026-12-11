@@ -56,9 +56,23 @@ class H(BaseHTTPRequestHandler):
                 project = unquote(path.removeprefix("/api/v4/projects/").removesuffix("/hooks"))
                 if project not in PROJECTS:
                     return self.send(403, {"message": "403 Forbidden"})
-                state["hooks"].append({"project": project, **b})
-                return self.send(201, {"id": len(state["hooks"])})
+                state["hook_id"] = state.get("hook_id", 0) + 1
+                state["hooks"].append({"id": state["hook_id"], "project": project, **b})
+                return self.send(201, {"id": state["hook_id"]})
         self.send(404, {"message": "404 Not Found"})
+
+    def do_DELETE(self):
+        path = urlsplit(self.path).path
+        with lock:
+            if not self.bearer_ok():
+                return self.send(401, {"message": "401 Unauthorized"})
+            hook_id = int(path.rsplit("/", 1)[1])
+            before = len(state["hooks"])
+            state["hooks"] = [h for h in state["hooks"] if h["id"] != hook_id]
+            if len(state["hooks"]) == before:
+                return self.send(404, {"message": "404 Not Found"})
+        self.send_response(204)
+        self.end_headers()
 
     def do_GET(self):
         url = urlsplit(self.path)
@@ -75,6 +89,9 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, [] if page > 1 else [
                     {"path_with_namespace": p, "default_branch": "main", "visibility": "private", "last_activity_at": f"2026-12-0{9 - i}T00:00:00Z"}
                     for i, p in enumerate(PROJECTS)])
+            if path.endswith("/hooks"):
+                project = unquote(path.removeprefix("/api/v4/projects/").removesuffix("/hooks"))
+                return self.send(200, [{"id": h["id"], "url": h["url"]} for h in state["hooks"] if h["project"] == project])
             if path.endswith("/repository/branches"):
                 return self.send(200, [{"name": "main"}, {"name": "dev"}])
             return self.send(404, {"message": "404 Not Found"})

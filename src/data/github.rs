@@ -16,7 +16,7 @@ use ring::{
 use serde::{de::DeserializeOwned, Deserialize};
 
 use super::settings::Settings;
-use crate::models::{apps, github};
+use crate::models::github;
 
 /// `owner/name`, as GitHub spells a repository.
 pub static REPO_RE: LazyLock<Regex> = LazyLock::new(|| {
@@ -262,30 +262,4 @@ pub fn git_auth_env(host: &str, user: &str, token: &str) -> Vec<(String, String)
             format!("Authorization: Basic {basic}"),
         ),
     ]
-}
-
-/// What git needs to reach the app's repo: a token for GitHub App and GitLab
-/// apps, nothing for deploy-key apps.
-///
-/// # Errors
-/// When the app uses the GitHub App or GitLab and no token can be had.
-pub async fn git_env_for(
-    db: &DatabaseConnection,
-    settings: &Settings,
-    app: &apps::Model,
-) -> Result<Vec<(String, String)>> {
-    if app.gitlab_repo.is_some() {
-        return super::gitlab::git_env_for(db, app).await;
-    }
-    if app.github_repo.is_none() {
-        return Ok(vec![]);
-    }
-    let gh = github::Model::current(db)
-        .await?
-        .ok_or_else(|| Error::BadRequest("github_not_connected".into()))?;
-    Ok(git_auth_env(
-        &settings.github_web,
-        "x-access-token",
-        &token(settings, &gh).await?,
-    ))
 }

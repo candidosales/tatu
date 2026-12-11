@@ -9,7 +9,7 @@ use loco_rs::prelude::*;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncSeekExt};
 
 use crate::{
-    data::{caddy, github, gitlab, keys, server, settings::Settings},
+    data::{caddy, keys, server, settings::Settings},
     dtos::{
         apps::{App, Deployment},
         server::{CloneCheck, Key},
@@ -38,43 +38,12 @@ async fn list(_: Signed, State(ctx): State<AppContext>) -> Result<Response> {
 async fn create(
     _: Signed,
     State(ctx): State<AppContext>,
-    Json(mut params): Json<apps::CreateParams>,
+    Json(params): Json<apps::CreateParams>,
 ) -> Result<Response> {
-    let settings = Settings::from_ctx(&ctx)?;
-    if let Some(repo) = &params.github_repo {
-        params.repo_url = settings.github_clone_url(repo);
-    }
-    let gitlab = match &params.gitlab_repo {
-        Some(repo) => {
-            let (g, token) = gitlab::connected(&ctx.db).await?;
-            params.repo_url = gitlab::clone_url(&g.base_url, repo);
-            Some((g.base_url, token, repo.clone()))
-        }
-        None => None,
-    };
-    if apps::Model::find_by_slug(&ctx.db, &params.slug)
-        .await
-        .is_ok()
-    {
-        return Err(Error::BadRequest(format!("app_exists: {}", params.slug)));
-    }
-    let app = apps::Model::create(&ctx.db, &params).await?;
-    if let Some((base, token, repo)) = gitlab {
-        let url = settings.webhook_url(&app.slug);
-        if let Err(e) = gitlab::add_hook(&base, &token, &repo, &url, &app.webhook_secret).await {
-            app.delete(&ctx.db).await?;
-            return Err(e);
-        }
-    }
-    // A connected app is ready to deploy; a deploy-key app first needs its key on the forge.
-    if app.github_repo.is_some() || app.gitlab_repo.is_some() {
-        DeployWorker::enqueue(&ctx, app.id, deployments::TRIGGER_MANUAL).await?;
-    } else {
-        keys::generate(&settings, &app.slug).await?;
-    }
+    let app = apps::Model::create(&ctx, params).await?;
     format::render()
         .status(StatusCode::CREATED)
-        .json(App::created(&settings, app))
+        .json(App::created(&Settings::from_ctx(&ctx)?, app))
 }
 
 #[debug_handler]
@@ -111,7 +80,7 @@ async fn clone_check(
 ) -> Result<Response> {
     let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
     let settings = Settings::from_ctx(&ctx)?;
-    let git_env = github::git_env_for(&ctx.db, &settings, &app).await?;
+    let git_env = app.source().git_env(&ctx.db, &settings).await?;
     let (ok, message) = match keys::check_clone(&settings, &app, git_env).await {
         Ok(commit) => (true, commit),
         Err(e) => (false, e),
