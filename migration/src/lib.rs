@@ -8,6 +8,7 @@ mod m20261209_232733_deployments;
 mod m20261210_000001_github;
 mod m20261210_055903_add_totp_to_users;
 mod m20261210_120000_gitlab;
+mod m20261211_120000_alerts;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -20,6 +21,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261210_000001_github::Migration),
             Box::new(m20261210_055903_add_totp_to_users::Migration),
             Box::new(m20261210_120000_gitlab::Migration),
+            Box::new(m20261211_120000_alerts::Migration),
             // inject-above (do not remove this comment)
         ]
     }

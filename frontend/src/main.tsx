@@ -16,6 +16,7 @@ import { Login } from './pages/Login'
 import { Account } from './pages/Account'
 import { NewApp } from './pages/NewApp'
 import { Server } from './pages/Server'
+import { Alerts } from './pages/Alerts'
 import { Terminal } from './pages/Terminal'
 
 const root = createRootRoute({ component: Outlet })
@@ -31,6 +32,7 @@ const routeTree = root.addChildren([
   createRoute({ getParentRoute: () => root, path: '/login', component: Login }),
   createRoute({ getParentRoute: () => root, path: '/new', component: NewApp }),
   createRoute({ getParentRoute: () => root, path: '/server', component: Server }),
+  createRoute({ getParentRoute: () => root, path: '/server/alerts', component: Alerts }),
   createRoute({ getParentRoute: () => root, path: '/account', component: Account }),
   createRoute({ getParentRoute: () => root, path: '/apps/$slug/delete', component: DeleteApp }),
   app.addChildren([

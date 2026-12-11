@@ -35,7 +35,7 @@ pub struct Settings {
 }
 
 /// The `alerts:` block: who gets mail, through which provider, and the limits.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct Alerts {
     pub to: Option<String>,
     pub from: Option<String>,
@@ -47,12 +47,28 @@ pub struct Alerts {
     /// The provider's API base. Only the E2E points it elsewhere.
     pub api: Option<String>,
     #[serde(default = "ninety")]
-    pub cpu_pct: f64,
+    pub cpu_pct: i32,
     #[serde(default = "ninety")]
-    pub mem_pct: f64,
+    pub mem_pct: i32,
     /// Seconds between checks.
     #[serde(default = "sixty")]
-    pub every_secs: u64,
+    pub every_secs: u32,
+}
+
+impl Default for Alerts {
+    fn default() -> Self {
+        Self {
+            to: None,
+            from: None,
+            provider: MailProvider::Resend,
+            api_key: None,
+            cloudflare_account: None,
+            api: None,
+            cpu_pct: ninety(),
+            mem_pct: ninety(),
+            every_secs: sixty(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, Deserialize)]
@@ -63,11 +79,11 @@ pub enum MailProvider {
     Cloudflare,
 }
 
-const fn ninety() -> f64 {
-    90.0
+const fn ninety() -> i32 {
+    90
 }
 
-const fn sixty() -> u64 {
+const fn sixty() -> u32 {
     60
 }
 

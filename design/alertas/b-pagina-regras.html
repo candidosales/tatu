@@ -1,0 +1,54 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style type="text/tailwindcss">
+@theme{--font-sans:system-ui,sans-serif;--font-serif:Fraunces,serif;--font-mono:ui-monospace,'SF Mono',Menlo,monospace;
+--color-sand:#f4efe6;--color-ink:#2b2620;--color-muted:#8a7f70;--color-line:#e5dccd;--color-ok:#6b9a5b;--color-run:#c98a2b;--color-bad:#c25b45}
+body{@apply bg-sand text-ink text-sm antialiased}
+.ok{@apply size-5 rounded-full bg-ok text-white grid place-items-center text-[11px] shrink-0}
+.warn{@apply size-5 rounded-full ring-2 ring-run text-run grid place-items-center text-[11px] font-bold shrink-0}
+.bad{@apply size-5 rounded-full bg-bad text-white grid place-items-center text-[11px] font-bold shrink-0}
+.off{@apply size-5 rounded-full ring-2 ring-line shrink-0}
+.h2{@apply text-xs font-medium text-muted uppercase tracking-wider}
+.btn{@apply h-8 px-3 rounded-lg ring-1 ring-line bg-white text-xs}
+.pri{@apply h-8 px-3 rounded-lg bg-ink text-sand text-xs font-medium}
+.row{@apply px-5 py-3.5 flex items-center gap-3}
+.in{@apply h-9 w-full rounded-lg ring-1 ring-line bg-white px-3 text-sm outline-none focus:ring-ink}
+.lbl{@apply text-xs text-muted mb-1 block}
+.seg{@apply inline-flex rounded-lg ring-1 ring-line bg-sand p-0.5 text-xs}
+.seg span{@apply px-3 py-1.5 rounded-md}
+.seg .on{@apply bg-white ring-1 ring-line font-medium}
+.tog{@apply w-8 h-5 rounded-full bg-ok relative shrink-0}
+.tog::after{content:'';@apply absolute right-0.5 top-0.5 size-4 rounded-full bg-white}
+.tog.no{@apply bg-line}
+.tog.no::after{@apply left-0.5 right-auto}
+</style></head><body>
+<div class="max-w-4xl mx-auto py-10 px-6"><a class="text-xs text-muted">← servidor</a>
+<div class="mt-3 flex items-baseline gap-4"><h1 class="font-serif text-3xl font-semibold">Alertas</h1><span class="text-xs text-muted">verifica a cada 60 s</span></div>
+<div class="mt-8 grid grid-cols-[1fr_1.3fr] gap-6 items-start">
+<div>
+<h2 class="h2 mb-2">Enviar para</h2>
+<div class="rounded-2xl bg-white ring-1 ring-line p-5 space-y-4">
+  <div class="grid grid-cols-2 gap-2">
+    <div class="rounded-xl ring-2 ring-ink p-3"><div class="font-medium">Resend</div><div class="text-xs text-muted">resend.com</div></div>
+    <div class="rounded-xl ring-1 ring-line p-3 text-muted"><div class="font-medium text-ink">Cloudflare</div><div class="text-xs">Email Service</div></div>
+  </div>
+  <label class="block"><span class="lbl">Para</span><input class="in" value="dev@acme.com"></label>
+  <label class="block"><span class="lbl">De</span><input class="in" value="tatu@acme.com"></label>
+  <label class="block"><span class="lbl">Chave da API</span><input class="in font-mono" value="re_••••••••••••••••3fA9"></label>
+  <div class="flex gap-2"><button class="btn">Enviar teste</button><button class="pri ml-auto">Salvar</button></div>
+</div>
+</div>
+<div>
+<h2 class="h2 mb-2">Quando avisar</h2>
+<div class="rounded-2xl bg-white ring-1 ring-line divide-y divide-line">
+<div class="row"><span class="ok">✓</span><span class="font-medium">CPU</span><span class="text-xs text-muted">acima de</span><input class="in !w-14 !h-7 text-center" value="90"><span class="text-xs text-muted">% por 5 min</span><span class="ml-auto tog"></span></div>
+<div class="row"><span class="warn">!</span><span class="font-medium">Memória</span><span class="text-xs text-muted">acima de</span><input class="in !w-14 !h-7 text-center" value="90"><span class="text-xs text-muted">% · agora 87%</span><span class="ml-auto tog"></span></div>
+<div class="row"><span class="ok">✓</span><span class="font-medium">Disco</span><span class="text-xs text-muted">acima de 95% · agora 41%</span><span class="ml-auto tog"></span></div>
+<div class="row"><span class="ok">✓</span><span class="font-medium">Docker e Caddy</span><span class="text-xs text-muted">fora do ar</span><span class="ml-auto tog"></span></div>
+<div class="row"><span class="bad">!</span><span class="font-medium">Apps</span><span class="text-xs text-muted">loja parou · há 3 min</span><span class="ml-auto tog"></span></div>
+<div class="row"><span class="ok">✓</span><span class="font-medium">Deploy falhou</span><span class="ml-auto tog"></span></div>
+<div class="row"><span class="off"></span><span class="font-medium text-muted">Portas abertas</span><span class="ml-auto tog no"></span></div>
+</div>
+</div>
+</div></div></body></html>

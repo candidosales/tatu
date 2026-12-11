@@ -6,6 +6,7 @@ import type { Port } from '../bindings/Port'
 import type { Security } from '../bindings/Security'
 import { t } from '../i18n'
 import { GitLabConnect } from '../ui/gitlab'
+import { AlertsRow } from './Alerts'
 import { Button, Input } from '../ui/kit'
 
 type Level = 'ok' | 'warn' | 'bad'
@@ -111,6 +112,9 @@ export function Server() {
             </div>
           </>
         )}
+        <div className={`mt-8 ${group}`}>
+          <AlertsRow />
+        </div>
         <h2 className={heading}>{t.server.integrations}</h2>
         <div className={group}>
           <GitHubRow />
@@ -121,9 +125,9 @@ export function Server() {
   )
 }
 
-const heading = 'mt-8 mb-2 text-xs font-medium text-muted uppercase tracking-wider'
-const small = 'py-1.5 px-4 text-xs'
-const group = 'rounded-2xl bg-white ring-1 ring-line divide-y divide-line'
+export const heading = 'mt-8 mb-2 text-xs font-medium text-muted uppercase tracking-wider'
+export const small = 'py-1.5 px-4 text-xs'
+export const group = 'rounded-2xl bg-white ring-1 ring-line divide-y divide-line'
 
 export const GitHubLogo = () => (
   <svg className="size-6 shrink-0" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
@@ -217,7 +221,7 @@ function GitLabRow() {
 
 const rank = (l: Level) => ({ bad: 0, warn: 1, ok: 2 })[l]
 
-function Status({ level }: { level: Level }) {
+export function Status({ level }: { level: Level }) {
   if (level === 'ok')
     return (
       <span className="size-6 shrink-0 rounded-full bg-ok text-white grid place-items-center text-xs">
