@@ -1,31 +1,104 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, Navigate, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import {
   ago,
   api,
   connectGitHub,
+  fetchApps,
   fetchGitHub,
   fetchGitLab,
   json,
   type App,
   type Repo,
 } from '../api'
+import hi from '../assets/tatu-hi.webp'
 import { t } from '../i18n'
 import { DeployKeyForm, WebhookForm } from '../ui/github'
 import { GitLabConnect } from '../ui/gitlab'
 import { Button, Input } from '../ui/kit'
+import { GitHubLogo, GitLabLogo } from './Server'
 
 const label = 'block text-xs text-muted'
 
 type Forge = 'github' | 'gitlab'
 
-export function NewApp() {
-  const [forge, setForge] = useState<Forge>(() =>
-    new URLSearchParams(window.location.search).get('git') === 'gitlab' ? 'gitlab' : 'github',
-  )
+const gitParam = () => new URLSearchParams(window.location.search).get('git')
+
+/** The home with no apps: pick where the code lives, then the repo, right there. */
+export function FirstApp() {
   const gh = useQuery({ queryKey: ['github'], queryFn: fetchGitHub })
   const gl = useQuery({ queryKey: ['gitlab'], queryFn: fetchGitLab })
+  const [pick, setPick] = useState<Forge | 'url' | undefined>(() =>
+    gitParam() === 'gitlab' ? 'gitlab' : undefined,
+  )
+  if (!gh.data || !gl.data) return null
+  const choice = pick ?? (gh.data.connected ? 'github' : gl.data.connected ? 'gitlab' : undefined)
+  const change = (
+    <button
+      type="button"
+      onClick={() => setPick(undefined)}
+      className="mt-6 text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
+    >
+      {t.newApp.change}
+    </button>
+  )
+  if (choice === 'url') return <Manual>{change}</Manual>
+  const tile = (onClick: () => void, logo: React.ReactNode, name: string) => (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex flex-col items-center gap-3 p-6 rounded-2xl bg-white ring-1 ring-line cursor-pointer hover:ring-2 hover:ring-ink"
+    >
+      {logo}
+      <span className="font-medium">{name}</span>
+    </button>
+  )
+  return (
+    <>
+      <h2 className="text-center font-display tracking-tight text-3xl font-bold">
+        {t.newApp.first}
+      </h2>
+      <div className={`relative mx-auto ${choice ? 'max-w-2xl pt-40' : 'max-w-xl pt-64'}`}>
+        <img
+          src={hi}
+          alt=""
+          className={`absolute -top-2 left-1/2 -translate-x-1/2 pointer-events-none ${choice ? 'w-52' : 'w-80'}`}
+        />
+        <div className="relative">
+          {!choice ? (
+            <div className="grid grid-cols-3 gap-3">
+              {tile(
+                () => (gh.data.connected ? setPick('github') : void connectGitHub()),
+                <GitHubLogo />,
+                'GitHub',
+              )}
+              {tile(() => setPick('gitlab'), <GitLabLogo />, 'GitLab')}
+              {tile(
+                () => setPick('url'),
+                <span className="font-mono text-muted leading-6">git</span>,
+                t.newApp.repoUrl,
+              )}
+            </div>
+          ) : (choice === 'github' ? gh : gl).data?.connected ? (
+            <div className="rounded-2xl bg-white ring-1 ring-line p-5">
+              <Picker key={choice} forge={choice} />
+            </div>
+          ) : (
+            <GitLabConnect />
+          )}
+        </div>
+        {choice && <div className="text-center">{change}</div>}
+      </div>
+    </>
+  )
+}
+
+export function NewApp() {
+  const [forge, setForge] = useState<Forge>(() => (gitParam() === 'gitlab' ? 'gitlab' : 'github'))
+  const gh = useQuery({ queryKey: ['github'], queryFn: fetchGitHub })
+  const gl = useQuery({ queryKey: ['gitlab'], queryFn: fetchGitLab })
+  const apps = useQuery({ queryKey: ['apps'], queryFn: fetchApps })
   const [manual, setManual] = useState(false)
   const other = (
     <button
@@ -46,6 +119,8 @@ export function NewApp() {
       {name}
     </button>
   )
+  // GitHub and GitLab send the browser back here; with no apps yet, the home is where that flow lives.
+  if (apps.data?.length === 0) return <Navigate to="/" search={{ git: gitParam() ?? undefined }} />
   return (
     <div className="max-w-2xl mx-auto py-10 px-6">
       <Link to="/" className="text-xs text-muted hover:text-ink">

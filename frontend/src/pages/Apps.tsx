@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ago, api, deploy, fetchApps, isActive, type App, type Check } from '../api'
 import { t } from '../i18n'
 import { LiveLog } from '../ui/LiveLog'
+import { FirstApp } from './NewApp'
 import { Button, Copy, Dot, Square } from '../ui/kit'
 
 export function Apps() {
@@ -34,17 +35,21 @@ export function Apps() {
         </button>
       </header>
       <Server />
-      <div className="space-y-3">
-        {apps?.map((app) => (
-          <AppCard key={app.slug} app={app} />
-        ))}
-        <Link
-          to="/new"
-          className="block text-center rounded-2xl border border-dashed border-[#d8cdbb] p-4 text-muted hover:text-ink"
-        >
-          {t.apps.newApp}
-        </Link>
-      </div>
+      {apps?.length === 0 ? (
+        <FirstApp />
+      ) : (
+        <div className="space-y-3">
+          {apps?.map((app) => (
+            <AppCard key={app.slug} app={app} />
+          ))}
+          <Link
+            to="/new"
+            className="block text-center rounded-2xl border border-dashed border-[#d8cdbb] p-4 text-muted hover:text-ink"
+          >
+            {t.apps.newApp}
+          </Link>
+        </div>
+      )}
       <ServerLine />
     </div>
   )
