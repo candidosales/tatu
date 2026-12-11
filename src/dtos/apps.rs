@@ -101,3 +101,14 @@ pub struct Service {
     /// The first port published on the host.
     pub port: Option<u16>,
 }
+
+impl From<crate::data::runtime::Container> for Service {
+    fn from(c: crate::data::runtime::Container) -> Self {
+        Self {
+            name: c.service,
+            state: c.state,
+            exit_code: c.exit_code,
+            port: c.port,
+        }
+    }
+}

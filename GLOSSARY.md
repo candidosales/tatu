@@ -29,3 +29,7 @@ Returning an App to the commit of its last successful Deployment after a failed 
 **Service**:
 One container definition inside an App's Compose project.
 _Avoid_: container
+
+**Runtime**:
+The containers running an App's Services right now.
+_Avoid_: stack

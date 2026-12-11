@@ -3,7 +3,7 @@ use std::{io::Write, os::unix::fs::OpenOptionsExt};
 use loco_rs::prelude::*;
 
 use super::apps;
-use crate::data::settings::Settings;
+use crate::data::{runtime, settings::Settings};
 
 pub use super::_entities::deployments::{self, ActiveModel, Entity, Model};
 pub type Deployments = Entity;
@@ -107,28 +107,7 @@ pub async fn remove_app(
     }
     let _guard = DEPLOY_LOCK.lock().await;
 
-    let mut down = vec![
-        "compose",
-        "-p",
-        &app.slug,
-        "down",
-        "--rmi",
-        "local",
-        "--remove-orphans",
-    ];
-    if volumes {
-        down.push("--volumes");
-    }
-    let out = tokio::process::Command::new("docker")
-        .args(&down)
-        .output()
-        .await?;
-    if !out.status.success() {
-        return Err(Error::BadRequest(format!(
-            "docker compose down falhou: {}",
-            String::from_utf8_lossy(&out.stderr).trim()
-        )));
-    }
+    runtime::down(&app.slug, volumes).await?;
 
     let others: Vec<_> = apps::Model::all(db)
         .await?
@@ -326,12 +305,19 @@ impl Model {
         let mut ok = run_steps(&steps).await? && up().await?;
         if ok {
             // `--wait` passes a crash loop that is up at that instant: give it time to crash.
-            let before = containers(slug).await;
+            let before = runtime::services(slug).await;
             tokio::time::sleep(std::time::Duration::from_secs(10)).await;
-            for (name, restarts, status, code) in containers(slug).await {
-                let restarted = before.iter().any(|(n, r, ..)| *n == name && *r < restarts);
-                if restarted || (status == "exited" && code != "0") {
-                    writeln!(&log, "{name} crashed after start: {status} (exit {code})")?;
+            for c in runtime::services(slug).await {
+                let restarted = before
+                    .iter()
+                    .any(|b| b.name == c.name && b.restarts < c.restarts);
+                if restarted || c.exit_code.is_some() {
+                    let code = c.exit_code.unwrap_or_default();
+                    writeln!(
+                        &log,
+                        "{} crashed after start: {} (exit {code})",
+                        c.service, c.state
+                    )?;
                     ok = false;
                 }
             }
@@ -374,45 +360,6 @@ impl Model {
             .finish(db, ok, commit)
             .await?)
     }
-}
-
-/// `(service, restart count, status, exit code)` of each container of the app.
-async fn containers(slug: &str) -> Vec<(String, u64, String, String)> {
-    let Ok(ids) = tokio::process::Command::new("docker")
-        .args(["compose", "-p", slug, "ps", "-aq"])
-        .output()
-        .await
-    else {
-        return vec![];
-    };
-    let ids = String::from_utf8_lossy(&ids.stdout);
-    if ids.trim().is_empty() {
-        return vec![];
-    }
-    let Ok(out) = tokio::process::Command::new("docker")
-        .args([
-            "inspect",
-            "--format",
-            r#"{{index .Config.Labels "com.docker.compose.service"}} {{.RestartCount}} {{.State.Status}} {{.State.ExitCode}}"#,
-        ])
-        .args(ids.split_whitespace())
-        .output()
-        .await
-    else {
-        return vec![];
-    };
-    String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .filter_map(|l| {
-            let mut f = l.split(' ');
-            Some((
-                f.next()?.to_string(),
-                f.next()?.parse().ok()?,
-                f.next()?.to_string(),
-                f.next()?.to_string(),
-            ))
-        })
-        .collect()
 }
 
 /// Compose file for a repo that has a Dockerfile and no Compose file: one

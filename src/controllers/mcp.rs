@@ -8,6 +8,7 @@ use axum::{
     middleware::{self, Next},
     routing::any_service,
 };
+use futures_util::StreamExt;
 use loco_rs::prelude::*;
 use rmcp::{
     handler::server::wrapper::Parameters,
@@ -21,8 +22,8 @@ use serde::Deserialize;
 use std::sync::Arc;
 
 use crate::{
-    data::settings::Settings,
-    dtos::apps::{App, Deployment},
+    data::{runtime, settings::Settings},
+    dtos::apps::{App, Deployment, Service},
     models::{apps, deployments, users},
     workers::deploy::DeployWorker,
 };
@@ -79,7 +80,7 @@ impl Tatu {
         json(&out)
     }
 
-    #[tool(description = "One app: settings, last 10 deployments and `docker compose ps`.")]
+    #[tool(description = "One app: settings, last 10 deployments and its services.")]
     async fn app_status(&self, Parameters(Slug { slug }): Parameters<Slug>) -> Out {
         let settings = Settings::from_ctx(&self.ctx).map_err(|e| e.to_string())?;
         let app = apps::Model::find_by_slug(&self.ctx.db, &slug)
@@ -88,10 +89,15 @@ impl Tatu {
         let recent = deployments::Model::recent_for_app(&self.ctx.db, app.id, 10)
             .await
             .map_err(|e| e.to_string())?;
-        let ps = docker(&["compose", "-p", &slug, "ps", "--all"]).await?;
+        let services: Vec<Service> = runtime::services(&slug)
+            .await
+            .into_iter()
+            .map(Service::from)
+            .collect();
         Ok(format!(
-            "{}\n\n{ps}",
-            json(&App::new(&settings, app, recent))?
+            "{}\n\n{}",
+            json(&App::new(&settings, app, recent))?,
+            json(&services)?
         ))
     }
 
@@ -129,34 +135,12 @@ impl Tatu {
         apps::Model::find_by_slug(&self.ctx.db, &p.slug)
             .await
             .map_err(|_| format!("no app named {}", p.slug))?;
-        let tail = p.tail.unwrap_or(200).to_string();
-        docker(&[
-            "compose",
-            "-p",
-            &p.slug,
-            "logs",
-            "--no-color",
-            "--timestamps",
-            "--tail",
-            &tail,
-        ])
-        .await
+        let lines: Vec<String> = runtime::logs(&p.slug, None, p.tail.unwrap_or(200), false)
+            .map_err(|e| e.to_string())?
+            .collect()
+            .await;
+        Ok(lines.join("\n"))
     }
-}
-
-/// Runs docker; stdout and stderr together, as a person would see them.
-async fn docker(args: &[&str]) -> Out {
-    let out = tokio::process::Command::new("docker")
-        .args(args)
-        .stdin(std::process::Stdio::null())
-        .output()
-        .await
-        .map_err(|e| e.to_string())?;
-    Ok(format!(
-        "{}{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    ))
 }
 
 async fn bearer(State(ctx): State<AppContext>, req: Request, next: Next) -> Response {

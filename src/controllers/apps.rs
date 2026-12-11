@@ -6,10 +6,10 @@ use axum::{
 };
 use futures_util::StreamExt;
 use loco_rs::prelude::*;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncSeekExt};
+use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
 use crate::{
-    data::{caddy, keys, server, settings::Settings},
+    data::{caddy, keys, runtime, server, settings::Settings},
     dtos::{
         apps::{App, Deployment},
         server::{CloneCheck, Key},
@@ -118,7 +118,6 @@ struct LogsQuery {
 
 /// Streams the app's container output, or one service's with `?service=`: the last 300 lines, then follows.
 /// Each line reads `service-1  | <RFC 3339 time> <message>`.
-/// Closing the page drops the stream, which kills `docker compose logs`.
 #[debug_handler]
 async fn app_logs(
     _: Signed,
@@ -127,34 +126,7 @@ async fn app_logs(
     Query(q): Query<LogsQuery>,
 ) -> Result<Response> {
     let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
-    let mut child = tokio::process::Command::new("docker")
-        .args([
-            "compose",
-            "-p",
-            &app.slug,
-            "logs",
-            "--follow",
-            "--tail",
-            "300",
-            "--no-color",
-            "--timestamps",
-            "--",
-        ])
-        .args(q.service)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()?;
-    let lines = |r: Box<dyn tokio::io::AsyncRead + Send + Unpin>| {
-        futures_util::stream::unfold(tokio::io::BufReader::new(r).lines(), |mut l| async move {
-            l.next_line().await.ok().flatten().map(|s| (s, l))
-        })
-    };
-    let out = lines(Box::new(child.stdout.take().expect("piped")));
-    let err = lines(Box::new(child.stderr.take().expect("piped")));
-    let stream = futures_util::stream::select(out, err).map(move |line| {
-        let _alive = &child;
+    let stream = runtime::logs(&app.slug, q.service.as_deref(), 300, true)?.map(|line| {
         Event::default()
             .json_data(line + "\n")
             .map_err(|e| Error::string(&e.to_string()))
