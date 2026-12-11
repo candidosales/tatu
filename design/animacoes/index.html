@@ -1,0 +1,385 @@
+<!doctype html>
+<!-- Motion proposals for the panel. Open in a browser; every demo has a replay. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>tatu · motion</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sand: #f4efe6; --ink: #2b2620; --muted: #8a7f70; --line: #e5dccd; --ring: #d8cdbb;
+    --ok: #6b9a5b; --run: #c98a2b; --bad: #c25b45; --term: #1f1b16; --term-text: #d9cfbf;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--sand); color: var(--ink); font: 14px/1.45 Geist, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .page { max-width: 1180px; margin: 0 auto; padding: 48px 32px 120px; }
+  h1 { font: 700 40px 'Bricolage Grotesque', sans-serif; letter-spacing: -.02em; }
+  h2 { font: 700 24px 'Bricolage Grotesque', sans-serif; letter-spacing: -.01em; }
+  .mono { font-family: 'Geist Mono', monospace; }
+  .muted { color: var(--muted); }
+  section { margin-top: 64px; }
+  .meta { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 18px; }
+  .meta span { font: 12px 'Geist Mono', monospace; padding: 3px 9px; border-radius: 99px; background: #fff; box-shadow: 0 0 0 1px var(--line); color: var(--muted); }
+  .meta b { color: var(--ink); font-weight: 500; }
+  .row { display: grid; gap: 20px; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); }
+  .stage { background: #ece5d8; border-radius: 18px; padding: 18px; position: relative; }
+  .stage > .label { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 12px; color: var(--muted); }
+  .stage > .label b { color: var(--ink); font-weight: 600; font-size: 13px; }
+  .replay { margin-left: auto; font: 12px Geist, sans-serif; border: 0; background: #fff; box-shadow: 0 0 0 1px var(--ring); padding: 4px 12px; border-radius: 99px; cursor: pointer; color: var(--ink); }
+  .pick { box-shadow: 0 0 0 2px var(--ink); }
+  .toolbar { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--sand) 92%, transparent); backdrop-filter: blur(6px); display: flex; gap: 14px; align-items: center; padding: 12px 0; margin-top: 24px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .toolbar label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .toolbar .r { margin-left: auto; }
+
+  /* panel kit, copied from the app */
+  .card { background: #fbf8f2; border-radius: 16px; box-shadow: 0 0 0 1px var(--line); }
+  .btn { border: 0; padding: 10px 20px; border-radius: 99px; font: 14px Geist, sans-serif; cursor: pointer; background: var(--ink); color: var(--sand); }
+  .btn.ghost { background: transparent; color: var(--ink); box-shadow: 0 0 0 1px var(--ring); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .pill { border: 0; padding: 6px 14px; border-radius: 99px; font: 12px Geist, sans-serif; cursor: pointer; background: transparent; box-shadow: 0 0 0 1px var(--ring); color: var(--ink); }
+  .dot { position: relative; display: flex; width: 10px; height: 10px; flex: none; }
+  .dot i { width: 10px; height: 10px; border-radius: 99px; background: var(--line); transition: background-color 300ms var(--ease-out); }
+  .dot.run i { background: var(--run); } .dot.ok i { background: var(--ok); } .dot.bad i { background: var(--bad); }
+  .dot.run::before { content: ''; position: absolute; inset: 0; border-radius: 99px; background: var(--run); opacity: .6; animation: ping 1s cubic-bezier(0, 0, .2, 1) infinite; }
+  @keyframes ping { 75%, 100% { transform: scale(2); opacity: 0; } }
+  .sq { display: block; width: 12px; height: 12px; border-radius: 3px; background: var(--ok); flex: none; }
+  .sq.bad { background: var(--bad); } .sq.run { background: var(--run); }
+  .term { background: var(--term); color: var(--term-text); font: 12px/20px 'Geist Mono', monospace; border-radius: 12px; padding: 10px 14px; height: 168px; overflow: hidden; }
+  .term .e { color: #e08a75; } .term .g { color: #9fc38f; }
+
+  /* ------- 1. deploy finished ------- */
+  .app { padding: 18px 20px; }
+  .app .head { display: flex; align-items: center; gap: 12px; }
+  .app .name { font-weight: 500; font-size: 15px; }
+  .app .where { font-size: 12px; color: var(--muted); transition: color 300ms var(--ease-out); }
+  .app .where.bad { color: var(--bad); }
+  .app .head .btn { margin-left: auto; }
+  .squares { display: flex; gap: 6px; margin-top: 14px; align-items: center; }
+  .log { display: grid; grid-template-rows: 0fr; }
+  .log > div { min-height: 0; overflow: hidden; }
+  .log.open { grid-template-rows: 1fr; }
+  .log.open > div { padding-top: 14px; }
+  [data-v="a"] .log, [data-v="b"] .log, [data-v="c"] .log { transition: grid-template-rows 320ms var(--ease-out); }
+  [data-v="a"] .log > div, [data-v="b"] .log > div, [data-v="c"] .log > div { transition: padding-top 320ms var(--ease-out); }
+  .sq.enter { animation: land 380ms var(--ease-out) both; }
+  @keyframes land { from { transform: scale(.4); opacity: 0; } }
+  .dot.done::after { content: ''; position: absolute; inset: 0; border-radius: 99px; background: currentColor; animation: once 700ms var(--ease-out) forwards; }
+  .dot.ok.done { color: var(--ok); } .dot.bad.done { color: var(--bad); }
+  @keyframes once { from { transform: scale(1); opacity: .55; } to { transform: scale(3.2); opacity: 0; } }
+  .mascot { width: 44px; height: 44px; margin-left: 6px; opacity: 0; transform: translateY(6px) scale(.85); pointer-events: none;
+    transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+  .mascot.show { opacity: 1; transform: none; transition: opacity 260ms var(--ease-out), transform 520ms cubic-bezier(.34, 1.56, .64, 1); }
+  .ghost-fly { position: fixed; z-index: 20; background: var(--term); border-radius: 12px; transform-origin: 0 0; pointer-events: none; }
+
+  /* ------- 2. press ------- */
+  .press .btn, .press .pill { transition: transform 160ms var(--ease-out), background-color 150ms; }
+  .press .btn:active:not(:disabled), .press .pill:active { transform: scale(.97); }
+
+  /* ------- 3. copy ------- */
+  .cp { position: relative; display: inline-grid; min-width: 74px; justify-items: center; }
+  .cp > span { grid-area: 1 / 1; display: inline-flex; gap: 5px; align-items: center; }
+  .after-copy .cp > span { transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), filter 150ms var(--ease-out); }
+  .after-copy .cp .b { opacity: 0; transform: scale(.8); filter: blur(2px); }
+  .after-copy .cp.done .a { opacity: 0; transform: scale(.8); filter: blur(2px); }
+  .after-copy .cp.done .b { opacity: 1; transform: none; filter: none; }
+  .before-copy .cp .b { display: none; } .before-copy .cp.done .a { display: none; } .before-copy .cp.done .b { display: inline-flex; }
+  .before-copy .cp { min-width: 0; display: inline-block; }
+  .cmd { display: flex; gap: 8px; align-items: center; }
+  .cmd code { flex: 1; background: var(--term); color: var(--term-text); font: 12px 'Geist Mono', monospace; padding: 8px 12px; border-radius: 8px; }
+
+  /* ------- 4. tooltip ------- */
+  .tipwrap { position: relative; outline: none; }
+  .tipwrap .sq { cursor: default; }
+  .tip { position: absolute; bottom: 100%; left: -8px; margin-bottom: 8px; white-space: nowrap; background: var(--term); color: var(--term-text); font-size: 12px; padding: 6px 10px; border-radius: 8px; z-index: 5; }
+  .tip b { color: #9fc38f; font-weight: 600; }
+  .tip::after { content: ''; position: absolute; top: 100%; left: 12px; border: 4px solid transparent; border-top-color: var(--term); }
+  .before-tip .tip { visibility: hidden; } .before-tip .tipwrap:hover .tip, .before-tip .tipwrap:focus .tip { visibility: visible; }
+  .after-tip .tip { opacity: 0; transform: translateY(4px) scale(.97); transform-origin: 12px 100%; transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out); pointer-events: none; }
+  .after-tip .tipwrap:hover .tip, .after-tip .tipwrap:focus .tip { opacity: 1; transform: none; }
+  .after-tip .squares:hover .tip { transition-duration: 0ms; }
+  .after-tip .tipwrap:hover .sq, .after-tip .tipwrap:focus .sq { box-shadow: 0 0 0 2px #fbf8f2, 0 0 0 4px rgb(43 38 32 / .3); }
+
+  /* ------- 5. login ------- */
+  .login { padding: 28px; height: 300px; overflow: hidden; }
+  .login form { width: 260px; display: grid; gap: 10px; }
+  .login h3 { font: 700 22px 'Bricolage Grotesque', sans-serif; margin-bottom: 6px; }
+  .in { background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px var(--line); padding: 11px 14px; color: var(--muted); font-size: 13px; }
+  .boxes { display: flex; gap: 6px; }
+  .boxes span { width: 38px; height: 46px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; font: 500 18px 'Geist Mono', monospace; }
+  .after-login .boxes span.f { animation: digit 180ms var(--ease-out); box-shadow: 0 0 0 1px var(--ink); }
+  @keyframes digit { from { transform: scale(.9); } }
+  .after-login .step { animation: step-in 240ms var(--ease-out) both; }
+  @keyframes step-in { from { opacity: 0; transform: translateX(14px); } }
+  .after-login .shake { animation: shake 320ms var(--ease-out); }
+  @keyframes shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+  .err { color: var(--bad); font-size: 12px; min-height: 18px; }
+
+  /* ------- 6. first run ------- */
+  .first { height: 340px; overflow: hidden; display: grid; place-items: center; position: relative; }
+  .first h3 { font: 700 26px 'Bricolage Grotesque', sans-serif; position: absolute; top: 18px; }
+  .first img { position: absolute; top: 62px; width: 150px; }
+  .tiles { position: absolute; bottom: 22px; display: flex; gap: 12px; }
+  .tiles .card { width: 132px; padding: 16px 12px; text-align: center; font-weight: 500; }
+  .tiles .card small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .after-first.go img { animation: hello 900ms cubic-bezier(.34, 1.4, .64, 1) both; transform-origin: 50% 90%; }
+  @keyframes hello { 0% { opacity: 0; transform: translateY(24px) rotate(-4deg); } 55% { opacity: 1; transform: translateY(0) rotate(3deg); } 75% { transform: rotate(-2deg); } 100% { transform: none; } }
+  .after-first.go .tiles .card { animation: rise 420ms var(--ease-out) both; }
+  .after-first.go .tiles .card:nth-child(1) { animation-delay: 260ms; }
+  .after-first.go .tiles .card:nth-child(2) { animation-delay: 310ms; }
+  .after-first.go .tiles .card:nth-child(3) { animation-delay: 375ms; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+  .after-first.go h3 { animation: rise 360ms var(--ease-out) both; }
+  .tiles .card { transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out); cursor: pointer; }
+  @media (hover: hover) and (pointer: fine) { .after-first .tiles .card:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px var(--ring), 0 6px 16px -8px rgb(43 38 32 / .35); } }
+  .after-first .tiles .card:active { transform: scale(.97); }
+
+  /* ------- 7. log expand ------- */
+  .expand-host { height: 260px; position: relative; }
+  .xterm { position: relative; }
+  .xterm .bar { position: absolute; top: 8px; right: 8px; }
+  .xterm .bar button { width: 28px; height: 28px; border-radius: 99px; border: 0; background: rgb(255 255 255 / .1); color: var(--sand); cursor: pointer; }
+  .xterm.full { position: fixed; inset: 0; z-index: 40; border-radius: 0; height: auto; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+    .mascot, .mascot.show, .after-tip .tip, .after-copy .cp > span { transform: none !important; }
+    .dot.run::before { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Motion for tatu</h1>
+  <p class="muted" style="margin-top:6px">Each block: today on the left, proposal on the right. Easing <span class="mono">--ease-out: cubic-bezier(0.23, 1, 0.32, 1)</span>.</p>
+
+  <div class="toolbar">
+    <label><input type="checkbox" id="fail"> next deploy fails</label>
+    <label><input type="checkbox" id="slow"> slow motion ×4</label>
+    <span class="r muted">reduced motion is respected: macOS › Accessibility › Display › Reduce motion</span>
+  </div>
+
+  <!-- 1 -->
+  <section>
+    <h2>1 · A deploy finishes</h2>
+    <div class="meta"><span>purpose <b>preventing a jarring change · state</b></span><span>frequency <b>a few per day</b></span><span>duration <b>320–520 ms</b></span></div>
+    <p class="muted" style="margin-bottom:16px">Today the live log disappears in one frame, the card shrinks 180 px, and the new square appears without a bridge. Pick one of three.</p>
+    <div class="row" style="--n:2">
+      <div class="stage" data-v="0"><div class="label"><b>Today</b><button class="replay" data-deploy>Deploy</button></div></div>
+      <div class="stage" data-v="a"><div class="label"><b>A · Calm</b> log closes, square lands, dot pulses once<button class="replay" data-deploy>Deploy</button></div></div>
+      <div class="stage" data-v="b"><div class="label"><b>B · Tatu</b> A, plus the tatu greets success for 1.6 s<button class="replay" data-deploy>Deploy</button></div></div>
+      <div class="stage" data-v="c"><div class="label"><b>C · Fold</b> the log folds into its square<button class="replay" data-deploy>Deploy</button></div></div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section>
+    <h2>2 · Buttons answer the press</h2>
+    <div class="meta"><span>purpose <b>feedback</b></span><span>frequency <b>tens per day</b></span><span><b>scale(.97) · 160 ms</b></span></div>
+    <div class="row">
+      <div class="stage"><div class="label"><b>Today</b></div><div style="display:flex;gap:10px"><button class="btn">Deploy</button><button class="btn ghost">Deploy</button><button class="pill">Copy</button></div></div>
+      <div class="stage press"><div class="label"><b>Proposal</b> hold the mouse down</div><div style="display:flex;gap:10px"><button class="btn">Deploy</button><button class="btn ghost">Deploy</button><button class="pill">Copy</button></div></div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section>
+    <h2>3 · Copy → Copied</h2>
+    <div class="meta"><span>purpose <b>feedback</b></span><span>frequency <b>occasional</b></span><span><b>crossfade 150 ms · fixed width · back after 1.5 s</b></span></div>
+    <p class="muted" style="margin-bottom:16px">Today the button grows when the label changes and never returns to "Copy".</p>
+    <div class="row">
+      <div class="stage before-copy"><div class="label"><b>Today</b></div><div class="cmd"><code>sudo systemctl start caddy</code><button class="pill cp" data-copy="stay"><span class="a">Copy</span><span class="b">Copied</span></button></div></div>
+      <div class="stage after-copy press"><div class="label"><b>Proposal</b></div><div class="cmd"><code>sudo systemctl start caddy</code><button class="pill cp" data-copy><span class="a">Copy</span><span class="b"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Copied</span></button></div></div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section>
+    <h2>4 · Deploy history tooltip</h2>
+    <div class="meta"><span>purpose <b>spatial · preventing a jarring change</b></span><span>frequency <b>tens per day</b></span><span><b>125 ms in · instant between squares</b></span></div>
+    <p class="muted" style="margin-bottom:16px">Grows from its square. Moving along the row switches instantly, so scanning stays fast.</p>
+    <div class="row">
+      <div class="stage before-tip"><div class="label"><b>Today</b> hover the squares</div><div class="card app" style="padding-top:44px"><div class="squares" data-tips></div></div></div>
+      <div class="stage after-tip"><div class="label"><b>Proposal</b> hover the squares</div><div class="card app" style="padding-top:44px"><div class="squares" data-tips></div></div></div>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section>
+    <h2>5 · Two-step sign-in</h2>
+    <div class="meta"><span>purpose <b>state · feedback</b></span><span>frequency <b>once a session</b></span><span><b>step 240 ms · digit 180 ms · wrong code shake 320 ms</b></span></div>
+    <div class="row">
+      <div class="stage before-login"><div class="label"><b>Today</b><button class="replay" data-login>Play</button></div><div class="card login"></div></div>
+      <div class="stage after-login"><div class="label"><b>Proposal</b><button class="replay" data-login>Play</button></div><div class="card login"></div></div>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section>
+    <h2>6 · First app (first run)</h2>
+    <div class="meta"><span>purpose <b>delight</b></span><span>frequency <b>once, ever</b></span><span><b>tatu 900 ms · tiles staggered 50–65 ms</b></span></div>
+    <p class="muted" style="margin-bottom:16px">The only place with bounce. Clicks work during the entrance.</p>
+    <div class="row">
+      <div class="stage"><div class="label"><b>Today</b><button class="replay" data-first>Replay</button></div><div class="card first before-first"><h3>First app</h3><img src="../mascote/final/tatu-ok-512.png" alt=""><div class="tiles"><div class="card">GitHub<small>app install</small></div><div class="card">GitLab<small>OAuth</small></div><div class="card">git URL<small>deploy key</small></div></div></div></div>
+      <div class="stage"><div class="label"><b>Proposal</b><button class="replay" data-first>Replay</button></div><div class="card first after-first go"><h3>First app</h3><img src="../mascote/final/tatu-ok-512.png" alt=""><div class="tiles"><div class="card">GitHub<small>app install</small></div><div class="card">GitLab<small>OAuth</small></div><div class="card">git URL<small>deploy key</small></div></div></div></div>
+    </div>
+  </section>
+
+  <!-- 7 -->
+  <section>
+    <h2>7 · Log goes full screen</h2>
+    <div class="meta"><span>purpose <b>spatial</b></span><span>frequency <b>occasional</b></span><span><b>grows out of the box · 240 ms in, 160 ms out · Esc closes</b></span></div>
+    <div class="row">
+      <div class="stage"><div class="label"><b>Today</b></div><div class="expand-host"><div class="term xterm" data-x="0"><div class="bar"><button>⤢</button></div></div></div></div>
+      <div class="stage"><div class="label"><b>Proposal</b></div><div class="expand-host"><div class="term xterm" data-x="1"><div class="bar"><button>⤢</button></div></div></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Left out on purpose</h2>
+    <ul class="muted" style="margin-top:10px;padding-left:18px;line-height:1.9">
+      <li>Route and tab transitions: core navigation, used all day. Instant is faster.</li>
+      <li>Streaming log lines: data being read. Text that moves is harder to read.</li>
+      <li>Server checks list: functional status, no decoration.</li>
+      <li>Hover lift on app cards: seen dozens of times a day, adds nothing.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const slow = () => $('#slow').checked ? 4 : 1
+$('#slow').onchange = () => document.documentElement.style.setProperty('--x', slow())
+// slow motion: scale every CSS duration via the Web Animations API
+const wait = ms => new Promise(r => setTimeout(r, ms * slow()))
+new MutationObserver(() => { if (slow() > 1) document.getAnimations().forEach(a => { if (!a._s) { a._s = 1; a.playbackRate = 1 / slow() } }) })
+  .observe(document.body, { subtree: true, attributes: true, childList: true })
+
+const LINES = ['$ git fetch origin main', 'HEAD is now at 4f2a9c1 checkout: faster cart', '$ docker compose up --build --wait', '#1 [web] FROM node:22-alpine', '#7 [web] RUN pnpm install --frozen-lockfile', '#9 [web] RUN pnpm build', ' ✔ Container shop-db-1   Healthy', ' ✔ Container shop-web-1  Started', '$ crash check +10 s']
+
+// ---------- 1 ----------
+function appCard(stage) {
+  const old = $('.card', stage); old && old.remove()
+  stage.insertAdjacentHTML('beforeend', `<div class="card app">
+    <div class="head"><span class="dot ok"><i></i></span><div><div class="name">storefront</div><div class="where">shop.acme.dev · main · live 4 minutes ago</div></div>
+    <img class="mascot" alt=""><button class="btn ghost">Deploy</button></div>
+    <div class="log"><div><div class="term"></div></div></div>
+    <div class="squares">${'ok ok bad ok ok ok ok'.split(' ').map(c => `<span class="sq ${c === 'bad' ? 'bad' : ''}"></span>`).join('')}</div></div>`)
+}
+$$('[data-v]').forEach(appCard)
+$$('[data-deploy]').forEach(b => b.onclick = () => deploy(b.closest('.stage')))
+document.addEventListener('click', e => { const b = e.target.closest('[data-v] .head .btn'); if (b) deploy(b.closest('.stage')) })
+
+async function deploy(stage) {
+  const v = stage.dataset.v, card = $('.card', stage), btn = $('.head .btn', card), dot = $('.dot', card),
+    where = $('.where', card), log = $('.log', card), term = $('.term', card), squares = $('.squares', card), m = $('.mascot', card)
+  if (btn.disabled) return
+  const fail = $('#fail').checked
+  btn.disabled = true; btn.classList.remove('ghost')
+  dot.className = 'dot run'; where.className = 'where'; where.textContent = 'shop.acme.dev · main · deploying'
+  m.classList.remove('show'); term.innerHTML = ''
+  log.classList.add('open')
+  for (const l of fail ? [...LINES.slice(0, 5), '<span class="e">ERR_PNPM_OUTDATED_LOCKFILE  lockfile is out of date</span>'] : [...LINES, '<span class="g">live · 38 s</span>']) {
+    term.insertAdjacentHTML('beforeend', `<div>${l}</div>`); term.scrollTop = term.scrollHeight; await wait(220)
+  }
+  await wait(500)
+  const sq = document.createElement('span'); sq.className = 'sq' + (fail ? ' bad' : '')
+  const finish = () => {
+    dot.className = 'dot ' + (fail ? 'bad' : 'ok'); btn.disabled = false; btn.classList.add('ghost')
+    where.textContent = fail ? 'shop.acme.dev · main · last deploy failed just now' : 'shop.acme.dev · main · live just now'
+    where.className = 'where' + (fail ? ' bad' : '')
+  }
+  if (v === '0') { log.classList.remove('open'); squares.prepend(sq); finish(); return }
+  if (v === 'c') {
+    // measure where the square will be once the log is closed
+    const from = term.getBoundingClientRect()
+    log.style.transition = 'none'; log.firstElementChild.style.transition = 'none'
+    log.classList.remove('open'); sq.style.visibility = 'hidden'; squares.prepend(sq)
+    const to = sq.getBoundingClientRect()
+    log.classList.add('open'); log.offsetHeight
+    log.style.transition = ''; log.firstElementChild.style.transition = ''
+    const g = document.createElement('div'); g.className = 'ghost-fly'
+    Object.assign(g.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' })
+    document.body.append(g)
+    term.style.visibility = 'hidden'
+    log.classList.remove('open')
+    const sx = to.width / from.width, sy = to.height / from.height
+    await g.animate([
+      { transform: 'none', borderRadius: '12px', backgroundColor: '#1f1b16' },
+      { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${sx}, ${sy})`, borderRadius: `${3 / sx}px / ${3 / sy}px`, backgroundColor: fail ? '#c25b45' : '#6b9a5b' }
+    ], { duration: 460 * slow(), easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }).finished
+    g.remove(); term.style.visibility = ''; sq.style.visibility = ''
+    finish(); dot.classList.add('done'); return
+  }
+  log.classList.remove('open')
+  await wait(140)
+  sq.classList.add('enter'); squares.prepend(sq)
+  finish(); dot.classList.add('done')
+  if (v === 'b') {
+    m.src = fail ? '../mascote/final/tatu-falhou-128.png' : '../mascote/final/tatu-ok-128.png'
+    if (!fail) { m.classList.add('show'); await wait(1600); m.classList.remove('show') }
+  }
+}
+
+// ---------- 3 ----------
+$$('[data-copy]').forEach(b => b.onclick = () => {
+  b.classList.add('done')
+  if (b.dataset.copy !== 'stay') { clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('done'), 1500) }
+})
+
+// ---------- 4 ----------
+const hist = [['#118', 'live', 'push 4f2a9c1', '4 min ago', '38s'], ['#117', 'live', 'push 9be02d4', '2 h ago', '41s'], ['#116', 'failed', 'push 77c1e0a', '2 h ago', '12s'], ['#115', 'live', 'manual', 'yesterday', '36s'], ['#114', 'live', 'push 1a0d3f7', 'yesterday', '39s'], ['#113', 'live', 'push c0ffee1', '3 days ago', '40s']]
+$$('[data-tips]').forEach(r => r.innerHTML = hist.map(([id, s, tr, ago, took]) =>
+  `<span class="tipwrap" tabindex="0"><span class="sq ${s === 'failed' ? 'bad' : ''}"></span><span class="tip"><b style="${s === 'failed' ? 'color:#e08a75' : ''}">${id} ${s}</b> · ${tr} · ${ago} · ${took}</span></span>`).join(''))
+
+// ---------- 5 ----------
+async function login(stage) {
+  const box = $('.login', stage), after = stage.classList.contains('after-login')
+  if (box._busy) return; box._busy = 1
+  box.innerHTML = `<form class="step"><h3>Sign in</h3><div class="in">you@example.com</div><div class="in">••••••••••</div><button class="btn" type="button">Sign in</button></form>`
+  await wait(900)
+  box.innerHTML = `<form class="step"><h3>Two-step code</h3><div class="boxes">${'<span></span>'.repeat(6)}</div><div class="err"></div></form>`
+  const type = async code => { const s = $$('.boxes span', box); for (let i = 0; i < 6; i++) { s[i].textContent = code[i]; s[i].classList.add('f'); await wait(140) } }
+  await wait(500); await type('418204'); await wait(250)
+  $('.err', box).textContent = 'Wrong code'
+  if (after) { const b = $('.boxes', box); b.classList.remove('shake'); b.offsetWidth; b.classList.add('shake') }
+  await wait(900)
+  $$('.boxes span', box).forEach(s => { s.textContent = ''; s.classList.remove('f') }); $('.err', box).textContent = ''
+  await wait(300); await type('418205'); await wait(400)
+  box.innerHTML = `<form class="step"><h3>Welcome</h3><p class="muted">Opening your apps…</p></form>`
+  box._busy = 0
+}
+$$('[data-login]').forEach(b => b.onclick = () => login(b.closest('.stage')))
+$$('.login').forEach(b => b.innerHTML = `<form><h3>Sign in</h3><div class="in">email</div><div class="in">password</div><button class="btn" type="button">Sign in</button></form>`)
+
+// ---------- 6 ----------
+$$('[data-first]').forEach(b => b.onclick = () => {
+  const f = $('.first', b.closest('.stage')); if (!f.classList.contains('after-first')) return
+  f.classList.remove('go'); f.offsetWidth; f.classList.add('go')
+})
+
+// ---------- 7 ----------
+$$('.xterm').forEach(x => {
+  x.insertAdjacentHTML('beforeend', LINES.concat(LINES).map(l => `<div>${l}</div>`).join(''))
+  const btn = $('button', x)
+  const toggle = async () => {
+    const animate = x.dataset.x === '1' && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    const first = x.getBoundingClientRect()
+    x.classList.toggle('full'); btn.textContent = x.classList.contains('full') ? '⤡' : '⤢'
+    if (!animate) return
+    // origin at the small box's centre, so the screen grows out of it; 4% scale keeps text crisp
+    const r = first, o = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`
+    if (!x.classList.contains('full')) { x.classList.add('full'); x.style.transformOrigin = o
+      await x.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.97)' }], { duration: 160 * slow(), easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }).finished
+      x.classList.remove('full'); return }
+    x.style.transformOrigin = o
+    x.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 240 * slow(), easing: 'cubic-bezier(0.32, 0.72, 0, 1)' })
+  }
+  btn.onclick = toggle
+  addEventListener('keydown', e => { if (e.key === 'Escape' && x.classList.contains('full')) toggle() })
+})
+</script>
+</body>
+</html>

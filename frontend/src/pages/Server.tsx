@@ -489,7 +489,7 @@ function Rebooting() {
   }, [])
   return (
     <section className="mt-8 rounded-2xl bg-white ring-2 ring-run px-6 py-5 flex items-center gap-3">
-      <span className="size-2.5 rounded-full bg-run animate-pulse" />
+      <span className="size-2.5 rounded-full bg-run animate-pulse motion-reduce:animate-none" />
       {t.server.reboot.rebooting}
       <span className="ml-auto font-mono text-xs text-muted">
         {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}

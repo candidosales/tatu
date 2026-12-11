@@ -1,4 +1,10 @@
-import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+} from 'react'
 import { ago, isActive } from '../api'
 import type { Deployment } from '../bindings/Deployment'
 import { t } from '../i18n'
@@ -10,7 +16,7 @@ export const Button = ({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { ghost?: boolean }) => (
   <button
     {...props}
-    className={`px-5 py-2.5 rounded-full disabled:opacity-50 cursor-pointer ${ghost ? 'ring-1 ring-[#d8cdbb] hover:bg-white' : 'bg-ink text-sand hover:bg-black'} ${className}`}
+    className={`px-5 py-2.5 rounded-full disabled:opacity-50 cursor-pointer transition-[transform,background-color] duration-150 ease-(--ease-out) active:enabled:scale-97 ${ghost ? 'ring-1 ring-[#d8cdbb] hover:bg-white' : 'bg-ink text-sand hover:bg-black'} ${className}`}
   />
 )
 
@@ -29,17 +35,32 @@ export function Dot({ status }: { status?: string }) {
       : status === 'failed'
         ? 'bg-bad'
         : 'bg-ok'
+  // One pulse when a deploy ends, so the new state is noticed.
+  const was = useRef(status)
+  const [pulse, setPulse] = useState(false)
+  useEffect(() => {
+    if (was.current && isActive(was.current) && status && !isActive(status)) setPulse(true)
+    was.current = status
+  }, [status])
   return (
     <span className="relative flex size-2.5 shrink-0">
       {status && isActive(status) && (
-        <span className={`absolute inset-0 rounded-full animate-ping opacity-60 ${color}`} />
+        <span
+          className={`absolute inset-0 rounded-full animate-ping motion-reduce:animate-none opacity-60 ${color}`}
+        />
       )}
-      <span className={`size-2.5 rounded-full ${color}`} />
+      {pulse && (
+        <span
+          onAnimationEnd={() => setPulse(false)}
+          className={`absolute inset-0 rounded-full animate-done ${color}`}
+        />
+      )}
+      <span className={`size-2.5 rounded-full transition-colors duration-300 ${color}`} />
     </span>
   )
 }
 
-export function Square({ d }: { d: Deployment }) {
+export function Square({ d, fresh }: { d: Deployment; fresh?: boolean }) {
   const active = isActive(d.status)
   const failed = d.status === 'failed'
   const color = active ? 'bg-run' : failed ? 'bg-bad' : 'bg-ok'
@@ -56,9 +77,9 @@ export function Square({ d }: { d: Deployment }) {
   return (
     <span tabIndex={0} className="group relative outline-none">
       <span
-        className={`block size-3 rounded-sm ${color} group-hover:ring-2 group-focus:ring-2 ring-ink/30 ring-offset-1`}
+        className={`block size-3 rounded-sm transition-colors duration-300 ${fresh ? 'animate-land' : ''} ${color} group-hover:ring-2 group-focus:ring-2 ring-ink/30 ring-offset-1`}
       />
-      <span className="invisible group-hover:visible group-focus:visible absolute bottom-full -left-2 mb-2 z-10 whitespace-nowrap rounded-lg bg-term text-term-text px-2.5 py-1.5 after:absolute after:top-full after:left-3 after:border-4 after:border-transparent after:border-t-term">
+      <span className="opacity-0 translate-y-1 scale-97 pointer-events-none origin-[12px_100%] transition-[opacity,translate,scale] duration-125 ease-(--ease-out) group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 group-focus:opacity-100 group-focus:translate-y-0 group-focus:scale-100 absolute bottom-full -left-2 mb-2 z-10 whitespace-nowrap rounded-lg bg-term text-term-text px-2.5 py-1.5 after:absolute after:top-full after:left-3 after:border-4 after:border-transparent after:border-t-term">
         <b className={active ? 'text-run' : failed ? 'text-[#e08a75]' : 'text-[#9fc38f]'}>
           #{d.id} {active ? t.apps.deploying : failed ? t.apps.failed : t.apps.live}
         </b>
@@ -75,6 +96,14 @@ export function Square({ d }: { d: Deployment }) {
 
 export function Copy({ text }: { text: string | (() => Promise<string>) }) {
   const [done, setDone] = useState(false)
+  useEffect(() => {
+    if (!done) return
+    const id = setTimeout(() => setDone(false), 1500)
+    return () => clearTimeout(id)
+  }, [done])
+  const face =
+    'col-start-1 row-start-1 inline-flex items-center gap-1 transition-[opacity,scale,filter] duration-150 ease-(--ease-out)'
+  const off = 'opacity-0 scale-80 blur-[2px]'
   return (
     <button
       type="button"
@@ -82,9 +111,25 @@ export function Copy({ text }: { text: string | (() => Promise<string>) }) {
         await navigator.clipboard.writeText(typeof text === 'string' ? text : await text())
         setDone(true)
       }}
-      className="shrink-0 px-3.5 py-1.5 rounded-full ring-1 ring-[#d8cdbb] text-xs cursor-pointer hover:bg-white"
+      className="shrink-0 inline-grid justify-items-center px-3.5 py-1.5 rounded-full ring-1 ring-[#d8cdbb] text-xs cursor-pointer hover:bg-white transition-transform duration-150 ease-(--ease-out) active:scale-97"
     >
-      {done ? t.kit.copied : t.kit.copy}
+      <span aria-hidden={done} className={`${face} ${done ? off : ''}`}>
+        {t.kit.copy}
+      </span>
+      <span aria-hidden={!done} className={`${face} ${done ? '' : off}`}>
+        <svg
+          viewBox="0 0 24 24"
+          className="size-3"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+        {t.kit.copied}
+      </span>
     </button>
   )
 }

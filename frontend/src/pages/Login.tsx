@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, HttpError, json } from '../api'
 import art from '../assets/login.webp'
 import { t } from '../i18n'
@@ -15,6 +15,14 @@ export function Login() {
   const [busy, setBusy] = useState(false)
   const [digits, setDigits] = useState('')
   const [focused, setFocused] = useState(false)
+  const boxes = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!error || !boxes.current || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    boxes.current.animate(
+      [0, -6, 5, -3, 2, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+      { duration: 320, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+    )
+  }, [error])
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -46,13 +54,13 @@ export function Login() {
 
   // One real input (keeps paste and one-time-code autofill) drawn as six boxes; the sixth digit submits.
   const code = (
-    <div className="relative flex gap-2">
+    <div ref={boxes} className="relative flex gap-2">
       {Array.from({ length: 6 }, (_, i) => (
         <span
           key={i}
           className={`flex-1 h-12 rounded-lg bg-white grid place-items-center font-mono text-lg ${focused && i === Math.min(digits.length, 5) ? 'ring-2 ring-ink' : `ring-1 ${error ? 'ring-bad' : 'ring-line'}`}`}
         >
-          {digits[i]}
+          {digits[i] && <span className="animate-digit">{digits[i]}</span>}
         </span>
       ))}
       <input
@@ -85,59 +93,61 @@ export function Login() {
       </div>
       <div className="flex items-center justify-center p-6">
         <form onSubmit={submit} className="w-80 space-y-3">
-          {step.step === 'password' && (
-            <>
-              <h2 className="font-display tracking-tight text-2xl font-bold mb-4">
-                {t.login.title}
-              </h2>
-              <Input
-                name="email"
-                type="email"
-                placeholder={t.login.email}
-                autoComplete="username"
-                required
-                autoFocus
-              />
-              <Input
-                name="password"
-                type="password"
-                placeholder={t.login.password}
-                autoComplete="current-password"
-                required
-              />
-            </>
-          )}
-          {step.step === 'code' && (
-            <>
-              <h2 className="font-display tracking-tight text-2xl font-bold mb-4">
-                {t.login.code}
-              </h2>
-              {code}
-            </>
-          )}
-          {step.step === 'enroll' && (
-            <>
-              <h2 className="font-display tracking-tight text-2xl font-bold mb-4">
-                {t.login.enroll}
-              </h2>
-              <img
-                src={step.qr}
-                alt=""
-                className="size-44 bg-white p-2 rounded-xl ring-1 ring-line"
-              />
-              <div className="rounded-xl bg-white ring-1 ring-line p-3 space-y-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted mr-auto">{t.login.key}</span>
-                  <Copy text={step.secret} />
+          <div key={step.step} className="space-y-3 animate-step">
+            {step.step === 'password' && (
+              <>
+                <h2 className="font-display tracking-tight text-2xl font-bold mb-4">
+                  {t.login.title}
+                </h2>
+                <Input
+                  name="email"
+                  type="email"
+                  placeholder={t.login.email}
+                  autoComplete="username"
+                  required
+                  autoFocus
+                />
+                <Input
+                  name="password"
+                  type="password"
+                  placeholder={t.login.password}
+                  autoComplete="current-password"
+                  required
+                />
+              </>
+            )}
+            {step.step === 'code' && (
+              <>
+                <h2 className="font-display tracking-tight text-2xl font-bold mb-4">
+                  {t.login.code}
+                </h2>
+                {code}
+              </>
+            )}
+            {step.step === 'enroll' && (
+              <>
+                <h2 className="font-display tracking-tight text-2xl font-bold mb-4">
+                  {t.login.enroll}
+                </h2>
+                <img
+                  src={step.qr}
+                  alt=""
+                  className="size-44 bg-white p-2 rounded-xl ring-1 ring-line"
+                />
+                <div className="rounded-xl bg-white ring-1 ring-line p-3 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted mr-auto">{t.login.key}</span>
+                    <Copy text={step.secret} />
+                  </div>
+                  <p className="font-mono text-sm select-all">
+                    {step.secret.match(/.{4}/g)?.join(' ')}
+                  </p>
+                  <p className="text-xs text-muted">{t.login.keepKey}</p>
                 </div>
-                <p className="font-mono text-sm select-all">
-                  {step.secret.match(/.{4}/g)?.join(' ')}
-                </p>
-                <p className="text-xs text-muted">{t.login.keepKey}</p>
-              </div>
-              {code}
-            </>
-          )}
+                {code}
+              </>
+            )}
+          </div>
           {error && <p className="text-bad text-xs">{error}</p>}
           <Button className="w-full" disabled={busy}>
             {step.step === 'enroll' ? t.login.activate : t.login.title}

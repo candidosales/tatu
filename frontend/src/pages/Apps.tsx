@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ago, api, deploy, fetchApps, isActive, type App, type Check } from '../api'
 import { t } from '../i18n'
 import { LiveLog } from '../ui/LiveLog'
@@ -63,6 +63,12 @@ function AppCard({ app }: { app: App }) {
     mutationFn: () => deploy(app.slug),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['apps'] }),
   })
+  // The log stays mounted while it closes; squares seen on first render don't animate in.
+  const [logId, setLogId] = useState(active ? last.id : undefined)
+  useEffect(() => {
+    if (active) setLogId(last.id)
+  }, [active, last?.id])
+  const seen = useRef(new Set(app.deployments.map((d) => d.id)))
 
   const where = [app.domain, app.branch].filter(Boolean).join(' · ')
   const state = !last
@@ -98,11 +104,20 @@ function AppCard({ app }: { app: App }) {
           Deploy
         </Button>
       </div>
-      {active && <LiveLog url={`/api/deployments/${last.id}/log`} className="mx-5 mb-4 max-h-64" />}
+      <div
+        onTransitionEnd={(e) => e.target === e.currentTarget && !active && setLogId(undefined)}
+        className={`grid transition-[grid-template-rows] duration-300 ease-(--ease-out) ${active ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          {logId !== undefined && (
+            <LiveLog url={`/api/deployments/${logId}/log`} className="mx-5 mb-4 max-h-64" />
+          )}
+        </div>
+      </div>
       {app.deployments.length > 0 && (
         <div className="px-5 pb-4 flex gap-1.5 items-center text-xs text-muted">
           {app.deployments.slice(0, 10).map((d) => (
-            <Square key={d.id} d={d} />
+            <Square key={d.id} d={d} fresh={!seen.current.has(d.id)} />
           ))}
         </div>
       )}

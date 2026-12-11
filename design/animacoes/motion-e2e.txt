@@ -1,0 +1,19 @@
+PASS  login: enroll step animates in
+PASS  login: wrong code shakes the boxes
+PASS  login: typed digit pops
+PASS  copy: width stays the same  (82.7 → 82.7)
+PASS  copy: shows Copied
+PASS  copy: clipboard has the key
+PASS  copy: returns to Copy after 1.5 s
+PASS  first app: tatu waves
+PASS  first app: tiles staggered  (0.26s,0.31s,0.375s)
+PASS  apps: squares seen on load do not animate
+PASS  deploy: live log opens  (60px)
+PASS  deploy: new square lands
+PASS  deploy: dot pulses once
+PASS  deploy: log closes gradually  (10 in-between frames: 46, 34, 24, 16, 11, 7, 5, 3…)
+PASS  deploy: log unmounted after close
+PASS  deploy: pulse removed after it ran
+PASS  tooltip: fades in  (opacity 0.80 → 1)
+PASS  button: shrinks while pressed  (0.97)
+PASS  no page errors
