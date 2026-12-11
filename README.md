@@ -40,25 +40,33 @@ The panel is not on the internet. It listens on `127.0.0.1` and you reach it thr
 
 ## Compared
 
-| | Tatu | Coolify | Dokploy |
-|---|---|---|---|
-| What it installs | one Rust binary + Caddy | Laravel app, Postgres, Redis, proxy | Next.js app, Postgres, Redis, Traefik, Swarm |
-| Minimum RAM (per its docs) | **512 MB** | 2 GB | 2 GB |
-| Panel on the public internet | **no**, SSH tunnel | yes, port 8000 | yes, port 3000 |
-| Deploy on push (GitHub, GitLab) | ✓ | ✓ | ✓ |
-| Docker Compose | ✓ | ✓ | ✓ |
-| Dockerfile without Compose | ✓ | ✓ | ✓ |
-| Nixpacks or buildpacks | — | ✓ | ✓ |
-| Automatic HTTPS | ✓ Caddy | ✓ | ✓ |
-| Rollback to the last good commit | ✓ automatic | ✓ | ✓ |
-| Two-step sign-in | ✓ required | optional | optional |
-| Multiple servers | — | ✓ | ✓ |
-| Preview deploys per pull request | — | ✓ | ✓ |
-| One-click services and databases | — | ✓ | ✓ |
-| Database backups | — | ✓ | ✓ |
-| Teams and roles | — | ✓ | ✓ |
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/scale-dark.webp">
+    <img alt="Scale from a bare VPS over SSH (0 MB) to full platforms: Tatu at 54 MB near the light end, then Coolify and Dokploy at 2 GB, and Temps at 4 GB" src="docs/scale-light.webp" width="100%">
+  </picture>
+</p>
 
-Need clusters, previews or managed databases? Use Coolify or Dokploy. Want one small server to deploy your Compose apps and stay out of the way? Use Tatu.
+| | VPS + SSH | Tatu | Coolify | Dokploy | Temps |
+|---|---|---|---|---|---|
+| What it installs | nothing | one Rust binary + Caddy | Laravel app, Postgres, Redis, proxy | Next.js app, Postgres, Redis, Traefik, Swarm | Rust binary, TimescaleDB, optional ClickHouse |
+| Minimum RAM (per its docs) | — | **512 MB** | 2 GB | 2 GB | 4 GB |
+| Panel on the public internet | — | **no**, SSH tunnel | yes, port 8000 | yes, port 3000 | yes, on your domain |
+| Deploy on push (GitHub, GitLab) | your own script | ✓ | ✓ | ✓ | ✓ |
+| Docker Compose | by hand | ✓ | ✓ | ✓ | ✓ |
+| Dockerfile without Compose | by hand | ✓ | ✓ | ✓ | ✓ |
+| Nixpacks, buildpacks or presets | — | — | ✓ | ✓ | framework presets |
+| Automatic HTTPS | set it up yourself | ✓ Caddy | ✓ | ✓ | ✓ |
+| Rollback to the last good commit | — | ✓ automatic | ✓ | ✓ | not documented |
+| Two-step sign-in | SSH keys | ✓ required | optional | optional | optional |
+| Multiple servers | — | — | ✓ | ✓ | Temps Cloud |
+| Preview deploys per pull request | — | — | ✓ | ✓ | ✓ |
+| One-click services and databases | — | — | ✓ | ✓ | ✓ |
+| Database backups | — | — | ✓ | ✓ | Temps Cloud |
+| Teams and roles | — | — | ✓ | ✓ | ✓ |
+| Error tracking, analytics, uptime | — | — | — | — | ✓ |
+
+Need clusters, previews, managed databases or observability? Use Coolify, Dokploy or Temps. Want one small server to deploy your Compose apps and stay out of the way? Use Tatu.
 
 ## Architecture
 

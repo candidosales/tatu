@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- Scale figure for the README. Render: open with #light or #dark at 1440x560, device scale 2. -->
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #f4efe6; --card: #fbf8f2; --ink: #2b2620; --muted: #8a7f70; --line: #d8cdbb; --dot: #e3d9c8;
+    --apps: #5f8f4f; --apps-bg: #ebf2e6; --core: #c07a1f; --hot: #b7410e; }
+  .dark { --bg: #1b1814; --card: #24201b; --ink: #f1eadf; --muted: #a39886; --line: #3d362d; --dot: #2a251f;
+    --apps: #8cc078; --apps-bg: #1f2a1c; --core: #e0a24a; --hot: #e0714a; }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1440px; height: 560px; background: var(--bg); color: var(--ink); font: 14px/1.4 Inter, sans-serif;
+    background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 16px 16px; position: relative; overflow: hidden; }
+  .abs { position: absolute; }
+  .frame { left: 20px; top: 20px; right: 20px; bottom: 20px; border: 1px solid var(--line); background: var(--bg); }
+  .head { left: 20px; right: 20px; top: 20px; height: 72px; border-bottom: 1px solid var(--line); display: flex; align-items: center; padding: 0 24px; gap: 14px; }
+  .head img { width: 40px; height: 40px; border-radius: 10px; }
+  .word { font: 600 30px Fraunces, serif; }
+  .tag { color: var(--muted); font-size: 15px; padding-left: 14px; border-left: 1px solid var(--line); }
+  .bar { left: 80px; right: 80px; top: 318px; height: 12px; border-radius: 6px;
+    background: linear-gradient(90deg, var(--muted), var(--apps) 28%, var(--core) 62%, var(--hot)); }
+  .ends { left: 80px; right: 80px; top: 470px; display: flex; justify-content: space-between; font: 13px 'JetBrains Mono', monospace; color: var(--muted); letter-spacing: .04em; }
+  .pin { transform: translateX(-50%); width: 210px; text-align: center; }
+  .pin .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .pin h3 { font-size: 17px; font-weight: 600; }
+  .pin .ram { font: 500 13px 'JetBrains Mono', monospace; color: var(--muted); margin-top: 2px; }
+  .pin p { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .pin .stem { width: 2px; background: var(--ink); margin: 0 auto; }
+  .pin .dot { width: 16px; height: 16px; border-radius: 50%; background: var(--card); border: 3px solid var(--ink); margin: 0 auto; }
+  .up { bottom: 228px; }   /* dot centre sits on the bar */
+  .down { top: 316px; }
+  .tatu .card { background: var(--apps-bg); border: 2px solid var(--apps); }
+  .tatu h3 { color: var(--apps); font: 600 26px Fraunces, serif; display: flex; gap: 8px; align-items: center; justify-content: center; }
+  .tatu h3 img { width: 30px; height: 30px; border-radius: 7px; }
+  .tatu .dot { border-color: var(--apps); width: 22px; height: 22px; }
+</style>
+</head>
+<body>
+<script>if (location.hash === '#dark') document.documentElement.classList.add('dark')</script>
+<div class="abs frame"></div>
+<div class="abs head"><img src="icone.png" alt=""><span class="word">tatu</span><span class="tag">between a bare VPS and a full platform</span></div>
+
+<div class="abs bar"></div>
+
+<div class="abs pin up" style="left:13%"><div class="card"><h3>VPS + SSH</h3><div class="ram">0 MB</div><p>git pull, compose and Caddy by hand</p></div><div class="stem" style="height:40px"></div><div class="dot"></div></div>
+
+<div class="abs pin up tatu" style="left:33%;width:250px;bottom:225px"><div class="card"><h3><img src="icone.png" alt="">tatu</h3><div class="ram">54 MB</div><p>push to git, live with HTTPS and rollback. Private panel.</p></div><div class="stem" style="height:37px"></div><div class="dot"></div></div>
+
+<div class="abs pin up" style="left:61%"><div class="card"><h3>Coolify</h3><div class="ram">2 GB min.</div><p>previews, databases, backups, teams</p></div><div class="stem" style="height:40px"></div><div class="dot"></div></div>
+
+<div class="abs pin down" style="left:75%"><div class="dot"></div><div class="stem" style="height:22px"></div><div class="card"><h3>Dokploy</h3><div class="ram">2 GB min.</div><p>Swarm, Traefik, multi-server</p></div></div>
+
+<div class="abs pin up" style="left:87%"><div class="card"><h3>Temps</h3><div class="ram">4 GB min.</div><p>plus errors, analytics, uptime</p></div><div class="stem" style="height:40px"></div><div class="dot"></div></div>
+
+<div class="abs ends"><span>← you run everything · light server</span><span>the platform runs everything · heavy server →</span></div>
+</body>
+</html>
