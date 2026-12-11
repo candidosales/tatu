@@ -4,22 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
-## [0.7.0] - 2026-12-10
-
-### Added
-
-- The server page shows an Update all button in the Updates row when packages are pending.
-- GitHub shows the account the app is installed on and how many repos it reads.
-
-### Changed
-
-- The server page groups its checks under Security and GitHub and GitLab under Integrations.
-
 ## [0.6.7] - 2026-12-10
 
 ### Added
 
 - Hovering or focusing a deploy square on the apps list shows its number, status, trigger, commit, age and duration.
+- GitHub on the server page shows the account the app is installed on and how many repos it reads.
 
 ### Changed
 
