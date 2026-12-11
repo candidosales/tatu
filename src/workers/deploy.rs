@@ -25,25 +25,3 @@ impl BackgroundWorker<DeployWorkerArgs> for DeployWorker {
         Ok(())
     }
 }
-
-impl DeployWorker {
-    /// Record a queued deployment and hand it to the worker.
-    ///
-    /// # Errors
-    /// On database or queue errors.
-    pub async fn enqueue(
-        ctx: &AppContext,
-        app_id: i64,
-        trigger: &str,
-    ) -> Result<deployments::Model> {
-        let d = deployments::Model::enqueue(&ctx.db, app_id, trigger).await?;
-        Self::perform_later(
-            ctx,
-            DeployWorkerArgs {
-                deployment_id: d.id,
-            },
-        )
-        .await?;
-        Ok(d)
-    }
-}

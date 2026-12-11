@@ -21,12 +21,12 @@ impl Task for Deploy {
             .cli_arg("slug")
             .map_err(|_| Error::string("slug is mandatory"))?;
         let app = apps::Model::find_by_slug(&ctx.db, slug).await?;
-        let d = deployments::Model::enqueue(&ctx.db, app.id, deployments::TRIGGER_MANUAL).await?;
+        let d = deployments::Model::enqueue(&ctx.db, app.id, deployments::Trigger::Manual).await?;
         let d = deployments::Model::run(&ctx.db, &Settings::from_ctx(ctx)?, d.id).await?;
         println!(
             "deployment {} {} {}",
             d.id,
-            d.status,
+            d.status().as_str(),
             d.commit.unwrap_or_default()
         );
         Ok(())

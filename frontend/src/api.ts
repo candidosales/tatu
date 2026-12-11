@@ -1,5 +1,6 @@
 import type { App } from './bindings/App'
 import type { GitLab } from './bindings/GitLab'
+import type { Status } from './bindings/Status'
 import { t, tr } from './i18n'
 
 export type { App }
@@ -56,7 +57,7 @@ export const fetchServices = (slug: string): Promise<import('./bindings/Service'
 
 export const deploy = (slug: string) => api(`/api/apps/${slug}/deploy`, { method: 'POST' })
 
-export const isActive = (status: string) => status === 'queued' || status === 'running'
+export const isActive = (status: Status) => status === 'queued' || status === 'running'
 
 const rtf = new Intl.RelativeTimeFormat(t.locale, { numeric: 'auto' })
 export function ago(iso: string): string {

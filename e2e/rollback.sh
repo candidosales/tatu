@@ -1,32 +1,37 @@
 #!/usr/bin/env bash
 # End-to-end: a deploy that fails keeps (or brings back) the last working version.
 # Covers a broken build, a container that exits on start, a crash loop under a
-# restart policy, and a one-shot service that exits 0. Needs git, docker, curl.
+# restart policy, a one-shot service that exits 0, and Tatu dying mid-deploy.
+# Needs git, docker, caddy, curl, jq, openssl, python3, sqlite3.
 # Writes e2e/artifacts/rollback-<timestamp>.log.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d)
 APP_PORT=18081
+PORT=15170
 SLUG=e2e-rollback
 ART="$ROOT/e2e/artifacts/rollback-$(date +%Y%m%d-%H%M%S).log"
 mkdir -p "$(dirname "$ART")"
 exec > >(tee "$ART") 2>&1
 
 export LOCO_ENV=development
+export PORT TATU_CADDY_GLOBAL="http_port 18883"
 export DATABASE_URL="sqlite://$WORK/tatu.sqlite?mode=rwc"
 export TATU_APPS_DIR="$WORK/apps" TATU_LOGS_DIR="$WORK/logs" TATU_ENV_DIR="$WORK/env"
 export TATU_KEYS_DIR="$WORK/keys" TATU_CADDYFILE="$WORK/Caddyfile"
 BIN="$ROOT/target/debug/tatu-cli"
 
 cleanup() {
+  [[ -n "${SERVER_PID:-}" ]] && kill "$SERVER_PID" 2>/dev/null || true
+  [[ -n "${CADDY_PID:-}" ]] && kill "$CADDY_PID" 2>/dev/null || true
   docker compose -p "$SLUG" --project-directory "$WORK/apps/$SLUG" down --rmi local -v >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
 trap cleanup EXIT
 
 pass() { echo "PASS $*"; }
-fail() { echo "FAIL $*"; for f in "$WORK"/logs/*.log; do [[ -f $f ]] && { echo "--- $f"; cat "$f"; }; done; exit 1; }
+fail() { echo "FAIL $*"; for f in "$WORK"/logs/*.log "$WORK/server.log"; do [[ -f $f ]] && { echo "--- $f"; cat "$f"; }; done; exit 1; }
 
 # release <name> <Dockerfile> <compose extra for web>: commit a version and push it
 release() {
@@ -101,5 +106,31 @@ OUT=$(deploy)
 echo "$OUT"
 grep -q ' success ' <<<"$OUT" && pass "one-shot -> success" || fail "one-shot: $OUT"
 [[ $(served) == v5 ]] && pass "v5 served" || fail "v5 not served"
+
+echo "== Tatu dies mid-deploy: restart marks it failed, delete still works"
+release v6-slow "$NGINX
+RUN sleep 120" ""
+"$BIN" task deploy slug:$SLUG >/dev/null 2>&1 &
+DEPLOY_PID=$!
+status() { sqlite3 "$WORK/tatu.sqlite" "select status from deployments order by id desc limit 1"; }
+for _ in $(seq 60); do last_log | grep -q 'sleep 120' && break; sleep 1; done
+[[ $(status) == running ]] && pass "deploy running" || fail "deploy not running: $(status)"
+kill -9 "$DEPLOY_PID"; wait "$DEPLOY_PID" 2>/dev/null || true
+pkill -f "compose .*-p $SLUG " || true
+caddy run >"$WORK/caddy.log" 2>&1 &
+CADDY_PID=$!
+"$BIN" start >"$WORK/server.log" 2>&1 &
+SERVER_PID=$!
+for _ in $(seq 60); do curl -sf "localhost:$PORT/_ping" >/dev/null && break; sleep 1; done
+[[ $(status) == failed ]] && pass "interrupted deploy -> failed" || fail "after restart: $(status)"
+last_log | grep -q 'interrupted: Tatu restarted' && pass "interruption logged" || fail "interruption not logged"
+PW=$(openssl rand -hex 16)
+"$BIN" task user:create email:e2e@tatu.test name:e2e password:"$PW" >/dev/null
+. "$ROOT/e2e/signin.sh"
+JAR="$WORK/cookies"
+[[ $(signin "$JAR" "localhost:$PORT" e2e@tatu.test "$PW") == 204 ]] || fail "sign in"
+[[ $(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -X DELETE "localhost:$PORT/api/apps/$SLUG" \
+  -H 'Content-Type: application/json' -d '{"volumes":true}') == 204 ]] && pass "app deleted" || fail "delete"
+[[ -z $(docker compose -p "$SLUG" ps -aq) ]] && pass "containers gone" || fail "containers left"
 
 echo "ALL PASSED"

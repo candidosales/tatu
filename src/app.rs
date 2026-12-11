@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use axum::Router as AxumRouter;
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
     bgworker::{BackgroundWorker, Queue},
@@ -43,6 +44,13 @@ impl Hooks for App {
 
     async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
         Ok(vec![])
+    }
+
+    /// Runs when the server starts, never for CLI tasks.
+    async fn after_routes(router: AxumRouter, ctx: &AppContext) -> Result<AxumRouter> {
+        let settings = crate::data::settings::Settings::from_ctx(ctx)?;
+        crate::models::deployments::Model::fail_interrupted(&ctx.db, &settings).await?;
+        Ok(router)
     }
 
     fn routes(ctx: &AppContext) -> AppRoutes {

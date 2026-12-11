@@ -7,7 +7,6 @@ use ts_rs::TS;
 use crate::{
     data::{github as github_api, gitlab as gitlab_api, keys, settings::Settings},
     models::{apps, deployments, github, gitlab},
-    workers::deploy::DeployWorker,
 };
 
 /// Stored as the app's `github_repo` / `gitlab_repo` columns; at most one is set.
@@ -126,7 +125,7 @@ impl Source {
                 }
             }
         }
-        DeployWorker::enqueue(ctx, app.id, deployments::TRIGGER_MANUAL).await?;
+        deployments::Model::start(ctx, app.id, deployments::Trigger::Manual).await?;
         Ok(())
     }
 

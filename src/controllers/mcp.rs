@@ -25,7 +25,6 @@ use crate::{
     data::{runtime, settings::Settings},
     dtos::apps::{App, Deployment, Service},
     models::{apps, deployments, users},
-    workers::deploy::DeployWorker,
 };
 
 /// Bytes of a deployment log returned: the end, where failures show.
@@ -108,7 +107,7 @@ impl Tatu {
         let app = apps::Model::find_by_slug(&self.ctx.db, &slug)
             .await
             .map_err(|_| format!("no app named {slug}"))?;
-        let d = DeployWorker::enqueue(&self.ctx, app.id, deployments::TRIGGER_MCP)
+        let d = deployments::Model::start(&self.ctx, app.id, deployments::Trigger::Mcp)
             .await
             .map_err(|e| e.to_string())?;
         json(&Deployment::from(d))

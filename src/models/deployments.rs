@@ -2,20 +2,66 @@ use std::{io::Write, os::unix::fs::OpenOptionsExt};
 
 use loco_rs::prelude::*;
 
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
 use super::apps;
-use crate::data::{runtime, settings::Settings};
+use crate::{
+    data::{runtime, settings::Settings},
+    workers::deploy::{DeployWorker, DeployWorkerArgs},
+};
 
 pub use super::_entities::deployments::{self, ActiveModel, Entity, Model};
 pub type Deployments = Entity;
 
-pub const QUEUED: &str = "queued";
-pub const RUNNING: &str = "running";
-pub const SUCCESS: &str = "success";
-pub const FAILED: &str = "failed";
+/// Where a Deployment is. Stored as its lowercase name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub enum Status {
+    Queued,
+    Running,
+    Success,
+    Failed,
+}
 
-pub const TRIGGER_PUSH: &str = "push";
-pub const TRIGGER_MANUAL: &str = "manual";
-pub const TRIGGER_MCP: &str = "mcp";
+impl Status {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Running => "running",
+            Self::Success => "success",
+            Self::Failed => "failed",
+        }
+    }
+
+    #[must_use]
+    pub const fn is_finished(self) -> bool {
+        matches!(self, Self::Success | Self::Failed)
+    }
+}
+
+/// What started a Deployment. Stored as its lowercase name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub enum Trigger {
+    Push,
+    Manual,
+    Mcp,
+}
+
+impl Trigger {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Push => "push",
+            Self::Manual => "manual",
+            Self::Mcp => "mcp",
+        }
+    }
+}
 
 #[async_trait::async_trait]
 impl ActiveModelBehavior for ActiveModel {
@@ -34,17 +80,68 @@ impl ActiveModelBehavior for ActiveModel {
 }
 
 impl Model {
+    /// Records a queued deployment and hands it to the deploy queue. The one
+    /// way in for HTTP, webhooks, MCP and new apps.
+    ///
+    /// # Errors
+    /// On database or queue errors.
+    pub async fn start(ctx: &AppContext, app_id: i64, trigger: Trigger) -> Result<Self> {
+        let d = Self::enqueue(&ctx.db, app_id, trigger).await?;
+        DeployWorker::perform_later(
+            ctx,
+            DeployWorkerArgs {
+                deployment_id: d.id,
+            },
+        )
+        .await?;
+        Ok(d)
+    }
+
+    /// Records a queued deployment without queueing it. Only the `deploy`
+    /// task uses this directly: it runs the deploy itself, in the foreground,
+    /// because a job queued from that process would die with it.
+    ///
     /// # Errors
     /// On database errors.
-    pub async fn enqueue(db: &DatabaseConnection, app_id: i64, trigger: &str) -> ModelResult<Self> {
+    pub async fn enqueue(
+        db: &DatabaseConnection,
+        app_id: i64,
+        trigger: Trigger,
+    ) -> ModelResult<Self> {
         Ok(ActiveModel {
             app_id: ActiveValue::set(app_id),
-            trigger: ActiveValue::set(trigger.to_string()),
-            status: ActiveValue::set(QUEUED.to_string()),
+            trigger: ActiveValue::set(trigger.as_str().to_string()),
+            status: ActiveValue::set(Status::Queued.as_str().to_string()),
             ..Default::default()
         }
         .insert(db)
         .await?)
+    }
+
+    /// Marks deployments left queued or running by a stopped Tatu as failed.
+    /// Their jobs lived in that process and are gone. Call once at startup.
+    ///
+    /// # Errors
+    /// On database errors.
+    pub async fn fail_interrupted(db: &DatabaseConnection, settings: &Settings) -> Result<()> {
+        let stuck = deployments::Entity::find()
+            .filter(
+                deployments::Column::Status
+                    .is_in([Status::Queued.as_str(), Status::Running.as_str()]),
+            )
+            .all(db)
+            .await?;
+        for d in stuck {
+            if let Ok(mut log) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(settings.log_file(d.id))
+            {
+                writeln!(log, "interrupted: Tatu restarted during this deploy")?;
+            }
+            d.into_active_model().set_finished(db, false, None).await?;
+        }
+        Ok(())
     }
 
     /// # Errors
@@ -73,97 +170,61 @@ impl Model {
             .await?)
     }
 
+    /// Rows are only ever written through `Status`, so an unknown value
+    /// cannot occur; it reads as `Failed`.
     #[must_use]
-    pub fn is_finished(&self) -> bool {
-        self.status == SUCCESS || self.status == FAILED
-    }
-}
-
-/// Stops the app's containers and deletes everything Tatu keeps for it:
-/// its Caddy site, code, `.env`, deploy key, deploy logs and rows. Named
-/// volumes go only with `volumes`; `external: true` volumes always stay.
-/// Holds the deploy lock so no deploy runs meanwhile.
-///
-/// # Errors
-/// When a deploy is queued or running, or `docker compose down` fails. Nothing
-/// is deleted then, so it can be retried.
-pub async fn remove_app(
-    ctx: &loco_rs::app::AppContext,
-    settings: &Settings,
-    app: apps::Model,
-    volumes: bool,
-) -> Result<()> {
-    let db = &ctx.db;
-    let mine = deployments::Entity::find().filter(deployments::Column::AppId.eq(app.id));
-    let active = mine
-        .clone()
-        .filter(deployments::Column::Status.is_in([QUEUED, RUNNING]))
-        .count(db)
-        .await?;
-    if active > 0 {
-        return Err(Error::BadRequest(
-            "deploy em andamento. Espere terminar.".into(),
-        ));
-    }
-    let _guard = DEPLOY_LOCK.lock().await;
-
-    runtime::down(&app.slug, volumes).await?;
-
-    let others: Vec<_> = apps::Model::all(db)
-        .await?
-        .into_iter()
-        .filter(|a| a.id != app.id)
-        .collect();
-    crate::data::caddy::apply(
-        settings,
-        &crate::data::caddy::render(ctx, settings, &others),
-    )
-    .await?;
-
-    let ids: Vec<i64> = mine.all(db).await?.into_iter().map(|d| d.id).collect();
-    app.source().release(db, settings, &app.slug).await?;
-    let mut files = vec![
-        settings.env_file(&app.slug),
-        settings.generated_compose(&app.slug),
-    ];
-    files.extend(ids.iter().map(|id| settings.log_file(*id)));
-    for f in files {
-        match std::fs::remove_file(f) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
-            _ => {}
+    pub fn status(&self) -> Status {
+        match self.status.as_str() {
+            "queued" => Status::Queued,
+            "running" => Status::Running,
+            "success" => Status::Success,
+            _ => Status::Failed,
         }
     }
-    match std::fs::remove_dir_all(settings.apps_dir.join(&app.slug)) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
-        _ => {}
+
+    /// Rows are only ever written through `Trigger`; an unknown value reads as `Manual`.
+    #[must_use]
+    pub fn trigger(&self) -> Trigger {
+        match self.trigger.as_str() {
+            "push" => Trigger::Push,
+            "mcp" => Trigger::Mcp,
+            _ => Trigger::Manual,
+        }
     }
 
-    deployments::Entity::delete_many()
-        .filter(deployments::Column::AppId.eq(app.id))
-        .exec(db)
-        .await?;
-    app.into_active_model().delete(db).await?;
-    Ok(())
-}
-
-impl ActiveModel {
+    /// Whether the app has a deployment queued or running.
+    ///
     /// # Errors
     /// On database errors.
-    pub async fn start(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
-        self.status = ActiveValue::Set(RUNNING.to_string());
+    pub async fn active_for(db: &DatabaseConnection, app_id: i64) -> ModelResult<bool> {
+        Ok(deployments::Entity::find()
+            .filter(deployments::Column::AppId.eq(app_id))
+            .filter(
+                deployments::Column::Status
+                    .is_in([Status::Queued.as_str(), Status::Running.as_str()]),
+            )
+            .count(db)
+            .await?
+            > 0)
+    }
+}
+
+// Only `run` and `fail_interrupted` move a deployment between states.
+impl ActiveModel {
+    async fn set_running(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
+        self.status = ActiveValue::Set(Status::Running.as_str().to_string());
         self.started_at = ActiveValue::Set(Some(chrono::Utc::now().into()));
         Ok(self.update(db).await?)
     }
 
-    /// # Errors
-    /// On database errors.
-    pub async fn finish(
+    async fn set_finished(
         mut self,
         db: &DatabaseConnection,
         ok: bool,
         commit: Option<String>,
     ) -> ModelResult<Model> {
-        self.status = ActiveValue::Set(if ok { SUCCESS } else { FAILED }.to_string());
+        let status = if ok { Status::Success } else { Status::Failed };
+        self.status = ActiveValue::Set(status.as_str().to_string());
         self.commit = ActiveValue::Set(commit);
         self.finished_at = ActiveValue::Set(Some(chrono::Utc::now().into()));
         Ok(self.update(db).await?)
@@ -173,7 +234,7 @@ impl ActiveModel {
 // ponytail: one deploy at a time across all apps, in this process. Per-app
 // locks if parallel deploys ever matter. The `deploy` task runs in its own
 // process and is not covered.
-static DEPLOY_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+pub(crate) static DEPLOY_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 impl Model {
     /// Fetch the app's configured branch, build and start it with compose.
@@ -187,7 +248,7 @@ impl Model {
         let _guard = DEPLOY_LOCK.lock().await;
         let deployment = Self::find_by_id(db, id).await?;
         let app = apps::Model::find_by_id(db, deployment.app_id).await?;
-        let deployment = deployment.into_active_model().start(db).await?;
+        let deployment = deployment.into_active_model().set_running(db).await?;
 
         for dir in [&settings.apps_dir, &settings.logs_dir, &settings.env_dir] {
             std::fs::create_dir_all(dir)?;
@@ -228,7 +289,7 @@ impl Model {
                 writeln!(&log, "git auth: {e}")?;
                 return Ok(deployment
                     .into_active_model()
-                    .finish(db, false, None)
+                    .set_finished(db, false, None)
                     .await?);
             }
         };
@@ -260,16 +321,6 @@ impl Model {
         };
         // The repo's own Compose file, or one written here for a lone Dockerfile.
         let up = async || -> Result<bool> {
-            let mut argv = vec![
-                "docker",
-                "compose",
-                "--project-directory",
-                &dir,
-                "-p",
-                slug,
-                "--env-file",
-                &env,
-            ];
             let has_compose = [
                 "compose.yaml",
                 "compose.yml",
@@ -278,7 +329,9 @@ impl Model {
             ]
             .iter()
             .any(|f| app_dir.join(f).exists());
-            if !has_compose {
+            let file = if has_compose {
+                None
+            } else {
                 if !app_dir.join("Dockerfile").exists() {
                     writeln!(&log, "no compose file or Dockerfile in the repository")?;
                     return Ok(false);
@@ -288,19 +341,9 @@ impl Model {
                     &log,
                     "no compose file: building the Dockerfile as service \"app\""
                 )?;
-                argv.extend(["-f", &gen]);
-            }
-            argv.extend([
-                "up",
-                "-d",
-                "--build",
-                "--remove-orphans",
-                // Fails when a container exits or turns unhealthy instead of staying up.
-                "--wait",
-                "--wait-timeout",
-                "60",
-            ]);
-            run_steps(&[argv]).await
+                Some(gen.as_str())
+            };
+            runtime::up(slug, &dir, &env, file, &log).await
         };
         let mut ok = run_steps(&steps).await? && up().await?;
         if ok {
@@ -336,7 +379,7 @@ impl Model {
         if !ok {
             let last_good = deployments::Entity::find()
                 .filter(deployments::Column::AppId.eq(app.id))
-                .filter(deployments::Column::Status.eq(SUCCESS))
+                .filter(deployments::Column::Status.eq(Status::Success.as_str()))
                 .filter(deployments::Column::Commit.is_not_null())
                 .order_by_desc(deployments::Column::Id)
                 .one(db)
@@ -357,7 +400,7 @@ impl Model {
 
         Ok(deployment
             .into_active_model()
-            .finish(db, ok, commit)
+            .set_finished(db, ok, commit)
             .await?)
     }
 }

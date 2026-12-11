@@ -7,6 +7,7 @@ import {
 } from 'react'
 import { ago, isActive } from '../api'
 import type { Deployment } from '../bindings/Deployment'
+import type { Status } from '../bindings/Status'
 import { t } from '../i18n'
 
 /** For motion run from script; CSS animations follow the media query in index.css. */
@@ -30,7 +31,7 @@ export const Input = ({ className = '', ...props }: InputHTMLAttributes<HTMLInpu
   />
 )
 
-export function Dot({ status }: { status?: string }) {
+export function Dot({ status }: { status?: Status }) {
   const color = !status
     ? 'bg-line'
     : isActive(status)

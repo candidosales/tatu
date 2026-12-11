@@ -23,6 +23,10 @@ An SSH key generated for one App and added by hand to its repository. An App on 
 One attempt to bring an App to a commit.
 _Avoid_: build, release, run
 
+**Trigger**:
+What started a Deployment: a push, a person, or an agent over MCP.
+_Avoid_: source
+
 **Rollback**:
 Returning an App to the commit of its last successful Deployment after a failed one.
 
