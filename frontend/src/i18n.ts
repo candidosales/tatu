@@ -91,6 +91,8 @@ const pt = {
   },
   newApp: {
     title: 'Novo app',
+    first: 'Primeiro app',
+    repoUrl: 'URL do repositório',
     pickFromGitHub: 'escolher repositório',
     otherGit: 'usar outro git (URL + deploy key)',
     connectPrompt: 'Conecte o GitHub para escolher o repositório.',
@@ -397,6 +399,8 @@ const en: typeof pt = {
   },
   newApp: {
     title: 'New app',
+    first: 'First app',
+    repoUrl: 'Repository URL',
     pickFromGitHub: 'pick a repository',
     otherGit: 'use another git (URL + deploy key)',
     connectPrompt: 'Connect GitHub to pick the repository.',
