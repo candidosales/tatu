@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../i18n'
+import { calm } from './kit'
 
 type Level = 'error' | 'warn' | 'info' | 'debug'
 type Seg = { text: string; cls: string }
@@ -174,9 +175,51 @@ export function LiveLog({
     }
   }, [fill, full])
 
+  // Full screen grows out of the log box and shrinks back toward it.
+  const shell = useRef<HTMLDivElement>(null)
+  const origin = useRef('50% 50%')
+  const leaving = useRef<Animation>(undefined)
+  const expand = () => {
+    const r = shell.current?.getBoundingClientRect()
+    if (r) origin.current = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`
+    setFull(true)
+  }
+  const shrink = () => {
+    if (!shell.current || calm()) return setFull(false)
+    leaving.current = shell.current.animate(
+      [
+        { opacity: 1, transform: 'none' },
+        { opacity: 0, transform: 'scale(.97)' },
+      ],
+      { duration: 160, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' },
+    )
+    leaving.current.onfinish = () => setFull(false)
+  }
+  useLayoutEffect(() => {
+    const el = shell.current
+    if (!el) return
+    if (!full) {
+      leaving.current?.cancel()
+      el.style.transformOrigin = ''
+      return
+    }
+    if (calm()) return
+    el.style.transformOrigin = origin.current
+    el.animate(
+      [
+        { opacity: 0, transform: 'scale(.96)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      {
+        duration: 240,
+        easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+      },
+    )
+  }, [full])
+
   useEffect(() => {
     if (!full) return
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setFull(false)
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && shrink()
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [full])
@@ -248,7 +291,7 @@ export function LiveLog({
   }
 
   return (
-    <div className={full ? 'fixed inset-0 z-50 flex flex-col bg-term' : ''}>
+    <div ref={shell} className={full ? 'fixed inset-0 z-50 flex flex-col bg-term' : ''}>
       {toolbar && (
         <div
           className={`flex items-center gap-2 text-xs ${full ? 'px-4 py-3 border-b border-white/10' : 'mb-3'}`}
@@ -276,7 +319,7 @@ export function LiveLog({
             className={`ml-auto w-56 rounded-full px-4 py-1.5 outline-none ${full ? 'bg-white/10 text-sand ring-1 ring-white/15 focus:ring-sand' : 'bg-white ring-1 ring-line focus:ring-ink'}`}
           />
           <button
-            onClick={() => setFull(!full)}
+            onClick={full ? shrink : expand}
             title={full ? t.log.shrink : t.log.expand}
             aria-label={full ? t.log.shrink : t.log.expand}
             className={`size-8 rounded-full grid place-items-center text-base cursor-pointer ${full ? 'ring-1 ring-white/15 text-sand hover:bg-white/10' : 'ring-1 ring-line bg-white hover:ring-ink'}`}

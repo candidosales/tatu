@@ -16,8 +16,74 @@
   --color-bad: #c25b45;
   --color-term: #1f1b16;
   --color-term-text: #d9cfbf;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-land: land 380ms var(--ease-out) both;
+  --animate-done: done 700ms var(--ease-out) forwards;
+  --animate-step: step 240ms var(--ease-out) both;
+  --animate-digit: digit 180ms var(--ease-out);
+  --animate-hello: hello 900ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+  --animate-rise: rise 420ms var(--ease-out) both;
+
+  @keyframes land {
+    from {
+      transform: scale(0.4);
+      opacity: 0;
+    }
+  }
+  @keyframes done {
+    from {
+      transform: scale(1);
+      opacity: 0.55;
+    }
+    to {
+      transform: scale(3.2);
+      opacity: 0;
+    }
+  }
+  @keyframes step {
+    from {
+      opacity: 0;
+      transform: translateX(14px);
+    }
+  }
+  @keyframes digit {
+    from {
+      transform: scale(0.8);
+      opacity: 0;
+    }
+  }
+  @keyframes hello {
+    0% {
+      opacity: 0;
+      transform: translateY(24px) rotate(-4deg);
+    }
+    55% {
+      opacity: 1;
+      transform: translateY(0) rotate(3deg);
+    }
+    75% {
+      transform: rotate(-2deg);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
+    }
+  }
 }
 
 body {
   @apply bg-sand text-ink text-sm antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
 }

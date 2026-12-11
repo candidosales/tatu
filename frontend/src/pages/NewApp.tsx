@@ -44,11 +44,12 @@ export function FirstApp() {
     </button>
   )
   if (choice === 'url') return <Manual>{change}</Manual>
-  const tile = (onClick: () => void, logo: React.ReactNode, name: string) => (
+  const tile = (onClick: () => void, logo: React.ReactNode, name: string, delay: number) => (
     <button
       type="button"
       onClick={onClick}
-      className="flex flex-col items-center gap-3 p-6 rounded-2xl bg-white ring-1 ring-line cursor-pointer hover:ring-2 hover:ring-ink"
+      style={{ animationDelay: `${delay}ms` }}
+      className="flex flex-col items-center gap-3 p-6 rounded-2xl bg-white ring-1 ring-line cursor-pointer hover:ring-2 hover:ring-ink animate-rise transition-transform duration-150 ease-(--ease-out) active:scale-97"
     >
       {logo}
       <span className="font-medium">{name}</span>
@@ -63,7 +64,7 @@ export function FirstApp() {
         <img
           src={hi}
           alt=""
-          className={`absolute -top-2 left-1/2 -translate-x-1/2 pointer-events-none ${choice ? 'w-52' : 'w-80'}`}
+          className={`absolute -top-2 left-1/2 -translate-x-1/2 pointer-events-none origin-[50%_90%] animate-hello ${choice ? 'w-52' : 'w-80'}`}
         />
         <div className="relative">
           {!choice ? (
@@ -72,12 +73,14 @@ export function FirstApp() {
                 () => (gh.data.connected ? setPick('github') : void connectGitHub()),
                 <GitHubLogo />,
                 'GitHub',
+                260,
               )}
-              {tile(() => setPick('gitlab'), <GitLabLogo />, 'GitLab')}
+              {tile(() => setPick('gitlab'), <GitLabLogo />, 'GitLab', 310)}
               {tile(
                 () => setPick('url'),
                 <span className="font-mono text-muted leading-6">git</span>,
                 t.newApp.repoUrl,
+                375,
               )}
             </div>
           ) : (choice === 'github' ? gh : gl).data?.connected ? (
