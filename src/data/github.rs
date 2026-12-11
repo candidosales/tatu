@@ -141,6 +141,43 @@ pub async fn check_installation(settings: &Settings, app: &github::Model, id: i6
     .map(|_| ())
 }
 
+/// The account the app is installed on and how many repos it reads.
+///
+/// # Errors
+/// When the app is not installed or GitHub refuses.
+pub async fn summary(settings: &Settings, app: &github::Model) -> Result<(String, u32)> {
+    #[derive(Deserialize)]
+    struct Account {
+        login: String,
+    }
+    #[derive(Deserialize)]
+    struct Installation {
+        account: Account,
+    }
+    #[derive(Deserialize)]
+    struct Count {
+        total_count: u32,
+    }
+    let id = app
+        .installation_id
+        .ok_or_else(|| Error::BadRequest("github_not_installed".into()))?;
+    let i: Installation = call(
+        settings,
+        reqwest::Method::GET,
+        &format!("/app/installations/{id}"),
+        Auth::App(app),
+    )
+    .await?;
+    let c: Count = call(
+        settings,
+        reqwest::Method::GET,
+        "/installation/repositories?per_page=1",
+        Auth::Token(&token(settings, app).await?),
+    )
+    .await?;
+    Ok((i.account.login, c.total_count))
+}
+
 /// A token that reads the installed repos for one hour.
 ///
 /// # Errors

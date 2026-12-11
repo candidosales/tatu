@@ -55,12 +55,12 @@ class H(BaseHTTPRequestHandler):
         if path.startswith("/api/app/installations/"):
             if not jwt_ok(auth):
                 return self.send(401, {"message": "bad jwt"})
-            return self.send(200, {"id": INSTALLATION}) if path.endswith(f"/{INSTALLATION}") else self.send(404, {"message": "Not Found"})
+            return self.send(200, {"id": INSTALLATION, "account": {"login": "e2e"}}) if path.endswith(f"/{INSTALLATION}") else self.send(404, {"message": "Not Found"})
         if path.startswith("/api/"):
             if auth != f"Bearer {TOKEN}":
                 return self.send(401, {"message": "bad token"})
             if path == "/api/installation/repositories":
-                return self.send(200, {"repositories": [
+                return self.send(200, {"total_count": len(REPOS), "repositories": [
                     {"full_name": r, "default_branch": "main", "private": True, "pushed_at": f"2026-12-0{i + 1}T00:00:00Z"}
                     for i, r in enumerate(REPOS)]})
             if path.startswith("/api/repos/") and path.endswith("/branches"):

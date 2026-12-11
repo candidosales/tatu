@@ -10,6 +10,14 @@ import { Button, Input } from '../ui/kit'
 
 type Level = 'ok' | 'warn' | 'bad'
 type Action = { action: string } & Record<string, unknown>
+type Item = {
+  key: string
+  title: string
+  level: Level
+  state: string
+  action?: string
+  body: ReactNode
+}
 
 const exposed = (p: Port) => p.reach !== 'local' && p.reach !== 'blocked' && !p.expected
 
@@ -28,13 +36,24 @@ export function Server() {
     refetchInterval: (q) => (q.state.data?.ssh.revert_in != null ? 2000 : false),
   })
   const [open, setOpen] = useState<string>()
+  const [start, setStart] = useState(false)
   const [rebooting, setRebooting] = useState(false)
 
   const items =
     s &&
-    [ports(s), updates(s, () => setRebooting(true)), fail2ban(s), ssh(s), activity(s)].sort(
-      (a, b) => rank(a.level) - rank(b.level),
-    )
+    (
+      [
+        ports(s),
+        updates(s, start, () => setRebooting(true)),
+        fail2ban(s),
+        ssh(s),
+        activity(s),
+      ] as Item[]
+    ).sort((a, b) => rank(a.level) - rank(b.level))
+  const toggle = (key: string) => {
+    setStart(false)
+    setOpen(open === key ? undefined : key)
+  }
 
   return (
     <div className="max-w-3xl mx-auto py-10 px-6">
@@ -48,45 +67,101 @@ export function Server() {
       {rebooting && <Rebooting />}
       {!rebooting && error && <p className="mt-6 text-bad">{error.message}</p>}
       {s?.ssh.revert_in != null && <Pending seconds={s.ssh.revert_in} />}
-      <div className={`mt-8 space-y-3 ${rebooting ? 'hidden' : ''}`}>
-        {items?.map((it) => (
-          <section key={it.key} className="rounded-2xl bg-white ring-1 ring-line">
-            <button
-              onClick={() => setOpen(open === it.key ? undefined : it.key)}
-              className={`w-full px-5 py-4 flex items-center gap-3 text-left cursor-pointer ${open === it.key ? 'border-b border-line' : ''}`}
-            >
-              <Status level={it.level} />
-              <span className="font-medium">{it.title}</span>
-              <span className="text-xs text-muted truncate">{it.state}</span>
-              <span className="ml-auto text-muted">{open === it.key ? '▾' : '▸'}</span>
-            </button>
-            {open === it.key && <div className="px-5 py-4">{it.body}</div>}
-          </section>
-        ))}
-        <GitHubCard />
-        <GitLabCard />
+      <div className={rebooting ? 'hidden' : ''}>
+        {items && (
+          <>
+            <h2 className={heading}>{t.server.security}</h2>
+            <div className={group}>
+              {items.map((it) => (
+                <section key={it.key}>
+                  <div className="px-5 py-3.5 flex items-center gap-3">
+                    <button
+                      onClick={() => toggle(it.key)}
+                      className="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer"
+                    >
+                      <Status level={it.level} />
+                      <span className="font-medium">{it.title}</span>
+                      <span className="text-xs text-muted truncate">{it.state}</span>
+                    </button>
+                    {it.action && open !== it.key && (
+                      <Button
+                        className={small}
+                        onClick={() => {
+                          setStart(true)
+                          setOpen(it.key)
+                        }}
+                      >
+                        {it.action}
+                      </Button>
+                    )}
+                    <button
+                      tabIndex={-1}
+                      aria-hidden
+                      onClick={() => toggle(it.key)}
+                      className="text-muted cursor-pointer"
+                    >
+                      {open === it.key ? '▾' : '▸'}
+                    </button>
+                  </div>
+                  {open === it.key && (
+                    <div className="px-5 py-4 border-t border-line">{it.body}</div>
+                  )}
+                </section>
+              ))}
+            </div>
+          </>
+        )}
+        <h2 className={heading}>{t.server.integrations}</h2>
+        <div className={group}>
+          <GitHubRow />
+          <GitLabRow />
+        </div>
       </div>
     </div>
   )
 }
 
-function GitHubCard() {
+const heading = 'mt-8 mb-2 text-xs font-medium text-muted uppercase tracking-wider'
+const small = 'py-1.5 px-4 text-xs'
+const group = 'rounded-2xl bg-white ring-1 ring-line divide-y divide-line'
+
+const GitHubLogo = () => (
+  <svg className="size-6 shrink-0" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+    <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8" />
+  </svg>
+)
+
+const GitLabLogo = () => (
+  <svg
+    className="size-6 shrink-0 text-[#e2432a]"
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden
+  >
+    <path d="m23.6 9.6-.03-.09L20.3.98a.85.85 0 0 0-1.62.08l-2.2 6.75H7.52L5.32 1.06A.85.85 0 0 0 3.7.98L.44 9.5l-.03.09a6.06 6.06 0 0 0 2 7l.01.01.03.02 4.97 3.72 2.46 1.86 1.5 1.13a1 1 0 0 0 1.22 0l1.5-1.13 2.46-1.86 5-3.74a6.06 6.06 0 0 0 2.04-7" />
+  </svg>
+)
+
+function GitHubRow() {
   const { data: gh } = useQuery({ queryKey: ['github'], queryFn: fetchGitHub })
   if (!gh) return null
+  const state = !gh.connected
+    ? t.server.github.notConnected
+    : gh.account
+      ? `${gh.account} · ${t.server.github.repos(gh.repos ?? 0)}`
+      : t.server.github.connected
   return (
-    <section className="rounded-2xl bg-white ring-1 ring-line px-5 py-4 flex items-center gap-3">
-      <Status level={gh.connected ? 'ok' : 'warn'} />
+    <section className="px-5 py-3.5 flex items-center gap-3">
+      <GitHubLogo />
       <span className="font-medium">GitHub</span>
-      <span className="text-xs text-muted">
-        {gh.connected ? t.server.github.connected : t.server.github.notConnected}
-      </span>
+      <span className="text-xs text-muted">{state}</span>
       <span className="ml-auto">
         {gh.manage_url ? (
           <a href={gh.manage_url} target="_blank" rel="noreferrer" className="text-xs underline">
             {t.server.github.manage}
           </a>
         ) : (
-          <Button ghost onClick={() => void connectGitHub()}>
+          <Button ghost className={small} onClick={() => void connectGitHub()}>
             {t.server.github.connect}
           </Button>
         )}
@@ -95,7 +170,7 @@ function GitHubCard() {
   )
 }
 
-function GitLabCard() {
+function GitLabRow() {
   const queryClient = useQueryClient()
   const { data: gl } = useQuery({ queryKey: ['gitlab'], queryFn: fetchGitLab })
   const [open, setOpen] = useState(false)
@@ -105,9 +180,9 @@ function GitLabCard() {
   })
   if (!gl) return null
   return (
-    <section className="rounded-2xl bg-white ring-1 ring-line">
-      <div className="px-5 py-4 flex items-center gap-3">
-        <Status level={gl.connected ? 'ok' : 'warn'} />
+    <section>
+      <div className="px-5 py-3.5 flex items-center gap-3">
+        <GitLabLogo />
         <span className="font-medium">GitLab</span>
         <span className="text-xs text-muted">
           {gl.connected
@@ -118,13 +193,14 @@ function GitLabCard() {
           {gl.connected ? (
             <Button
               ghost
+              className={small}
               disabled={off.isPending}
               onClick={() => confirm(t.gitlab.confirmDisconnect) && off.mutate()}
             >
               {t.gitlab.disconnect}
             </Button>
           ) : (
-            <Button ghost onClick={() => setOpen(!open)}>
+            <Button ghost className={small} onClick={() => setOpen(!open)}>
               {t.server.github.connect}
             </Button>
           )}
@@ -234,7 +310,7 @@ function ports(s: Security) {
   }
 }
 
-function updates(s: Security, onReboot: () => void) {
+function updates(s: Security, start: boolean, onReboot: () => void) {
   const sec = s.updates.filter((u) => u.security).length
   const other = s.updates.length - sec
   const parts = [
@@ -249,11 +325,12 @@ function updates(s: Security, onReboot: () => void) {
     title: t.server.updates.title,
     level: (sec || s.reboot || s.auto_updates !== true ? 'warn' : 'ok') as Level,
     state: parts.join(' · '),
-    body: <Updates s={s} onReboot={onReboot} />,
+    action: s.updates.length > 0 ? t.server.updates.updateAll : undefined,
+    body: <Updates s={s} start={start} onReboot={onReboot} />,
   }
 }
 
-function Updates({ s, onReboot }: { s: Security; onReboot: () => void }) {
+function Updates({ s, start, onReboot }: { s: Security; start: boolean; onReboot: () => void }) {
   const queryClient = useQueryClient()
   const auto = useAct()
   const [log, setLog] = useState<string>()
@@ -290,7 +367,8 @@ function Updates({ s, onReboot }: { s: Security; onReboot: () => void }) {
   }
 
   useEffect(() => {
-    void follow('GET')
+    if (start) upgrade()
+    else void follow('GET')
   }, [])
 
   function upgrade() {

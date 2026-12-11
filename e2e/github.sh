@@ -108,7 +108,7 @@ wait_deploy() { # wait_deploy <slug> -> final status of the newest deployment
   && pass "sign in" || fail "sign in failed"
 
 echo "== create the GitHub App (manifest flow)"
-[[ $(api GET /api/github | jq -c .) == '{"connected":false,"manage_url":null}' ]] && pass "not connected" || fail "connected before setup: $(api GET /api/github)"
+[[ $(api GET /api/github | jq -c .) == '{"connected":false,"manage_url":null,"account":null,"repos":null}' ]] && pass "not connected" || fail "connected before setup: $(api GET /api/github)"
 [[ $(code GET '/api/github/manifest?origin=javascript:alert(1)') == 400 ]] && pass "bad origin -> 400" || fail "bad origin accepted"
 M=$(api GET "/api/github/manifest?origin=http://localhost:$PORT")
 [[ $(jq -r .action <<<"$M") == "http://127.0.0.1:$GH_PORT/settings/apps/new" ]] && pass "form posts to GitHub" || fail "manifest action: $M"
@@ -126,8 +126,8 @@ grep -q "BEGIN RSA PRIVATE KEY" <<<"$(api GET /api/github)$(api GET /api/apps)" 
 echo "== install it"
 [[ $(code GET '/api/github/installed?installation_id=8') == 400 ]] && pass "foreign installation -> 400" || fail "foreign installation accepted"
 [[ $(location '/api/github/installed?installation_id=7') == "http://localhost:$PORT/novo" ]] && pass "installed -> /novo" || fail "installed did not redirect"
-[[ $(api GET /api/github | jq -c .) == "{\"connected\":true,\"manage_url\":\"http://127.0.0.1:$GH_PORT/apps/tatu-e2e/installations/new\"}" ]] \
-  && pass "connected" || fail "not connected: $(api GET /api/github)"
+[[ $(api GET /api/github | jq -c .) == "{\"connected\":true,\"manage_url\":\"http://127.0.0.1:$GH_PORT/apps/tatu-e2e/installations/new\",\"account\":\"e2e\",\"repos\":2}" ]] \
+  && pass "connected, account e2e with 2 repos" || fail "not connected: $(api GET /api/github)"
 [[ $(api GET /api/github/repos | jq -r '[.[].full_name] | join(",")') == e2e/old,e2e/site ]] \
   && pass "repos, last pushed first" || fail "repos: $(api GET /api/github/repos)"
 [[ $(api GET '/api/github/branches?repo=e2e/site' | jq -c .) == '["main","dev"]' ]] && pass "branches" || fail "branches"

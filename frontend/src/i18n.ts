@@ -44,6 +44,8 @@ const pt = {
     newApp: '+ novo app',
     neverDeployed: 'nunca publicado',
     deploying: 'fazendo deploy',
+    live: 'no ar',
+    failed: 'falhou',
     failedAgo: (ago: string) => `último deploy falhou ${ago}`,
     liveAgo: (ago: string) => `no ar ${ago}`,
     warnings: (n: number) => `${plural(n, 'aviso', 'avisos')} no servidor`,
@@ -158,6 +160,8 @@ const pt = {
   },
   server: {
     title: 'Servidor',
+    security: 'Segurança',
+    integrations: 'Integrações',
     reach: {
       local: 'só local',
       blocked: 'ufw bloqueia',
@@ -168,6 +172,7 @@ const pt = {
     github: {
       connected: 'conectado',
       notConnected: 'não conectado',
+      repos: (n: number) => plural(n, 'repositório', 'repositórios'),
       manage: 'Gerenciar acesso ↗',
       connect: 'Conectar',
     },
@@ -345,6 +350,8 @@ const en: typeof pt = {
     newApp: '+ new app',
     neverDeployed: 'never deployed',
     deploying: 'deploying',
+    live: 'live',
+    failed: 'failed',
     failedAgo: (ago) => `last deploy failed ${ago}`,
     liveAgo: (ago) => `live ${ago}`,
     warnings: (n) => `${plural(n, 'warning', 'warnings')} on the server`,
@@ -460,6 +467,8 @@ const en: typeof pt = {
   },
   server: {
     title: 'Server',
+    security: 'Security',
+    integrations: 'Integrations',
     reach: {
       local: 'local only',
       blocked: 'ufw blocks',
@@ -470,6 +479,7 @@ const en: typeof pt = {
     github: {
       connected: 'connected',
       notConnected: 'not connected',
+      repos: (n) => `${n} ${n === 1 ? 'repo' : 'repos'}`,
       manage: 'Manage access ↗',
       connect: 'Connect',
     },

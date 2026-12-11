@@ -8,4 +8,12 @@ connected: boolean,
 /**
  * GitHub's page to change which repos the app reads. Set once the app exists.
  */
-manage_url: string | null, };
+manage_url: string | null, 
+/**
+ * The user or org the app is installed on. Missing when GitHub can't be reached.
+ */
+account: string | null, 
+/**
+ * How many repos the app reads.
+ */
+repos: number | null, };

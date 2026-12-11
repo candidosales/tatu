@@ -2,7 +2,8 @@
 # End-to-end for the server page: Tatu -> /api/server/security -> socket ->
 # the real deploy/tatu-root running as root in an Ubuntu 24.04 container with
 # a real sshd and fail2ban. systemd is the only stand-in (a stub systemctl).
-# Needs docker, python3, curl, jq, ssh. Writes e2e/artifacts/security-<timestamp>.log.
+# Needs docker, python3, curl, jq, ssh, pnpm, agent-browser.
+# Writes e2e/artifacts/security-<timestamp>.{log,png}.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -26,6 +27,7 @@ cleanup() {
   [[ -n "${BRIDGE_PID:-}" ]] && kill "$BRIDGE_PID" 2>/dev/null || true
   [[ -n "${HOLD_PID:-}" ]] && kill "$HOLD_PID" 2>/dev/null || true
   docker rm -f "$BOX" >/dev/null 2>&1 || true
+  agent-browser close >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -35,6 +37,7 @@ fail() { echo "FAIL $*"; echo "--- server.log"; tail -30 "$WORK/server.log" 2>/d
 
 echo "== build"
 (cd "$ROOT" && cargo build -q)
+(cd "$ROOT/frontend" && pnpm build >/dev/null 2>&1)
 
 echo "== server box"
 mkdir -p "$WORK/box"
@@ -204,6 +207,34 @@ echo "== update every package"
 [[ -n $(q .host) ]] && pass "hostname listed: $(q .host)" || fail "no hostname"
 BEFORE=$(q '.updates | length')
 echo "pending updates: $BEFORE"
+(( BEFORE > 0 )) || fail "box has no pending updates to test with"
+
+echo "== server page: sections, Update all in the row"
+URL="http://localhost:$PORT"
+agent-browser open "$URL/" >/dev/null
+agent-browser set viewport 1280 900 >/dev/null
+agent-browser eval "localStorage.setItem('lang', 'en')" >/dev/null
+agent-browser open "$URL/login" >/dev/null
+agent-browser fill 'input[type=email]' e2e@tatu.test >/dev/null
+agent-browser fill 'input[type=password]' "$PW" >/dev/null
+agent-browser press Enter >/dev/null
+agent-browser wait 'input[name=code]' >/dev/null || fail "no code step: $(agent-browser get url) $(agent-browser get text body)"
+sleep $((31 - $(date +%s) % 30)) # the API sign-in spent this window's code
+agent-browser fill 'input[name=code]' "$(python3 "$ROOT/e2e/totp.py" "$(cat "$JAR.secret")")" >/dev/null
+agent-browser wait --fn "location.pathname === '/'" >/dev/null || fail "browser sign in: $(agent-browser get url) $(agent-browser get text body)"
+agent-browser open "$URL/servidor" >/dev/null
+agent-browser wait --fn "document.querySelectorAll('h2').length === 2" >/dev/null || fail "server page: $(agent-browser get text body)"
+[[ $(agent-browser eval "[...document.querySelectorAll('h2')].map((h) => h.textContent).join(',')" | tr -d '"') == Security,Integrations ]] \
+  && pass "two sections: Security, Integrations" || fail "sections: $(agent-browser get text body)"
+ROW_BTN="[...document.querySelectorAll('section button')].filter((b) => b.textContent === 'Update all')"
+[[ $(agent-browser eval "$ROW_BTN.length") == 1 ]] && pass "Update all sits in the Updates row" || fail "row buttons: $(agent-browser eval "$ROW_BTN.length")"
+agent-browser screenshot "${ART%.log}.png" >/dev/null
+agent-browser eval "$ROW_BTN[0].click()" >/dev/null
+agent-browser wait --fn "document.querySelector('pre') !== null" >/dev/null && pass "row button opens the apt log" || fail "no log after click"
+for _ in $(seq 240); do (( $(q '.updates | length') < BEFORE )) && break; sleep 0.5; done
+AFTER=$(q '.updates | length')
+(( AFTER < BEFORE )) && pass "row button ran apt: $BEFORE pending -> $AFTER" || fail "upgrade in page: $(agent-browser get text body | tail -20)"
+agent-browser wait --fn "document.querySelector('pre:not(.ring-bad)') !== null" >/dev/null && pass "apt log ends without error" || fail "apt log failed"
 TIMES=$(curl -s -o "$WORK/upgrade" -w '%{time_starttransfer} %{time_total}' -b "$JAR" -X POST "localhost:$PORT/api/server/security/upgrade")
 [[ $(tail -1 "$WORK/upgrade") == 0 ]] && grep -q 'Reading package lists' "$WORK/upgrade" \
   && pass "apt upgrade ran" || fail "upgrade: $(tail -20 "$WORK/upgrade")"
@@ -214,7 +245,7 @@ curl -s -m 1 -b "$JAR" -X POST "localhost:$PORT/api/server/security/upgrade" >/d
 curl -s -b "$JAR" "localhost:$PORT/api/server/security/upgrade" -o "$WORK/again"
 [[ $(tail -1 "$WORK/again") == 0 ]] && grep -q 'Reading package lists' "$WORK/again" \
   && pass "apt finishes after the page closes mid-run, log followed to the end" || fail "cut run: $(tail -5 "$WORK/again")"
-[[ $(q '.updates | length') == 0 ]] && pass "nothing left to update ($BEFORE before)" || fail "still pending: $(q .updates)"
+(( $(q '.updates | length') <= AFTER )) && pass "nothing new left to update ($BEFORE before, apt holds back phased ones)" || fail "still pending: $(q .updates)"
 [[ $(curl -s -o /dev/null -w '%{http_code}' -X POST "localhost:$PORT/api/server/security/upgrade") == 401 ]] \
   && pass "upgrade needs sign-in" || fail "upgrade open without sign-in"
 

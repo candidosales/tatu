@@ -31,8 +31,16 @@ async fn connected(ctx: &AppContext) -> Result<gh::Model> {
 async fn show(_: Signed, State(ctx): State<AppContext>) -> Result<Response> {
     let settings = Settings::from_ctx(&ctx)?;
     let app = gh::Model::current(&ctx.db).await?;
+    let connected = app.as_ref().is_some_and(|a| a.installation_id.is_some());
+    let summary = match &app {
+        Some(a) if connected => github::summary(&settings, a).await.ok(),
+        _ => None,
+    };
+    let (account, repos) = summary.unzip();
     format::json(GitHub {
-        connected: app.as_ref().is_some_and(|a| a.installation_id.is_some()),
+        connected,
+        account,
+        repos,
         manage_url: app.map(|a| {
             format!(
                 "{}/apps/{}/installations/new",
