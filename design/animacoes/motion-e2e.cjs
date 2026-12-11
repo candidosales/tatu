@@ -1,6 +1,7 @@
-const { chromium } = require('/opt/homebrew/lib/node_modules/@playwright/cli/node_modules/playwright');
+// Run through motion-e2e.sh, which starts the server and sets these.
+const { chromium } = require(process.env.PLAYWRIGHT);
 const fs = require('fs'), crypto = require('crypto');
-const W = '/tmp/tatu-motion.bmlR', B = 'http://localhost:15163';
+const W = process.env.WORK, B = process.env.URL, OUT = __dirname;
 const totp = (b32) => { const a='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits=''; for (const c of b32.replace(/\s|=/g,'')) bits += a.indexOf(c).toString(2).padStart(5,'0');
   const key = Buffer.from(bits.match(/.{8}/g).map(b=>parseInt(b,2))); const ctr=Buffer.alloc(8); ctr.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
   const h = crypto.createHmac('sha1', key).update(ctr).digest(); const o=h[19]&15; return String((h.readUInt32BE(o)&0x7fffffff)%1e6).padStart(6,'0'); };
@@ -49,11 +50,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await sleep(1600);
 
   // 1A · deploy finishes (apps mocked; deploy flips running -> success)
-  const apps = JSON.parse(fs.readFileSync('/tmp/readme-apps.json', 'utf8'));
+  const apps = JSON.parse(fs.readFileSync(`${W}/apps.json`, 'utf8'));
   const now = new Date().toISOString(); let phase = 'running';
   const running = { id: 99, status: 'running', trigger: 'manual', commit: '4f2a9c1', created_at: now, started_at: now, finished_at: null };
   await p.route(B + '/api/apps', r => r.fulfill({ json: apps.map((a, i) => i ? a : { ...a, deployments: [phase === 'idle' ? null : { ...running, status: phase === 'done' ? 'success' : 'running', finished_at: phase === 'done' ? new Date().toISOString() : null }, ...a.deployments].filter(Boolean) }) }));
-  await p.route(B + '/api/server', r => r.fulfill({ json: JSON.parse(fs.readFileSync('/tmp/readme-checks.json', 'utf8')) }));
+  await p.route(B + '/api/server', r => r.fulfill({ json: JSON.parse(fs.readFileSync(`${W}/checks.json`, 'utf8')) }));
   await p.route(/\/api\/deployments\/\d+\/log/, r => r.fulfill({ body: '$ git fetch origin main\nHEAD is now at 4f2a9c1\n$ docker compose up --build --wait\n ✔ Container shop-web-1  Started\n' }));
   await p.route(/\/api\/apps\/storefront\/deploy/, r => r.fulfill({ json: {} }));
   phase = 'idle'; await p.goto(B + '/'); await sleep(1000);
@@ -93,6 +94,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await cdp.send('Page.stopScreencast'); await b.close();
   const list = times.map((t, i) => `file '${W}/frames/${String(i).padStart(5, '0')}.jpg'\nduration ${((times[i + 1] ?? t + 0.5) - t).toFixed(3)}`).join('\n');
   fs.writeFileSync(`${W}/list.txt`, list);
-  fs.writeFileSync(`${W}/results.txt`, results.join('\n') + '\n');
+  fs.writeFileSync(`${OUT}/motion-e2e.txt`, results.join('\n') + '\n');
   console.log(results.join('\n'));
+  process.exitCode = results.some(r => r.startsWith('FAIL')) ? 1 : 0;
 })();
