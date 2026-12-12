@@ -235,7 +235,7 @@ function Channel({ a }: { a: View }) {
         )}
       </div>
       <div className="pt-4 space-y-4 border-t border-line">
-        {err && <p className="text-sm text-bad whitespace-pre-line">{err.message}</p>}
+        {err && <p className="text-sm text-bad whitespace-pre-line break-words">{err.message}</p>}
         <div className="flex items-center gap-2">
           <Button
             type="button"

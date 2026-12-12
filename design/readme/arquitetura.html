@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Architecture figure for the README. Render: open with #light or #dark at 1440x860, device scale 2. -->
+<!-- Architecture figure for the README. Render: open with #light or #dark at 1440x970, device scale 2. -->
 <html>
 <head>
 <meta charset="utf-8">
@@ -16,7 +16,7 @@
     --apps: #8cc078; --apps-bg: #1f2a1c; --root: #b293de; --root-bg: #261f30; --src: #a39886;
   }
   * { box-sizing: border-box; margin: 0; }
-  body { width: 1440px; height: 860px; background: var(--bg); color: var(--ink); font: 13px/1.35 Geist, sans-serif;
+  body { width: 1440px; height: 970px; background: var(--bg); color: var(--ink); font: 13px/1.35 Geist, sans-serif;
     background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 16px 16px; position: relative; overflow: hidden; }
   .mono { font-family: 'Geist Mono', monospace; }
   .abs { position: absolute; }
@@ -122,8 +122,8 @@
 </div>
 
 <!-- C -->
-<div class="abs group" style="--c:var(--core);--cb:var(--core-bg);left:618px;top:150px;width:362px;height:626px">
-  <div class="title"><span class="num">01–03 · 06</span><h2>tatu-cli</h2><span class="path">src/</span></div>
+<div class="abs group" style="--c:var(--core);--cb:var(--core-bg);left:618px;top:150px;width:362px;height:736px">
+  <div class="title"><span class="num">01–03 · 06–07</span><h2>tatu-cli</h2><span class="path">src/</span></div>
   <div class="inner" style="top:62px">
     <div class="box">
       <div class="row"><h3><span class="num" style="--c:var(--core);font-size:11px">03</span> Webhooks</h3><span class="file">hooks.rs</span></div>
@@ -155,6 +155,12 @@
       <div style="border-left:1px solid var(--line);padding-left:12px"><h3 style="font-size:14px">SQLite</h3><p style="font-size:11.5px">apps · deploys</p></div>
     </div>
   </div>
+  <div class="inner" style="top:616px">
+    <div class="box">
+      <div class="row"><h3><span class="num" style="--c:var(--core);font-size:11px">07</span> Alerts</h3><span class="file">data/alerts.rs</span></div>
+      <p>Checks host and apps every minute. Mails when something breaks and when it recovers.</p>
+    </div>
+  </div>
 </div>
 
 <!-- D -->
@@ -184,7 +190,12 @@
   </div>
 </div>
 
-<svg viewBox="0 0 1440 860">
+<div class="abs box" style="left:1054px;top:796px;width:342px;height:90px">
+  <div class="row"><h3>Mail provider</h3><span class="file" style="font:11.5px 'Geist Mono',monospace;color:var(--src)">HTTPS API</span></div>
+  <div class="chips"><span class="chip">Resend</span><span class="chip">Cloudflare Email</span><span class="chip">→ your inbox</span></div>
+</div>
+
+<svg viewBox="0 0 1440 970">
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
   </defs>
@@ -208,6 +219,8 @@
     <path d="M618 420H568" stroke="var(--core)" stroke-dasharray="6 5"/>
     <!-- panel -> tatu-root -->
     <path d="M980 612H1030V600H1052" stroke="var(--root)"/>
+    <!-- alerts -> mail provider -->
+    <path d="M980 836H1052" stroke="var(--core)"/>
     <!-- webhooks -> worker -->
     <path d="M800 300V342" stroke="var(--core)"/>
   </g>
@@ -216,12 +229,13 @@
 <div class="label" style="left:985px;top:390px;color:var(--core)">compose</div>
 <div class="label" style="left:572px;top:398px;color:var(--core)">Caddyfile</div>
 <div class="label" style="left:991px;top:622px;color:var(--root)">socket</div>
+<div class="label" style="left:992px;top:846px;color:var(--core)">alert</div>
 <div class="label" style="left:700px;top:132px;color:var(--caddy)">HTTPS → app domains</div>
 <div class="label" style="left:572px;top:210px;color:var(--caddy)">signed</div>
 
 <div class="abs legend">
   <span><span class="sq" style="background:var(--caddy)"></span>04 Caddy</span>
-  <span><span class="sq" style="background:var(--core)"></span>01–03 · 06 tatu</span>
+  <span><span class="sq" style="background:var(--core)"></span>01–03 · 06–07 tatu</span>
   <span><span class="sq" style="background:var(--apps)"></span>Compose apps</span>
   <span><span class="sq" style="background:var(--root)"></span>05 root helper</span>
   <span>— request &nbsp; - - - config / proxy</span>
