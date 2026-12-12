@@ -64,6 +64,7 @@ impl Hooks for App {
             .add_route(controllers::terminal::routes())
             .add_route(controllers::apps::routes())
             .add_route(controllers::security::routes())
+            .add_route(controllers::alerts::routes())
             .add_route(controllers::github::routes())
             .add_route(controllers::gitlab::routes())
             .add_route(controllers::mcp::routes(ctx))
