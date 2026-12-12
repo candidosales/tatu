@@ -5,7 +5,7 @@ description: "Use this skill whenever the user wants to put out a new version of
 
 # Release Tatu
 
-Releases come from tags. Pushing `vX.Y.Z` runs `.github/workflows/release.yaml`, which builds `tatu-x86_64.tar.gz` (binary, `web/`, `deploy/`, `config/production.yaml`) plus its `.sha256`, and publishes a GitHub release with generated notes.
+Releases come from tags. Pushing `vX.Y.Z` runs `.github/workflows/release.yaml`, which builds `tatu-x86_64.tar.gz` (binary, `web/`, `deploy/`, `config/production.yaml`) plus its `.sha256`, `tatu_X.Y.Z_amd64.deb` (built by `deploy/build-deb.sh`) plus its `.sha256`, and `install.sh`, and publishes a GitHub release with generated notes.
 
 ## 1. Pick the version
 

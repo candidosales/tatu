@@ -9,7 +9,9 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    # The binary needs the glibc it was built against or newer. 22.04 ships 2.35,
+    # so it runs on Ubuntu 22.04+ and Debian 12+.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -35,10 +37,17 @@ jobs:
           mkdir tatu/config && cp config/production.yaml tatu/config/
           tar czf tatu-x86_64.tar.gz tatu
           sha256sum tatu-x86_64.tar.gz > tatu-x86_64.tar.gz.sha256
+          cp deploy/install.sh install.sh
+      - run: |
+          deb=$(deploy/build-deb.sh tatu "${GITHUB_REF_NAME#v}")
+          sha256sum "$deb" > "$deb.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: tatu-x86_64
-          path: tatu-x86_64.tar.gz*
+          path: |
+            tatu-x86_64.tar.gz*
+            tatu_*_amd64.deb*
+            install.sh
 
   publish:
     needs: build
@@ -47,6 +56,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" tatu-*.tar.gz* --repo "$GITHUB_REPOSITORY" --generate-notes
+      - run: gh release create "$GITHUB_REF_NAME" tatu-*.tar.gz* tatu_*.deb* install.sh --repo "$GITHUB_REPOSITORY" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

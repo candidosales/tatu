@@ -53,9 +53,10 @@ jobs:
           path: e2e/artifacts/
 
   # Fills the release cache on main so tag builds (release.yaml) start warm.
+  # Same runner as release.yaml: the cache key includes the OS.
   warm-release:
     if: github.event_name == 'push'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
