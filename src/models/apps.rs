@@ -4,7 +4,7 @@ use loco_rs::{hash, prelude::*};
 use regex::Regex;
 use serde::Deserialize;
 
-use super::source::Source;
+use super::{deployments, source::Source};
 use crate::data::settings::Settings;
 
 pub use super::_entities::apps::{self, ActiveModel, Entity, Model};
@@ -211,5 +211,64 @@ impl Model {
             .one(db)
             .await?
             .ok_or_else(|| ModelError::EntityNotFound)
+    }
+
+    /// Stops the app's containers and deletes everything Tatu keeps for it:
+    /// its Caddy site, code, `.env`, deploy key, deploy logs and rows. Named
+    /// volumes go only with `volumes`; `external: true` volumes always stay.
+    /// Holds the deploy lock so no deploy runs meanwhile.
+    ///
+    /// # Errors
+    /// When a deploy is queued or running, or `docker compose down` fails. Nothing
+    /// is deleted then, so it can be retried.
+    pub async fn remove(self, ctx: &AppContext, settings: &Settings, volumes: bool) -> Result<()> {
+        let app = self;
+        let db = &ctx.db;
+        let mine =
+            deployments::Entity::find().filter(deployments::deployments::Column::AppId.eq(app.id));
+        if deployments::Model::active_for(db, app.id).await? {
+            return Err(Error::BadRequest(
+                "deploy em andamento. Espere terminar.".into(),
+            ));
+        }
+        let _guard = deployments::DEPLOY_LOCK.lock().await;
+
+        crate::data::runtime::down(&app.slug, volumes).await?;
+
+        let others: Vec<_> = Self::all(db)
+            .await?
+            .into_iter()
+            .filter(|a| a.id != app.id)
+            .collect();
+        crate::data::caddy::apply(
+            settings,
+            &crate::data::caddy::render(ctx, settings, &others),
+        )
+        .await?;
+
+        let ids: Vec<i64> = mine.all(db).await?.into_iter().map(|d| d.id).collect();
+        app.source().release(db, settings, &app.slug).await?;
+        let mut files = vec![
+            settings.env_file(&app.slug),
+            settings.generated_compose(&app.slug),
+        ];
+        files.extend(ids.iter().map(|id| settings.log_file(*id)));
+        for f in files {
+            match std::fs::remove_file(f) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                _ => {}
+            }
+        }
+        match std::fs::remove_dir_all(settings.apps_dir.join(&app.slug)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+            _ => {}
+        }
+
+        deployments::Entity::delete_many()
+            .filter(deployments::deployments::Column::AppId.eq(app.id))
+            .exec(db)
+            .await?;
+        app.into_active_model().delete(db).await?;
+        Ok(())
     }
 }

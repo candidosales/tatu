@@ -11,8 +11,8 @@ use crate::{
 pub struct Deployment {
     #[ts(type = "number")]
     pub id: i64,
-    pub status: String,
-    pub trigger: String,
+    pub status: deployments::Status,
+    pub trigger: deployments::Trigger,
     pub commit: Option<String>,
     pub created_at: String,
     pub started_at: Option<String>,
@@ -23,8 +23,8 @@ impl From<deployments::Model> for Deployment {
     fn from(d: deployments::Model) -> Self {
         Self {
             id: d.id,
-            status: d.status,
-            trigger: d.trigger,
+            status: d.status(),
+            trigger: d.trigger(),
             commit: d.commit,
             created_at: d.created_at.to_rfc3339(),
             started_at: d.started_at.map(|t| t.to_rfc3339()),

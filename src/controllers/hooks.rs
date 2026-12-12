@@ -6,10 +6,7 @@ use loco_rs::{
 };
 use serde::Deserialize;
 
-use crate::{
-    models::{apps, deployments, github, source::Via},
-    workers::deploy::DeployWorker,
-};
+use crate::models::{apps, deployments, github, source::Via};
 
 #[derive(Deserialize)]
 struct Push {
@@ -70,7 +67,7 @@ async fn github_app(
         };
         if app.source().accepts(&via) && app.tracks(&push.git_ref) {
             ids.push(
-                DeployWorker::enqueue(&ctx, app.id, deployments::TRIGGER_PUSH)
+                deployments::Model::start(&ctx, app.id, deployments::Trigger::Push)
                     .await?
                     .id,
             );
@@ -142,7 +139,7 @@ async fn github(
         return format::json(serde_json::json!({ "ignored": "branch" }));
     }
 
-    let d = DeployWorker::enqueue(&ctx, app.id, deployments::TRIGGER_PUSH).await?;
+    let d = deployments::Model::start(&ctx, app.id, deployments::Trigger::Push).await?;
     format::render()
         .status(axum::http::StatusCode::ACCEPTED)
         .json(serde_json::json!({ "deployment_id": d.id }))

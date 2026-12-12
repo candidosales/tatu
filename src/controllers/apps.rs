@@ -15,7 +15,6 @@ use crate::{
         server::{CloneCheck, Key},
     },
     models::{apps, deployments, users},
-    workers::deploy::DeployWorker,
 };
 
 const RECENT_DEPLOYMENTS: u64 = 10;
@@ -148,7 +147,7 @@ async fn deploy(
     Path(slug): Path<String>,
 ) -> Result<Response> {
     let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
-    let d = DeployWorker::enqueue(&ctx, app.id, deployments::TRIGGER_MANUAL).await?;
+    let d = deployments::Model::start(&ctx, app.id, deployments::Trigger::Manual).await?;
     format::render()
         .status(StatusCode::ACCEPTED)
         .json(Deployment::from(d))
@@ -211,7 +210,7 @@ async fn log(_: Signed, State(ctx): State<AppContext>, Path(id): Path<i64>) -> R
                 let finished = deployments::Model::find_by_id(&ctx.db, id)
                     .await
                     .ok()
-                    .filter(deployments::Model::is_finished);
+                    .filter(|d| d.status().is_finished());
                 let chunk = read_from(&path, offset).await;
                 // Hold back a UTF-8 sequence cut at the end of the chunk.
                 let valid = match std::str::from_utf8(&chunk) {
@@ -226,7 +225,10 @@ async fn log(_: Signed, State(ctx): State<AppContext>, Path(id): Path<i64>) -> R
                     return Some((Ok::<_, Infallible>(event), Some(offset)));
                 }
                 if let Some(d) = finished {
-                    return Some((Ok(Event::default().event("end").data(d.status)), None));
+                    return Some((
+                        Ok(Event::default().event("end").data(d.status().as_str())),
+                        None,
+                    ));
                 }
                 tokio::time::sleep(Duration::from_millis(500)).await;
             }
@@ -308,7 +310,8 @@ async fn remove(
     Json(params): Json<RemoveParams>,
 ) -> Result<Response> {
     let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
-    deployments::remove_app(&ctx, &Settings::from_ctx(&ctx)?, app, params.volumes).await?;
+    app.remove(&ctx, &Settings::from_ctx(&ctx)?, params.volumes)
+        .await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 

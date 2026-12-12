@@ -1,6 +1,6 @@
 //! An App's Runtime: the containers of its Compose project, named after the
 //! slug. Every docker call about one App's containers goes through here.
-use std::process::Stdio;
+use std::{io::Write, process::Stdio};
 
 use futures_util::{Stream, StreamExt};
 use loco_rs::prelude::*;
@@ -141,6 +141,62 @@ pub fn logs(
         let _alive = &child;
         line
     }))
+}
+
+/// Builds and starts the app from its checkout in `dir`, with the repo's own
+/// Compose file or `file`. Writes the command and its output to `log`.
+/// Returns whether every container came up and stayed healthy.
+///
+/// # Errors
+/// When the log cannot be written.
+pub async fn up(
+    slug: &str,
+    dir: &str,
+    env_file: &str,
+    file: Option<&str>,
+    mut log: &std::fs::File,
+) -> Result<bool> {
+    let mut argv = vec![
+        "compose",
+        "--project-directory",
+        dir,
+        "-p",
+        slug,
+        "--env-file",
+        env_file,
+    ];
+    if let Some(f) = file {
+        argv.extend(["-f", f]);
+    }
+    argv.extend([
+        "up",
+        "-d",
+        "--build",
+        "--remove-orphans",
+        // Fails when a container exits or turns unhealthy instead of staying up.
+        "--wait",
+        "--wait-timeout",
+        "60",
+    ]);
+    writeln!(log, "$ docker {}", argv.join(" "))?;
+    let status = tokio::process::Command::new("docker")
+        .args(&argv)
+        .stdin(Stdio::null())
+        .stdout(log.try_clone()?)
+        .stderr(log.try_clone()?)
+        .status()
+        .await;
+    match status {
+        Ok(s) if s.success() => Ok(true),
+        Ok(s) => {
+            writeln!(log, "step failed: {s}")?;
+            Ok(false)
+        }
+        Err(e) => {
+            writeln!(log, "step failed: {e}")?;
+            Ok(false)
+        }
+    }
 }
 
 /// Stops and removes the app's containers and locally built images; its
