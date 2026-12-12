@@ -4,10 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-12
+
 ### Added
 
-- Alerts also go to Slack through an incoming webhook, and to any URL as JSON signed with `X-Tatu-Signature` (HMAC-SHA256). The alerts page has a switch per channel, shows the webhook secret once, and Send test names each channel that failed.
 - Email alerts through Resend or Cloudflare for CPU or memory over a limit, a full disk, Docker or Caddy down, an open database port, an app down and a failed deploy. A resolved mail follows when it recovers.
+- Alerts also go to Slack through an incoming webhook, and to any URL as JSON signed with `X-Tatu-Signature` (HMAC-SHA256). The alerts page has a switch per channel, shows the webhook secret once, and Send test names each channel that failed.
 - Alerts page at `/server/alerts`: set where mail goes, send a test, and turn each rule on or off.
 - Alert mails show a status card with what broke, since when, the last log lines, a fix when one is known and a link into the panel, plus a plain-text copy.
 - With no apps, the home picks the git host (GitHub, GitLab, repository URL) and then the repo.
@@ -226,7 +228,8 @@ First release. Tatu replaces Dokploy for one server: it deploys Docker Compose a
 - Git runs with `BatchMode=yes`, so a rejected key fails within seconds instead of waiting for a password prompt.
 - Inputs are validated at the API: no option-like branches, no `ext::` repos, no Caddyfile injection through domains.
 
-[Unreleased]: https://github.com/candidosales/tatu/compare/v0.6.9...HEAD
+[Unreleased]: https://github.com/candidosales/tatu/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/candidosales/tatu/compare/v0.6.9...v0.7.0
 [0.6.9]: https://github.com/candidosales/tatu/compare/v0.6.8...v0.6.9
 [0.6.8]: https://github.com/candidosales/tatu/compare/v0.6.7...v0.6.8
 [0.6.7]: https://github.com/candidosales/tatu/compare/v0.6.6...v0.6.7

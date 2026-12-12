@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/candidosales/tatu/releases/latest"><img src="https://img.shields.io/badge/release-v0.6.9-6b9a5b" alt="Latest release"></a>
+  <a href="https://github.com/candidosales/tatu/releases/latest"><img src="https://img.shields.io/badge/release-v0.7.0-6b9a5b" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/rust-loco-b7410e" alt="Rust + Loco">
   <img src="https://img.shields.io/badge/RAM-54%20MB-2b2620" alt="54 MB of RAM">
 </p>
