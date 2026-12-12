@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# End-to-end: email alerts. An app's container stops -> mail through Resend;
-# it starts again -> "resolved" mail; a pushed deploy fails -> mail through
-# Cloudflare; the panel API changes the recipient, sends a test, and turns a
-# rule off. A stub stands in for both APIs. Needs git, docker, curl, jq,
-# openssl, python3. Writes e2e/artifacts/alerts-<timestamp>/ with the run log
-# and mails.jsonl, every request the stub received, plus each mail rendered
-# as <subject>.html and .txt.
+# End-to-end: alerts. An app's container stops -> mail through Resend, a
+# Slack message and a signed webhook; it starts again -> "resolved" on all
+# three; a pushed deploy fails -> mail through Cloudflare; the panel API
+# changes the recipient, swaps the webhook URL (new secret, shown once),
+# reports a refusing channel, sends a test, and turns a rule off. A stub
+# stands in for every API. Needs git, docker, curl, jq, openssl, python3.
+# Writes e2e/artifacts/alerts-<timestamp>/ with the run log and mails.jsonl,
+# every request the stub received, plus each mail rendered as <subject>.html
+# and .txt, each Slack message as .slack.json and each webhook as .webhook.json.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -24,6 +26,7 @@ export PORT DATABASE_URL="sqlite://$WORK/tatu.sqlite?mode=rwc"
 export TATU_APPS_DIR="$WORK/apps" TATU_LOGS_DIR="$WORK/logs" TATU_ENV_DIR="$WORK/env"
 export TATU_KEYS_DIR="$WORK/keys" TATU_CADDYFILE="$WORK/Caddyfile" TATU_HOOKS_SITE=http://hooks.localhost
 export TATU_ALERT_TO=dev@tatu.test TATU_ALERT_FROM=tatu@tatu.test TATU_MAIL_KEY=e2e-key TATU_ALERT_EVERY=1
+export TATU_SLACK_URL="http://127.0.0.1:$MAIL_PORT/slack" TATU_WEBHOOK_URL="http://127.0.0.1:$MAIL_PORT/hook" TATU_WEBHOOK_SECRET=e2e-whsec
 BIN="$ROOT/target/debug/tatu-cli"
 
 cleanup() {
@@ -43,6 +46,12 @@ mail_with() {
     sleep 1
   done
   return 1
+}
+# signed <path> <event> <secret>: the newest webhook with that event carries a valid signature
+signed() {
+  local m; m=$(jq -c "select(.path == \"$1\" and .event == \"$2\")" "$MAILS" | tail -1)
+  [[ -n $m ]] || return 1
+  [[ "sha256=$(jq -j .raw <<<"$m" | openssl dgst -sha256 -hmac "$3" | awk '{print $NF}')" == "$(jq -r .sig <<<"$m")" ]]
 }
 serve() { # serve <provider>
   [[ -n "${SERVER_PID:-}" ]] && { kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null || true; }
@@ -80,12 +89,22 @@ docker compose -p "$SLUG" stop >/dev/null 2>&1
 mail_with ".body.subject == \"$SLUG is down\"" && pass "stop alert mailed" || fail "no stop alert"
 jq -e "select(.body.subject == \"$SLUG is down\") | .path == \"/emails\" and .auth == \"Bearer e2e-key\" and .body.to == \"dev@tatu.test\" and .body.from == \"Tatu <tatu@tatu.test>\" and (.body.text | contains(\"web · exited\")) and (.body.html | contains(\"Open logs\"))" "$MAILS" >/dev/null \
   && pass "resend request: path, key, to, from, text" || fail "bad resend request: $(cat "$MAILS")"
+mail_with ".path == \"/slack\" and .body.text == \"$SLUG is down\" and .body.attachments[0].color == \"#c25b45\"" \
+  && pass "slack message: text, red bar" || fail "no slack message"
+mail_with ".path == \"/hook\" and .body.event == \"down\" and .body.rule == \"apps\" and .body.key == \"app $SLUG\"" \
+  && pass "webhook: event, rule, key" || fail "no webhook: $(jq -c "select(.path == \"/hook\") | .body.key" "$MAILS")"
+signed /hook down e2e-whsec && pass "webhook signature verifies" || fail "bad webhook signature"
+signed /hook down wrong-secret && fail "signature verifies with any secret" || pass "wrong secret fails"
 
 echo "== app starts -> resolved"
 docker compose -p "$SLUG" start >/dev/null 2>&1
 mail_with ".body.subject == \"Resolved: $SLUG is back\"" && pass "resolved mailed" || fail "no resolved mail"
 [[ $(jq -s "map(select(.body.subject == \"$SLUG is down\")) | length" "$MAILS") == 1 ]] \
   && pass "stop alert sent once" || fail "stop alert repeated"
+mail_with ".path == \"/hook\" and .body.event == \"resolved\" and .body.key == \"app $SLUG\" and .body.ok" \
+  && pass "webhook resolved with the same key" || fail "no resolved webhook"
+mail_with ".path == \"/slack\" and .body.text == \"Resolved: $SLUG is back\" and .body.attachments[0].color == \"#6b9a5b\"" \
+  && pass "slack resolved, green bar" || fail "no resolved slack"
 
 echo "== failed deploy -> alert (cloudflare)"
 TATU_MAIL_PROVIDER=cloudflare TATU_CF_ACCOUNT=acc-e2e serve cloudflare
@@ -100,6 +119,8 @@ curl -sf -o /dev/null -X POST "localhost:$PORT/hooks/$SLUG" -H "X-GitHub-Event: 
 for _ in $(seq 4); do mail_with ".body.subject == \"Deploy failed: $SLUG\"" && break; done
 jq -e "select(.body.subject == \"Deploy failed: $SLUG\") | .path == \"/accounts/acc-e2e/email/sending/send\" and .auth == \"Bearer e2e-key\"" "$MAILS" >/dev/null \
   && pass "deploy failure mailed through cloudflare" || fail "no cloudflare deploy mail: $(cat "$MAILS")"
+mail_with ".path == \"/hook\" and .body.event == \"deploy_failed\" and .body.key == \"deploy $SLUG\"" \
+  && pass "deploy failure on the webhook" || fail "no deploy webhook"
 
 echo "== panel API"
 PW=e2e-alerts-pass-123
@@ -112,6 +133,19 @@ api GET /api/alerts > "$ART/alerts-before.json"
 jq -e '.recipient == "dev@tatu.test" and .provider == "cloudflare" and .key_hint == "-key" and (.rules | length) == 7' "$ART/alerts-before.json" >/dev/null \
   && pass "GET shows env settings" || fail "bad GET: $(cat "$ART/alerts-before.json")"
 grep -q e2e-key "$ART/alerts-before.json" && fail "API key leaked" || pass "API key not in response"
+jq -e '.slack_hint == "lack" and (.webhook_url | endswith("/hook")) and (has("webhook_secret") | not)' "$ART/alerts-before.json" >/dev/null \
+  && pass "GET shows slack hint and webhook URL" || fail "bad channels in GET"
+grep -q -e e2e-whsec -e hooks/slack "$ART/alerts-before.json" && fail "secret or slack URL leaked" || pass "secret and slack URL not in response"
+api PUT /api/alerts -d '{"webhook_url":"ftp://x"}' | grep -q alerts.bad_url && pass "bad URL refused" || fail "bad URL accepted"
+api PUT /api/alerts -d "{\"webhook_url\":\"http://127.0.0.1:$MAIL_PORT/hook2\"}" > "$ART/alerts-webhook.json"
+NEW_SECRET=$(jq -r '.webhook_secret // empty' "$ART/alerts-webhook.json")
+[[ $NEW_SECRET == whsec_* ]] && pass "new webhook URL gets a new secret" || fail "no new secret: $(cat "$ART/alerts-webhook.json")"
+api GET /api/alerts | grep -q "$NEW_SECRET" && fail "secret shown twice" || pass "secret shown once"
+api PUT /api/alerts -d "{\"slack_url\":\"http://127.0.0.1:$MAIL_PORT/missing\"}" >/dev/null
+api POST /api/alerts/test > "$ART/test-refused.json"
+grep -q 'slack: 404' "$ART/test-refused.json" && pass "refusing channel named in test reply" || fail "bad test reply: $(cat "$ART/test-refused.json")"
+signed /hook2 test "$NEW_SECRET" && pass "other channels still sent, signed with the new secret" || fail "webhook test missing"
+api PUT /api/alerts -d '{"slack_url":""}' | jq -e '.slack_hint == null' >/dev/null && pass "blank slack URL removes it" || fail "slack not removed"
 api PUT /api/alerts -d '{"recipient":"nope"}' | grep -q alerts.bad_email && pass "bad email refused" || fail "bad email accepted"
 api PUT /api/alerts -d '{"recipient":"ops@tatu.test","off":["apps"]}' > "$ART/alerts-after.json"
 jq -e '.recipient == "ops@tatu.test" and .key_hint == "-key" and (.rules[] | select(.key == "apps") | .on == false)' "$ART/alerts-after.json" >/dev/null \
@@ -125,9 +159,16 @@ sleep 8
 jq -e '.rules[] | select(.key == "apps") | .firing == ["'$SLUG'"]' <(api GET /api/alerts) >/dev/null \
   && pass "panel still shows the app down" || fail "panel misses the app"
 
-jq -c '.body' "$MAILS" | while read -r m; do
-  f="$ART/$(jq -j .subject <<<"$m" | tr -c 'A-Za-z0-9-' '_')"
+name() { tr -c 'A-Za-z0-9-' '_'; }
+jq -c 'select(.body.html) | .body' "$MAILS" | while read -r m; do
+  f="$ART/$(jq -j .subject <<<"$m" | name)"
   jq -r .html <<<"$m" >"$f.html"; jq -r .text <<<"$m" >"$f.txt"
+done
+jq -c 'select(.path == "/slack") | .body' "$MAILS" | while read -r m; do
+  jq . <<<"$m" >"$ART/$(jq -j .text <<<"$m" | name).slack.json"
+done
+jq -c 'select(.event) | .body' "$MAILS" | while read -r m; do
+  jq . <<<"$m" >"$ART/$(jq -j '.event + "-" + .key' <<<"$m" | name).webhook.json"
 done
 [[ -s "$ART/e2e-alerts_is_down.html" ]] && pass "mails rendered to $ART" || fail "no rendered mails"
 

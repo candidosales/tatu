@@ -11,6 +11,13 @@ pub struct Alerts {
     /// The stored key's last 4 characters; the key itself never leaves the server.
     pub key_hint: Option<String>,
     pub cloudflare_account: String,
+    /// The Slack URL's last 4 characters; the URL can post to the channel, so it stays here.
+    pub slack_hint: Option<String>,
+    pub webhook_url: String,
+    /// Only in the reply to the save that set a new webhook URL.
+    #[ts(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub webhook_secret: Option<String>,
     pub cpu_pct: i32,
     pub mem_pct: i32,
     pub every_secs: u32,
@@ -29,7 +36,8 @@ pub struct Rule {
     pub firing: Vec<String>,
 }
 
-/// Only the fields sent change. A blank `api_key` keeps the stored one.
+/// Only the fields sent change. A blank `api_key` keeps the stored one; a
+/// blank `slack_url` or `webhook_url` removes it.
 #[derive(Deserialize, TS)]
 #[ts(export, export_to = "../frontend/src/bindings/")]
 pub struct AlertsPatch {
@@ -43,6 +51,10 @@ pub struct AlertsPatch {
     pub api_key: Option<String>,
     #[ts(optional)]
     pub cloudflare_account: Option<String>,
+    #[ts(optional)]
+    pub slack_url: Option<String>,
+    #[ts(optional)]
+    pub webhook_url: Option<String>,
     #[ts(optional)]
     pub cpu_pct: Option<i32>,
     #[ts(optional)]

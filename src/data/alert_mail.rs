@@ -1,10 +1,17 @@
-//! The alert email: a status card in HTML plus the same content as plain text.
+//! One alert, rendered for each channel: an email (HTML status card plus
+//! plain text), a Slack message, and the JSON a webhook receives.
 use std::fmt::Write;
 
 use chrono::{DateTime, Utc};
 
-/// One email, before rendering.
+/// One alert, before rendering.
 pub struct Letter {
+    /// `down`, `resolved`, `deploy_failed` or `test`.
+    pub event: &'static str,
+    /// One of `alerts::RULES`, empty for a test.
+    pub rule: &'static str,
+    /// The same for an alert and its resolution, so a receiver can pair them.
+    pub key: String,
     pub subject: String,
     /// The gray line next to the subject in the inbox.
     pub preheader: String,
@@ -104,6 +111,90 @@ impl Letter {
             settings = esc(&self.settings_url),
         )
     }
+}
+
+impl Letter {
+    /// A Slack message: a colored bar, the rows as fields, the log as a code
+    /// block and the button. Discord reads it too at its `/slack` URL.
+    #[must_use]
+    pub fn slack(&self) -> serde_json::Value {
+        let md = |t: String| serde_json::json!({ "type": "mrkdwn", "text": t });
+        let mut blocks = vec![serde_json::json!({
+            "type": "section",
+            "text": md(format!("*{}* · {}", self.pill, mrkdwn(&self.title))),
+        })];
+        if !self.rows.is_empty() {
+            // Slack takes up to 10 fields in a section.
+            let fields: Vec<_> = self
+                .rows
+                .iter()
+                .take(10)
+                .map(|(k, v)| md(format!("*{k}*\n{}", mrkdwn(v))))
+                .collect();
+            blocks.push(serde_json::json!({ "type": "section", "fields": fields }));
+        }
+        if !self.log.is_empty() {
+            // A text object holds 3000 characters; keep the newest lines.
+            let log = self.log.join("\n");
+            let start = log.len().saturating_sub(2900);
+            let start = (start..log.len())
+                .find(|&i| log.is_char_boundary(i))
+                .unwrap_or(0);
+            blocks.push(serde_json::json!({
+                "type": "section",
+                "text": md(format!("```{}```", mrkdwn(&log[start..]))),
+            }));
+        }
+        if let Some(fix) = &self.fix {
+            blocks.push(serde_json::json!({
+                "type": "section", "text": md(format!("Fix: `{}`", mrkdwn(fix))),
+            }));
+        }
+        if let Some((label, url)) = &self.button {
+            blocks.push(serde_json::json!({
+                "type": "actions",
+                "elements": [{
+                    "type": "button", "url": url,
+                    "text": { "type": "plain_text", "text": label },
+                }],
+            }));
+        }
+        blocks.push(serde_json::json!({
+            "type": "context",
+            "elements": [md(format!("{} · <{}|Change alerts>", mrkdwn(&self.why), self.settings_url))],
+        }));
+        serde_json::json!({
+            "text": self.subject,
+            "attachments": [{
+                "color": if self.ok { "#6b9a5b" } else { "#c25b45" },
+                "blocks": blocks,
+            }],
+        })
+    }
+
+    /// The webhook body.
+    #[must_use]
+    pub fn json(&self, at: DateTime<Utc>) -> serde_json::Value {
+        serde_json::json!({
+            "event": self.event,
+            "rule": self.rule,
+            "key": self.key,
+            "ok": self.ok,
+            "title": self.title,
+            "at": at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            "rows": self.rows.iter().map(|(k, v)| ((*k).to_string(), serde_json::Value::from(v.as_str()))).collect::<serde_json::Map<_, _>>(),
+            "log": self.log,
+            "fix": self.fix,
+            "url": self.button.as_ref().map(|b| &b.1),
+        })
+    }
+}
+
+/// Slack's three reserved characters.
+fn mrkdwn(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 const SANS: &str = "-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";

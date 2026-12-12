@@ -4,6 +4,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+
+- Alerts also go to Slack through an incoming webhook, and to any URL as JSON signed with `X-Tatu-Signature` (HMAC-SHA256). The alerts page has a switch per channel, shows the webhook secret once, and Send test names each channel that failed.
+- Email alerts through Resend or Cloudflare for CPU or memory over a limit, a full disk, Docker or Caddy down, an open database port, an app down and a failed deploy. A resolved mail follows when it recovers.
+- Alerts page at `/server/alerts`: set where mail goes, send a test, and turn each rule on or off.
+- Alert mails show a status card with what broke, since when, the last log lines, a fix when one is known and a link into the panel, plus a plain-text copy.
+- With no apps, the home picks the git host (GitHub, GitLab, repository URL) and then the repo.
+- Motion: the deploy log collapses when a deploy ends, new deploy squares land, the status dot pulses, and buttons and Copy give feedback. Reduced motion turns it off.
+- README compares Tatu with a bare VPS and Temps.
+
+### Changed
+
+- The API takes and returns an app's `source` as a tagged union instead of `github_repo` and `gitlab_repo`.
+- MCP `app_status` returns the same service JSON as the services page.
+- Server start marks deploys left queued or running as failed.
+
+### Fixed
+
+- Deleting a GitLab app removes its push webhook from GitLab.
+
 ## [0.6.9] - 2026-12-10
 
 ### Changed
@@ -206,7 +226,22 @@ First release. Tatu replaces Dokploy for one server: it deploys Docker Compose a
 - Git runs with `BatchMode=yes`, so a rejected key fails within seconds instead of waiting for a password prompt.
 - Inputs are validated at the API: no option-like branches, no `ext::` repos, no Caddyfile injection through domains.
 
-[Unreleased]: https://github.com/candidosales/tatu/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/candidosales/tatu/compare/v0.6.9...HEAD
+[0.6.9]: https://github.com/candidosales/tatu/compare/v0.6.8...v0.6.9
+[0.6.8]: https://github.com/candidosales/tatu/compare/v0.6.7...v0.6.8
+[0.6.7]: https://github.com/candidosales/tatu/compare/v0.6.6...v0.6.7
+[0.6.6]: https://github.com/candidosales/tatu/compare/v0.6.5...v0.6.6
+[0.6.5]: https://github.com/candidosales/tatu/compare/v0.6.4...v0.6.5
+[0.6.4]: https://github.com/candidosales/tatu/compare/v0.6.3...v0.6.4
+[0.6.3]: https://github.com/candidosales/tatu/compare/v0.6.2...v0.6.3
+[0.6.2]: https://github.com/candidosales/tatu/compare/v0.6.1...v0.6.2
+[0.6.1]: https://github.com/candidosales/tatu/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/candidosales/tatu/compare/v0.5.4...v0.6.0
+[0.5.4]: https://github.com/candidosales/tatu/compare/v0.5.3...v0.5.4
+[0.5.3]: https://github.com/candidosales/tatu/compare/v0.5.2...v0.5.3
+[0.5.2]: https://github.com/candidosales/tatu/compare/v0.5.1...v0.5.2
+[0.5.1]: https://github.com/candidosales/tatu/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/candidosales/tatu/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/candidosales/tatu/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/candidosales/tatu/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/candidosales/tatu/compare/v0.2.0...v0.3.0

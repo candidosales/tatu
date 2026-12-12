@@ -23,6 +23,9 @@ pub struct Config {
     pub provider: MailProvider,
     pub api_key: Option<String>,
     pub cloudflare_account: Option<String>,
+    pub slack_url: Option<String>,
+    pub webhook_url: Option<String>,
+    pub webhook_secret: Option<String>,
     pub cpu_pct: i32,
     pub mem_pct: i32,
     pub off: Vec<String>,
@@ -32,6 +35,12 @@ impl Config {
     #[must_use]
     pub fn on(&self, rule: &str) -> bool {
         !self.off.iter().any(|r| r == rule)
+    }
+
+    /// Whether any channel is set.
+    #[must_use]
+    pub fn sends(&self) -> bool {
+        self.recipient.is_some() || self.slack_url.is_some() || self.webhook_url.is_some()
     }
 
     /// What is missing or wrong, as the message the panel shows.
@@ -55,6 +64,17 @@ impl Config {
             {
                 return Err("alerts.need_account".into());
             }
+        }
+        let web = |v: &Option<String>| {
+            v.as_deref().is_none_or(|u| {
+                reqwest::Url::parse(u).is_ok_and(|u| matches!(u.scheme(), "http" | "https"))
+            })
+        };
+        if !web(&self.slack_url) || !web(&self.webhook_url) {
+            return Err("alerts.bad_url".into());
+        }
+        if self.webhook_url.is_some() && self.webhook_secret.is_none() {
+            return Err("alerts.need_secret".into());
         }
         if ![self.cpu_pct, self.mem_pct]
             .iter()
@@ -86,6 +106,9 @@ impl Model {
                 provider: a.provider,
                 api_key: filled(a.api_key),
                 cloudflare_account: filled(a.cloudflare_account),
+                slack_url: filled(a.slack_url),
+                webhook_url: filled(a.webhook_url),
+                webhook_secret: filled(a.webhook_secret),
                 cpu_pct: a.cpu_pct,
                 mem_pct: a.mem_pct,
                 off: vec![],
@@ -101,6 +124,9 @@ impl Model {
             },
             api_key: m.api_key,
             cloudflare_account: m.cloudflare_account,
+            slack_url: m.slack_url,
+            webhook_url: m.webhook_url,
+            webhook_secret: m.webhook_secret,
             cpu_pct: m.cpu_pct,
             mem_pct: m.mem_pct,
             off: m
@@ -113,7 +139,8 @@ impl Model {
     }
 
     /// Applies the fields the panel sent over the settings in force and saves
-    /// the result. A blank key keeps the stored one.
+    /// the result. A blank key keeps the stored one; a blank URL removes it.
+    /// A new webhook URL gets a new signing secret.
     ///
     /// # Errors
     /// `BadRequest` with a message code when the result is invalid; database errors.
@@ -142,6 +169,18 @@ impl Model {
         if let Some(v) = p.cloudflare_account {
             c.cloudflare_account = filled(Some(v));
         }
+        if let Some(v) = p.slack_url {
+            c.slack_url = filled(Some(v));
+        }
+        if let Some(v) = p.webhook_url {
+            let v = filled(Some(v));
+            if v != c.webhook_url {
+                c.webhook_secret = v
+                    .as_ref()
+                    .map(|_| format!("whsec_{}", loco_rs::hash::random_string(32)));
+            }
+            c.webhook_url = v;
+        }
         c.cpu_pct = p.cpu_pct.unwrap_or(c.cpu_pct);
         c.mem_pct = p.mem_pct.unwrap_or(c.mem_pct);
         if let Some(v) = p.off {
@@ -161,6 +200,9 @@ impl Model {
             ),
             api_key: ActiveValue::set(c.api_key.clone()),
             cloudflare_account: ActiveValue::set(c.cloudflare_account.clone()),
+            slack_url: ActiveValue::set(c.slack_url.clone()),
+            webhook_url: ActiveValue::set(c.webhook_url.clone()),
+            webhook_secret: ActiveValue::set(c.webhook_secret.clone()),
             cpu_pct: ActiveValue::set(c.cpu_pct),
             mem_pct: ActiveValue::set(c.mem_pct),
             off: ActiveValue::set(c.off.join(",")),
