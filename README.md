@@ -84,7 +84,8 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
 3. **Webhooks (`src/controllers/hooks.rs`)**: `/hooks/<slug>` accepts GitHub's HMAC-SHA256 signature or GitLab's `X-Gitlab-Token`. The payload only triggers a deploy; the repo and branch come from the database.
 4. **Caddy (`src/data/caddy.rs`)**: Tatu writes the whole Caddyfile from the apps table, validates it with Caddy, and only then swaps it in. A rejected domain leaves the live sites untouched.
 5. **Root helper (`deploy/tatu-root`)**: the server page (firewall, fail2ban, SSH, apt upgrades, reboot) talks to a root script over a Unix socket. It knows a fixed list of actions and checks every argument.
-6. **MCP server (`src/controllers/mcp.rs`)**: `list_apps`, `app_status`, `deploy`, `deployment_log` and `container_logs` for coding agents, with a bearer token.
+6. **Alerts (`src/data/alerts.rs`, `src/data/alert_mail.rs`)**: a loop checks the host and every app each minute and mails on a change only: once when something breaks, once when it recovers. Settings saved in the panel override the env.
+7. **MCP server (`src/controllers/mcp.rs`)**: `list_apps`, `app_status`, `deploy`, `deployment_log` and `container_logs` for coding agents, with a bearer token.
 
 ## Features
 
@@ -99,6 +100,7 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
 - **Per-app `.env`**, stored at mode 0600 and edited in the browser.
 - **Container logs** and a **terminal** into any running service.
 - **Server page**: open ports (including ones Docker publishes past ufw), fail2ban, SSH hardening, pending updates with one-click upgrade, reboot.
+- **Email alerts** through Resend or Cloudflare when an app goes down, a deploy fails, the disk fills, CPU or memory stay high, Docker or Caddy stop, or a port opens to the internet. Each mail shows what broke, since when, the last log lines, a fix when one is known and a link into the panel; another follows when it recovers. Set the recipient and turn rules on or off at `/server/alerts`.
 - **Mandatory two-step sign-in** (TOTP).
 - English and Portuguese.
 
@@ -176,7 +178,7 @@ To upgrade, download the new release and run `./deploy/install.sh` again. It is 
 | `TATU_ALERT_CPU` / `TATU_ALERT_MEM` | `90` | Percent that, held for 5 checks, sends an alert |
 | `TATU_ALERT_EVERY` | `60` | Seconds between checks |
 
-Alerts mail once when something breaks and once when it recovers: CPU or memory over the limit, Docker or Caddy down, a full disk, a port open to the internet, an app with a crashed or stopped container, a failed deploy.
+Alerts mail once when something breaks and once when it recovers: CPU or memory over the limit, Docker or Caddy down, a full disk, a port open to the internet, an app with a crashed or stopped container, a failed deploy. The alerts page in the panel changes these settings without a restart.
 
 ## CLI
 
