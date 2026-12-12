@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-12
+
 ### Changed
 
 - Choosing Cloudflare for alert mail shows the three steps to create the API token, with a link to the token page and the permission to pick (Email Sending · Edit). When Cloudflare rejects the token, Send test says which permission it needs and links to a new token instead of the raw 401.
@@ -232,7 +234,8 @@ First release. Tatu replaces Dokploy for one server: it deploys Docker Compose a
 - Git runs with `BatchMode=yes`, so a rejected key fails within seconds instead of waiting for a password prompt.
 - Inputs are validated at the API: no option-like branches, no `ext::` repos, no Caddyfile injection through domains.
 
-[Unreleased]: https://github.com/candidosales/tatu/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/candidosales/tatu/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/candidosales/tatu/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/candidosales/tatu/compare/v0.6.9...v0.7.0
 [0.6.9]: https://github.com/candidosales/tatu/compare/v0.6.8...v0.6.9
 [0.6.8]: https://github.com/candidosales/tatu/compare/v0.6.7...v0.6.8
