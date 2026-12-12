@@ -1,3 +1,4 @@
+pub mod alert_mail;
 pub mod alerts;
 pub mod caddy;
 pub mod github;

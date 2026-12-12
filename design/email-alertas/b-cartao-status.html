@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+@theme{--font-sans:system-ui,-apple-system,'Segoe UI',sans-serif;--font-mono:ui-monospace,'SF Mono',Menlo,monospace;
+--color-sand:#f4efe6;--color-ink:#2b2620;--color-muted:#8a7f70;--color-line:#e5dccd;--color-ok:#6b9a5b;--color-run:#c98a2b;--color-bad:#c25b45;--color-term:#1f1b16;--color-term-text:#d9cfbf}
+body{@apply bg-[#e9e6e1] text-ink text-sm antialiased}
+.inbox{@apply w-[600px] rounded-xl bg-white ring-1 ring-black/10 divide-y divide-black/5 overflow-hidden}
+.inbox div{@apply px-4 py-2.5 flex gap-3 items-baseline}
+.client{@apply w-[600px] rounded-xl bg-white ring-1 ring-black/10 overflow-hidden}
+.chead{@apply px-5 py-3 border-b border-black/5 text-xs text-gray-500}
+.lbl{@apply text-[11px] font-medium text-gray-500 uppercase tracking-wider mb-2}
+</style></head><body><div class="p-8 flex flex-col gap-6 items-center">
+<div><div class="lbl">Inbox</div><div class="inbox">
+<div><b class="w-16 shrink-0">Tatu</b><span class="truncate"><b>loja is down</b> <span class="text-gray-500">— web exited with code 1 · vps-1 · 14:02 UTC</span></span><span class="ml-auto text-xs text-gray-500">14:03</span></div>
+<div><b class="w-16 shrink-0">Tatu</b><span class="truncate"><b>Resolved: loja is back</b> <span class="text-gray-500">— down 13 min, 14:02–14:15 UTC</span></span><span class="ml-auto text-xs text-gray-500">14:15</span></div>
+</div></div>
+<div><div class="lbl">Alert</div><div class="client"><div class="chead"><b class="text-ink">Tatu</b> &lt;alerts@acme.com&gt; · to dev@acme.com<div class="text-ink text-base font-semibold mt-1">loja is down</div></div>
+<div class="bg-sand px-6 py-8"><div class="max-w-[480px] mx-auto">
+<div class="flex items-center gap-2 text-xs text-muted"><span class="size-4 rounded bg-ink inline-block"></span>tatu · vps-1</div>
+<div class="mt-4 rounded-2xl bg-white ring-1 ring-line overflow-hidden">
+<div class="h-1 bg-bad"></div>
+<div class="p-6">
+<span class="inline-flex items-center gap-1.5 text-xs font-medium rounded-full px-2.5 py-1 bg-bad/10 text-bad"><span class="size-1.5 rounded-full bg-bad"></span>Down</span>
+<h1 class="mt-3 text-2xl font-bold tracking-tight">loja is not running</h1>
+<table class="mt-5 w-full text-sm"><tr class="border-t border-line"><td class="py-2 text-muted w-28">Service</td><td class="py-2 font-mono">web · exited (code 1)</td></tr><tr class="border-t border-line"><td class="py-2 text-muted w-28">Since</td><td class="py-2 ">14:02 UTC, 12 Dec 2026</td></tr><tr class="border-t border-line"><td class="py-2 text-muted w-28">Server</td><td class="py-2 ">vps-1</td></tr></table>
+<div class="mt-5 rounded-xl bg-term text-term-text font-mono text-xs leading-5 p-4">Error: connect ECONNREFUSED 10.0.0.4:5432<br>    at TCPConnectWrap.afterConnect<br>npm ERR! code 1</div>
+<a class="mt-6 inline-block rounded-full bg-ink text-sand px-5 py-2.5 text-sm font-medium">Open logs</a>
+</div></div>
+<p class="mt-5 text-center text-xs text-muted">Sent because the Apps alert is on · <u>Change alerts</u></p>
+</div></div></div></div>
+<div><div class="lbl">Resolved</div><div class="client"><div class="chead"><b class="text-ink">Tatu</b> &lt;alerts@acme.com&gt; · to dev@acme.com<div class="text-ink text-base font-semibold mt-1">Resolved: loja is back</div></div>
+<div class="bg-sand px-6 py-8"><div class="max-w-[480px] mx-auto">
+<div class="flex items-center gap-2 text-xs text-muted"><span class="size-4 rounded bg-ink inline-block"></span>tatu · vps-1</div>
+<div class="mt-4 rounded-2xl bg-white ring-1 ring-line overflow-hidden">
+<div class="h-1 bg-ok"></div>
+<div class="p-6">
+<span class="inline-flex items-center gap-1.5 text-xs font-medium rounded-full px-2.5 py-1 bg-ok/10 text-ok"><span class="size-1.5 rounded-full bg-ok"></span>Resolved</span>
+<h1 class="mt-3 text-2xl font-bold tracking-tight">loja is back</h1>
+<table class="mt-5 w-full text-sm"><tr class="border-t border-line"><td class="py-2 text-muted w-28">Down for</td><td class="py-2 ">13 min</td></tr><tr class="border-t border-line"><td class="py-2 text-muted w-28">From</td><td class="py-2 ">14:02 to 14:15 UTC</td></tr><tr class="border-t border-line"><td class="py-2 text-muted w-28">Server</td><td class="py-2 ">vps-1</td></tr></table>
+<a class="mt-6 inline-block rounded-full ring-1 ring-line px-5 py-2.5 text-sm font-medium">Open loja</a>
+</div></div>
+<p class="mt-5 text-center text-xs text-muted">Sent because the Apps alert is on · <u>Change alerts</u></p>
+</div></div></div></div>
+</div></body></html>

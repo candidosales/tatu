@@ -6,10 +6,13 @@ use std::{
     time::Duration,
 };
 
+use chrono::{DateTime, Utc};
+use futures_util::StreamExt;
 use loco_rs::prelude::*;
 
 use crate::{
     data::{
+        alert_mail::{lasted, when, Letter},
         runtime, server,
         settings::{MailProvider, Settings},
     },
@@ -22,6 +25,8 @@ use crate::{
 
 /// CPU or memory has to stay over its limit this many checks in a row.
 const SUSTAIN: u32 = 5;
+/// Log lines in a mail.
+const TAIL: usize = 8;
 
 /// Something broken right now.
 #[derive(Debug, Clone)]
@@ -30,9 +35,18 @@ pub struct Firing {
     pub rule: &'static str,
     /// What broke, for the panel: an app slug, `docker_down`, `container:port`.
     pub what: String,
-    /// Stable id, also the mail subject.
+    /// Stable id across checks.
     pub key: String,
-    pub text: String,
+    /// "loja is down"
+    pub title: String,
+    /// "loja is back"
+    pub back: String,
+    pub rows: Vec<(&'static str, String)>,
+    pub fix: Option<String>,
+    /// `(label, panel path)` of the mail's button.
+    pub button: (&'static str, String),
+    /// `(slug, service)` whose last log lines go in the mail.
+    pub logs: Option<(String, String)>,
 }
 
 /// The last check, for the panel.
@@ -45,6 +59,89 @@ pub struct Live {
 }
 
 static LIVE: LazyLock<Mutex<Live>> = LazyLock::new(Mutex::default);
+
+/// The server's name and the panel's address, for mail text and links.
+#[derive(Clone)]
+pub struct Place {
+    host: String,
+    url: String,
+}
+
+impl Place {
+    pub async fn new(ctx: &AppContext) -> Self {
+        Self {
+            host: server::output("hostname", &[])
+                .await
+                .unwrap_or_else(|| "server".into()),
+            url: ctx.config.server.host.trim_end_matches('/').to_string(),
+        }
+    }
+
+    fn letter(&self, rule: &str) -> Letter {
+        let name = match rule {
+            "cpu" => "CPU",
+            "memory" => "Memory",
+            "disk" => "Disk",
+            "services" => "Docker and Caddy",
+            "apps" => "Apps",
+            "deploy" => "Deploy",
+            "ports" => "Open ports",
+            _ => "",
+        };
+        Letter {
+            subject: String::new(),
+            preheader: String::new(),
+            ok: false,
+            pill: "Down",
+            title: String::new(),
+            rows: vec![],
+            log: vec![],
+            fix: None,
+            button: None,
+            why: format!("Sent because the {name} alert is on"),
+            settings_url: format!("{}/server/alerts", self.url),
+        }
+    }
+
+    fn alert(&self, f: &Firing, since: DateTime<Utc>, log: Vec<String>) -> Letter {
+        let mut rows = f.rows.clone();
+        rows.push(("Since", when(since)));
+        rows.push(("Server", self.host.clone()));
+        Letter {
+            subject: f.title.clone(),
+            preheader: rows
+                .iter()
+                .map(|r| r.1.as_str())
+                .collect::<Vec<_>>()
+                .join(" · "),
+            title: f.title.clone(),
+            rows,
+            log,
+            fix: f.fix.clone(),
+            button: Some((f.button.0, format!("{}{}", self.url, f.button.1))),
+            ..self.letter(f.rule)
+        }
+    }
+
+    fn resolved(&self, f: &Firing, since: DateTime<Utc>, now: DateTime<Utc>) -> Letter {
+        let span = format!("{} to {}", since.format("%H:%M"), when(now));
+        let took = lasted(since, now);
+        Letter {
+            subject: format!("Resolved: {}", f.back),
+            preheader: format!("lasted {took}, {span}"),
+            ok: true,
+            pill: "Resolved",
+            title: f.back.clone(),
+            rows: vec![
+                ("Lasted", took),
+                ("From", span),
+                ("Server", self.host.clone()),
+            ],
+            button: Some((f.button.0, format!("{}{}", self.url, f.button.1))),
+            ..self.letter(f.rule)
+        }
+    }
+}
 
 /// Where alerts go and how.
 pub struct Mail {
@@ -70,7 +167,7 @@ impl Mail {
         Some(Self {
             url,
             key: cfg.api_key.clone()?,
-            from: cfg.sender.clone()?,
+            from: format!("Tatu <{}>", cfg.sender.as_deref()?),
             to: cfg.recipient.clone()?,
         })
     }
@@ -79,9 +176,10 @@ impl Mail {
     ///
     /// # Errors
     /// The provider's status and message when it refuses the mail.
-    pub async fn send(&self, subject: &str, text: &str) -> std::result::Result<(), String> {
+    pub async fn send(&self, l: &Letter) -> std::result::Result<(), String> {
         let body = serde_json::json!({
-            "from": self.from, "to": self.to, "subject": subject, "text": text,
+            "from": self.from, "to": self.to, "subject": l.subject,
+            "text": l.text(), "html": l.html(),
         });
         let res = reqwest::Client::new()
             .post(&self.url)
@@ -92,25 +190,48 @@ impl Mail {
             .await
             .map_err(|e| e.to_string())?;
         if res.status().is_success() {
-            tracing::info!(subject, "alert sent");
+            tracing::info!(subject = l.subject, "alert sent");
             return Ok(());
         }
         let msg = format!("{} {}", res.status(), res.text().await.unwrap_or_default());
-        tracing::error!(subject, error = %msg, "alert not sent");
+        tracing::error!(subject = l.subject, error = %msg, "alert not sent");
         Err(msg)
     }
 }
 
 /// Mails a deploy failure when the `deploy` rule is on. Never fails the caller.
-pub async fn deploy_failed(db: &DatabaseConnection, settings: &Settings, slug: &str, text: &str) {
-    let Ok(cfg) = alerts::Model::config(db, settings).await else {
+pub async fn deploy_failed(ctx: &AppContext, settings: &Settings, slug: &str, id: i64) {
+    let Ok(cfg) = alerts::Model::config(&ctx.db, settings).await else {
         return;
     };
-    if let (true, Some(mail)) = (cfg.on("deploy"), Mail::new(&cfg, settings)) {
-        let _ = mail
-            .send(&format!("[tatu] deploy failed: {slug}"), text)
-            .await;
-    }
+    let (true, Some(mail)) = (cfg.on("deploy"), Mail::new(&cfg, settings)) else {
+        return;
+    };
+    let place = Place::new(ctx).await;
+    let log = tokio::fs::read_to_string(settings.log_file(id))
+        .await
+        .unwrap_or_default();
+    let lines: Vec<&str> = log.lines().filter(|l| !l.trim().is_empty()).collect();
+    let title = format!("Deploy failed: {slug}");
+    let _ = mail
+        .send(&Letter {
+            subject: title.clone(),
+            preheader: format!("deployment #{id} · {}", place.host),
+            pill: "Failed",
+            title,
+            rows: vec![
+                ("Deployment", format!("#{id}")),
+                ("At", when(Utc::now())),
+                ("Server", place.host.clone()),
+            ],
+            log: lines[lines.len().saturating_sub(TAIL)..]
+                .iter()
+                .map(|l| (*l).to_string())
+                .collect(),
+            button: Some(("Open deploys", format!("{}/apps/{slug}", place.url))),
+            ..place.letter("deploy")
+        })
+        .await;
 }
 
 /// Starts the watcher. It runs with mail off too, so the panel shows the state.
@@ -119,7 +240,6 @@ pub async fn deploy_failed(db: &DatabaseConnection, settings: &Settings, slug: &
 /// When the `alerts:` block of the config is incomplete, so a typo fails the boot.
 pub fn start(ctx: &AppContext) -> Result<()> {
     let settings = Settings::from_ctx(ctx)?;
-    let db = ctx.db.clone();
     if let Some(a) = &settings.alerts {
         Config {
             recipient: a.to.clone(),
@@ -134,16 +254,23 @@ pub fn start(ctx: &AppContext) -> Result<()> {
         .check()
         .map_err(|e| Error::string(&format!("alerts settings: {e}")))?;
     }
-    tokio::spawn(async move { watch(db, settings).await });
+    let ctx = ctx.clone();
+    tokio::spawn(async move {
+        let place = Place::new(&ctx).await;
+        watch(ctx.db, settings, place).await;
+    });
     Ok(())
 }
 
-async fn watch(db: DatabaseConnection, settings: Settings) {
+async fn watch(db: DatabaseConnection, settings: Settings, place: Place) {
     let every = settings.alerts.as_ref().map_or(60, |a| a.every_secs);
     // ponytail: what was mailed lives in memory, so a restart re-sends an alert still firing.
-    let mut sent: HashMap<String, &'static str> = HashMap::new();
-    let mut over: HashMap<&str, u32> = HashMap::new();
-    let mut prev_cpu = cpu_times().await;
+    let mut sent: HashMap<String, (Firing, DateTime<Utc>)> = HashMap::new();
+    let mut since: HashMap<String, DateTime<Utc>> = HashMap::new();
+    let mut probe = Probe {
+        prev_cpu: cpu_times().await,
+        over: HashMap::new(),
+    };
     let mut tick = tokio::time::interval(Duration::from_secs(u64::from(every)));
     loop {
         tick.tick().await;
@@ -154,22 +281,65 @@ async fn watch(db: DatabaseConnection, settings: Settings) {
                 continue;
             }
         };
-        let mut live = Live::default();
+        let live = probe.run(&db, &cfg, &place.host).await;
+        let now = Utc::now();
+        since.retain(|k, _| live.firing.iter().any(|f| &f.key == k));
+        for f in &live.firing {
+            since.entry(f.key.clone()).or_insert(now);
+        }
 
+        let on: Vec<&Firing> = live.firing.iter().filter(|f| cfg.on(f.rule)).collect();
+        if let Some(mail) = Mail::new(&cfg, &settings) {
+            for f in &on {
+                if !sent.contains_key(&f.key) {
+                    let log = match &f.logs {
+                        Some((slug, service)) => tail(slug, service).await,
+                        None => vec![],
+                    };
+                    let _ = mail.send(&place.alert(f, since[&f.key], log)).await;
+                }
+            }
+            for (key, (f, t0)) in &sent {
+                if cfg.on(f.rule) && !on.iter().any(|x| &x.key == key) {
+                    let _ = mail.send(&place.resolved(f, *t0, now)).await;
+                }
+            }
+            sent = on
+                .iter()
+                .map(|f| (f.key.clone(), ((*f).clone(), since[&f.key])))
+                .collect();
+        } else {
+            sent.clear();
+        }
+        if let Ok(mut l) = LIVE.lock() {
+            *l = live;
+        }
+    }
+}
+
+/// What the watcher carries between checks.
+struct Probe {
+    prev_cpu: Option<(f64, f64)>,
+    over: HashMap<&'static str, u32>,
+}
+
+impl Probe {
+    async fn run(&mut self, db: &DatabaseConnection, cfg: &Config, host: &str) -> Live {
+        let mut live = Live::default();
         let cpu = cpu_times().await;
-        live.cpu = match (prev_cpu, cpu) {
+        live.cpu = match (self.prev_cpu, cpu) {
             (Some((t0, i0)), Some((t1, i1))) if t1 > t0 => {
                 Some(pct(100.0 * (1.0 - (i1 - i0) / (t1 - t0))))
             }
             _ => None,
         };
-        prev_cpu = cpu;
+        self.prev_cpu = cpu;
         live.memory = mem_pct().await;
-        for (rule, now, limit) in [
-            ("cpu", live.cpu, cfg.cpu_pct),
-            ("memory", live.memory, cfg.mem_pct),
+        for (rule, name, now, limit) in [
+            ("cpu", "CPU", live.cpu, cfg.cpu_pct),
+            ("memory", "Memory", live.memory, cfg.mem_pct),
         ] {
-            let n = over.entry(rule).or_default();
+            let n = self.over.entry(rule).or_default();
             *n = if now.is_some_and(|p| p >= limit) {
                 *n + 1
             } else {
@@ -180,7 +350,15 @@ async fn watch(db: DatabaseConnection, settings: Settings) {
                     rule,
                     what: String::new(),
                     key: rule.into(),
-                    text: format!("{rule} at {}% (limit {limit}%)", now.unwrap_or_default()),
+                    title: format!("{name} at {}% on {host}", now.unwrap_or_default()),
+                    back: format!("{name} back under {limit}% on {host}"),
+                    rows: vec![
+                        ("Now", format!("{}%", now.unwrap_or_default())),
+                        ("Limit", format!("{limit}% for {SUSTAIN} checks")),
+                    ],
+                    fix: None,
+                    button: ("Open server", "/server".into()),
+                    logs: None,
                 });
             }
         }
@@ -192,80 +370,122 @@ async fn watch(db: DatabaseConnection, settings: Settings) {
             if c.level != "bad" {
                 continue;
             }
-            let (rule, what) = match c.code {
-                "disk_full" => ("disk", String::new()),
-                "port_open" => ("ports", c.args.join(":")),
-                code => ("services", code.to_string()),
+            let arg = |i: usize| c.args.get(i).cloned().unwrap_or_default();
+            let (rule, what, title, back, rows) = match c.code {
+                "disk_full" => (
+                    "disk",
+                    String::new(),
+                    format!("Disk at {}% on {host}", arg(0)),
+                    format!("Disk has room again on {host}"),
+                    vec![("Used", arg(1))],
+                ),
+                "port_open" => (
+                    "ports",
+                    c.args.join(":"),
+                    format!("Port {} is open on {host}", arg(1)),
+                    format!("Port {} is closed on {host}", arg(1)),
+                    vec![("Container", arg(0))],
+                ),
+                code => {
+                    let name = if code == "docker_down" {
+                        "Docker"
+                    } else {
+                        "Caddy"
+                    };
+                    (
+                        "services",
+                        code.to_string(),
+                        format!("{name} is down on {host}"),
+                        format!("{name} is back on {host}"),
+                        vec![],
+                    )
+                }
             };
-            let key = format!("{} {}", c.code, c.args.join(" "))
-                .trim_end()
-                .to_string();
-            let fix = c.fix.map_or_default(|f| format!("\nfix: {f}"));
             live.firing.push(Firing {
                 rule,
                 what,
-                text: format!("{key}{fix}"),
-                key,
+                // The disk percent moves; one key keeps it one alert.
+                key: if rule == "disk" {
+                    rule.into()
+                } else {
+                    format!("{} {}", c.code, c.args.join(" "))
+                        .trim_end()
+                        .to_string()
+                },
+                title,
+                back,
+                rows,
+                fix: c.fix,
+                button: ("Open server", "/server".into()),
+                logs: None,
             });
         }
 
-        live.firing.extend(apps_down(&db).await);
-
-        let now: Vec<&Firing> = live.firing.iter().filter(|f| cfg.on(f.rule)).collect();
-        if let Some(mail) = Mail::new(&cfg, &settings) {
-            for f in &now {
-                if !sent.contains_key(&f.key) {
-                    let _ = mail.send(&format!("[tatu] {}", f.key), &f.text).await;
-                }
-            }
-            for (key, rule) in &sent {
-                if cfg.on(rule) && !now.iter().any(|f| &f.key == key) {
-                    let _ = mail
-                        .send(&format!("[tatu] resolved: {key}"), "back to normal")
-                        .await;
-                }
-            }
-            sent = now.iter().map(|f| (f.key.clone(), f.rule)).collect();
-        } else {
-            sent.clear();
-        }
-        if let Ok(mut l) = LIVE.lock() {
-            *l = live;
-        }
+        live.firing.extend(apps_down(db).await);
+        live
     }
 }
 
 /// Apps with a crashed or restarting container, or none running.
 async fn apps_down(db: &DatabaseConnection) -> Vec<Firing> {
-    let mut down_apps = Vec::new();
+    let mut down = Vec::new();
     for app in apps::Model::all(db).await.unwrap_or_default() {
         let all = runtime::services(&app.slug).await;
         // A one-shot service exits 0 by design; the app is down when one
         // crashed, one restarts, or nothing runs at all.
-        let crashed = |c: &runtime::Container| c.exit_code.is_some() || c.state == "restarting";
         let none_running = !all.is_empty() && all.iter().all(|c| c.state != "running");
-        let down: Vec<String> = all
+        let bad: Vec<&runtime::Container> = all
             .iter()
-            .filter(|c| none_running || crashed(c))
-            .map(|c| {
-                format!(
-                    "{}: {} (exit {})",
-                    c.service,
-                    c.state,
-                    c.exit_code.unwrap_or_default()
-                )
-            })
+            .filter(|c| none_running || c.exit_code.is_some() || c.state == "restarting")
             .collect();
-        if !down.is_empty() {
-            down_apps.push(Firing {
-                rule: "apps",
-                what: app.slug.clone(),
-                key: format!("app {}", app.slug),
-                text: format!("app {} is not running\n{}", app.slug, down.join("\n")),
-            });
-        }
+        let Some(first) = bad.first() else {
+            continue;
+        };
+        let slug = &app.slug;
+        down.push(Firing {
+            rule: "apps",
+            what: slug.clone(),
+            key: format!("app {slug}"),
+            title: format!("{slug} is down"),
+            back: format!("{slug} is back"),
+            rows: bad
+                .iter()
+                .map(|c| {
+                    let code = c
+                        .exit_code
+                        .map_or_else(String::new, |e| format!(" (code {e})"));
+                    ("Service", format!("{} · {}{code}", c.service, c.state))
+                })
+                .collect(),
+            fix: None,
+            button: ("Open logs", format!("/apps/{slug}/logs")),
+            logs: Some((slug.clone(), first.service.clone())),
+        });
     }
-    down_apps
+    down
+}
+
+/// The service's last log lines, without compose's prefix and timestamps.
+async fn tail(slug: &str, service: &str) -> Vec<String> {
+    let Ok(lines) = runtime::logs(slug, Some(service), 50, false) else {
+        return vec![];
+    };
+    let read = lines
+        .map(|l| {
+            let l = l
+                .split_once(" | ")
+                .map_or(l.as_str(), |(_, r)| r)
+                .trim_start();
+            l.split_once(' ')
+                .filter(|(t, _)| DateTime::parse_from_rfc3339(t).is_ok())
+                .map_or(l, |(_, r)| r)
+                .to_string()
+        })
+        .collect::<Vec<_>>();
+    let all = tokio::time::timeout(Duration::from_secs(5), read)
+        .await
+        .unwrap_or_default();
+    all[all.len().saturating_sub(TAIL)..].to_vec()
 }
 
 #[allow(clippy::cast_possible_truncation)]
@@ -351,11 +571,21 @@ pub async fn view(db: &DatabaseConnection, settings: &Settings) -> Result<dtos::
 ///
 /// # Errors
 /// `BadRequest` when mail is off or the provider refuses it.
-pub async fn test(db: &DatabaseConnection, settings: &Settings) -> Result<()> {
-    let cfg = alerts::Model::config(db, settings).await?;
+pub async fn test(ctx: &AppContext, settings: &Settings) -> Result<()> {
+    let cfg = alerts::Model::config(&ctx.db, settings).await?;
     let mail = Mail::new(&cfg, settings)
         .ok_or_else(|| Error::BadRequest("alerts.need_recipient".into()))?;
-    mail.send("[tatu] test", "Alerts from Tatu reach this inbox.")
-        .await
-        .map_err(Error::BadRequest)
+    let place = Place::new(ctx).await;
+    mail.send(&Letter {
+        subject: "Tatu alerts reach this inbox".into(),
+        preheader: format!("test from {}", place.host),
+        ok: true,
+        pill: "Test",
+        title: "Alerts reach this inbox".into(),
+        rows: vec![("Server", place.host.clone()), ("At", when(Utc::now()))],
+        why: "Sent from the Alerts page".into(),
+        ..place.letter("")
+    })
+    .await
+    .map_err(Error::BadRequest)
 }

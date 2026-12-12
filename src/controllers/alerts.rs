@@ -27,7 +27,7 @@ async fn update(
 
 #[debug_handler]
 async fn test(_: Signed, State(ctx): State<AppContext>) -> Result<Response> {
-    alerts::test(&ctx.db, &Settings::from_ctx(&ctx)?).await?;
+    alerts::test(&ctx, &Settings::from_ctx(&ctx)?).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
