@@ -4,7 +4,8 @@
 # Cloudflare; the panel API changes the recipient, sends a test, and turns a
 # rule off. A stub stands in for both APIs. Needs git, docker, curl, jq,
 # openssl, python3. Writes e2e/artifacts/alerts-<timestamp>/ with the run log
-# and mails.jsonl, every request the stub received.
+# and mails.jsonl, every request the stub received, plus each mail rendered
+# as <subject>.html and .txt.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -72,18 +73,18 @@ STUB_PID=$!
 export TATU_MAIL_API="http://127.0.0.1:$MAIL_PORT"
 TATU_MAIL_API="$TATU_MAIL_API/emails" serve resend
 sleep 3
-mail_with ".body.subject == \"[tatu] app $SLUG\"" && fail "alert while the app runs" || pass "no app alert while it runs"
+mail_with ".body.subject == \"$SLUG is down\"" && fail "alert while the app runs" || pass "no app alert while it runs"
 
 echo "== app stops -> alert"
 docker compose -p "$SLUG" stop >/dev/null 2>&1
-mail_with ".body.subject == \"[tatu] app $SLUG\"" && pass "stop alert mailed" || fail "no stop alert"
-jq -e "select(.body.subject == \"[tatu] app $SLUG\") | .path == \"/emails\" and .auth == \"Bearer e2e-key\" and .body.to == \"dev@tatu.test\" and .body.from == \"tatu@tatu.test\" and (.body.text | contains(\"web: exited\"))" "$MAILS" >/dev/null \
+mail_with ".body.subject == \"$SLUG is down\"" && pass "stop alert mailed" || fail "no stop alert"
+jq -e "select(.body.subject == \"$SLUG is down\") | .path == \"/emails\" and .auth == \"Bearer e2e-key\" and .body.to == \"dev@tatu.test\" and .body.from == \"Tatu <tatu@tatu.test>\" and (.body.text | contains(\"web · exited\")) and (.body.html | contains(\"Open logs\"))" "$MAILS" >/dev/null \
   && pass "resend request: path, key, to, from, text" || fail "bad resend request: $(cat "$MAILS")"
 
 echo "== app starts -> resolved"
 docker compose -p "$SLUG" start >/dev/null 2>&1
-mail_with ".body.subject == \"[tatu] resolved: app $SLUG\"" && pass "resolved mailed" || fail "no resolved mail"
-[[ $(jq -s "map(select(.body.subject == \"[tatu] app $SLUG\")) | length" "$MAILS") == 1 ]] \
+mail_with ".body.subject == \"Resolved: $SLUG is back\"" && pass "resolved mailed" || fail "no resolved mail"
+[[ $(jq -s "map(select(.body.subject == \"$SLUG is down\")) | length" "$MAILS") == 1 ]] \
   && pass "stop alert sent once" || fail "stop alert repeated"
 
 echo "== failed deploy -> alert (cloudflare)"
@@ -96,8 +97,8 @@ SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$SECRET" | awk '{print $
 curl -sf -o /dev/null -X POST "localhost:$PORT/hooks/$SLUG" -H "X-GitHub-Event: push" \
   -H "X-Hub-Signature-256: sha256=$SIG" -H 'Content-Type: application/json' --data-binary "$BODY" \
   && pass "push accepted" || fail "push rejected"
-for _ in $(seq 4); do mail_with ".body.subject == \"[tatu] deploy failed: $SLUG\"" && break; done
-jq -e "select(.body.subject == \"[tatu] deploy failed: $SLUG\") | .path == \"/accounts/acc-e2e/email/sending/send\" and .auth == \"Bearer e2e-key\"" "$MAILS" >/dev/null \
+for _ in $(seq 4); do mail_with ".body.subject == \"Deploy failed: $SLUG\"" && break; done
+jq -e "select(.body.subject == \"Deploy failed: $SLUG\") | .path == \"/accounts/acc-e2e/email/sending/send\" and .auth == \"Bearer e2e-key\"" "$MAILS" >/dev/null \
   && pass "deploy failure mailed through cloudflare" || fail "no cloudflare deploy mail: $(cat "$MAILS")"
 
 echo "== panel API"
@@ -116,12 +117,18 @@ api PUT /api/alerts -d '{"recipient":"ops@tatu.test","off":["apps"]}' > "$ART/al
 jq -e '.recipient == "ops@tatu.test" and .key_hint == "-key" and (.rules[] | select(.key == "apps") | .on == false)' "$ART/alerts-after.json" >/dev/null \
   && pass "PUT saves recipient, keeps key, turns apps off" || fail "bad PUT: $(cat "$ART/alerts-after.json")"
 [[ $(api POST /api/alerts/test -o /dev/null -w '%{http_code}') == 204 ]] && pass "test endpoint 204" || fail "test endpoint"
-mail_with '.body.subject == "[tatu] test" and .body.to == "ops@tatu.test"' && pass "test mail to new recipient" || fail "no test mail"
+mail_with '.body.subject == "Tatu alerts reach this inbox" and .body.to == "ops@tatu.test"' && pass "test mail to new recipient" || fail "no test mail"
 docker compose -p "$SLUG" stop >/dev/null 2>&1
 sleep 8
-[[ $(jq -s "map(select(.body.subject == \"[tatu] app $SLUG\")) | length" "$MAILS") == 1 ]] \
+[[ $(jq -s "map(select(.body.subject == \"$SLUG is down\")) | length" "$MAILS") == 1 ]] \
   && pass "apps rule off: no mail on stop" || fail "mailed with apps off"
 jq -e '.rules[] | select(.key == "apps") | .firing == ["'$SLUG'"]' <(api GET /api/alerts) >/dev/null \
   && pass "panel still shows the app down" || fail "panel misses the app"
+
+jq -c '.body' "$MAILS" | while read -r m; do
+  f="$ART/$(jq -j .subject <<<"$m" | tr -c 'A-Za-z0-9-' '_')"
+  jq -r .html <<<"$m" >"$f.html"; jq -r .text <<<"$m" >"$f.txt"
+done
+[[ -s "$ART/e2e-alerts_is_down.html" ]] && pass "mails rendered to $ART" || fail "no rendered mails"
 
 echo "ALL PASSED"

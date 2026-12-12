@@ -27,12 +27,7 @@ impl BackgroundWorker<DeployWorkerArgs> for DeployWorker {
         tracing::info!(deployment_id = d.id, status = d.status, "deploy finished");
         if d.status() == deployments::Status::Failed {
             let app = apps::Model::find_by_id(&self.ctx.db, d.app_id).await?;
-            let text = format!(
-                "deployment {} failed\nlog: {}",
-                d.id,
-                settings.log_file(d.id).display()
-            );
-            alerts::deploy_failed(&self.ctx.db, &settings, &app.slug, &text).await;
+            alerts::deploy_failed(&self.ctx, &settings, &app.slug, d.id).await;
         }
         Ok(())
     }
