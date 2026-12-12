@@ -1,6 +1,6 @@
 """Fake Resend, Cloudflare, Slack and webhook receiver for e2e/alerts.sh:
 appends each POST as one JSON line {path, auth, event, sig, raw, body} to
-<out>. Answers 404 on /missing. Usage: mail_stub.py <port> <out>."""
+<out>. Answers 404 on /missing and 401 to the key "denied-key". Usage: mail_stub.py <port> <out>."""
 import json, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -19,7 +19,11 @@ class H(BaseHTTPRequestHandler):
                 "raw": raw,
                 "body": json.loads(raw),
             }) + "\n")
-        self.send_response(404 if self.path == "/missing" else 200)
+        self.send_response(
+            404 if self.path == "/missing"
+            else 401 if self.headers["Authorization"] == "Bearer denied-key"
+            else 200
+        )
         self.send_header("Content-Type", "application/json")
         self.end_headers()
         self.wfile.write(b'{"id":"e2e"}')
