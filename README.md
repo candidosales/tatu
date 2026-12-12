@@ -58,6 +58,7 @@ The panel is not on the internet. It listens on `127.0.0.1` and you reach it thr
 | Nixpacks, buildpacks or presets | — | — | ✓ | ✓ | framework presets |
 | Automatic HTTPS | set it up yourself | ✓ Caddy | ✓ | ✓ | ✓ |
 | Rollback to the last good commit | — | ✓ automatic | ✓ | ✓ | not documented |
+| Alerts | your own script | ✓ email | ✓ email, chat, webhook | ✓ email, chat | ✓ email, Slack, Telegram, webhook |
 | Two-step sign-in | SSH keys | ✓ required | optional | optional | optional |
 | Multiple servers | — | — | ✓ | ✓ | Temps Cloud |
 | Preview deploys per pull request | — | — | ✓ | ✓ | ✓ |
@@ -73,7 +74,7 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.webp">
-    <img alt="Tatu architecture: GitHub and GitLab push through Caddy to tatu, which deploys Docker Compose apps; you and coding agents reach the panel over an SSH tunnel" src="docs/architecture-light.webp" width="100%">
+    <img alt="Tatu architecture: GitHub and GitLab push through Caddy to tatu, which deploys Docker Compose apps; you and coding agents reach the panel over an SSH tunnel; alerts go out through Resend or Cloudflare" src="docs/architecture-light.webp" width="100%">
   </picture>
 </p>
 
@@ -84,25 +85,56 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
 3. **Webhooks (`src/controllers/hooks.rs`)**: `/hooks/<slug>` accepts GitHub's HMAC-SHA256 signature or GitLab's `X-Gitlab-Token`. The payload only triggers a deploy; the repo and branch come from the database.
 4. **Caddy (`src/data/caddy.rs`)**: Tatu writes the whole Caddyfile from the apps table, validates it with Caddy, and only then swaps it in. A rejected domain leaves the live sites untouched.
 5. **Root helper (`deploy/tatu-root`)**: the server page (firewall, fail2ban, SSH, apt upgrades, reboot) talks to a root script over a Unix socket. It knows a fixed list of actions and checks every argument.
-6. **Alerts (`src/data/alerts.rs`, `src/data/alert_mail.rs`)**: a loop checks the host and every app each minute and mails on a change only: once when something breaks, once when it recovers. Settings saved in the panel override the env.
-7. **MCP server (`src/controllers/mcp.rs`)**: `list_apps`, `app_status`, `deploy`, `deployment_log` and `container_logs` for coding agents, with a bearer token.
+6. **MCP server (`src/controllers/mcp.rs`)**: `list_apps`, `app_status`, `deploy`, `deployment_log` and `container_logs` for coding agents, with a bearer token.
+7. **Alerts (`src/data/alerts.rs`, `src/data/alert_mail.rs`)**: a loop checks the host and every app each minute and mails on a change only: once when something breaks, once when it recovers. Settings saved in the panel override the env.
 
 ## Features
 
-<p align="center">
-  <img src="docs/apps.webp" width="640" alt="Apps screen with five example apps, their domains and deploy history">
-</p>
-
 - **Compose or a Dockerfile.** A repo without a Compose file deploys its Dockerfile as one service on the app's port, with `PORT` set.
+
+  <img src="docs/services.webp" width="560" alt="App header with its Compose services: web, worker, db and an exited migrate job">
+
 - **Deploy on push** from GitHub or GitLab (gitlab.com or self-hosted), or with a Deploy button. The log streams live.
+
+  <img src="docs/apps.webp" width="640" alt="Apps screen with a deploy streaming its build log">
+
 - **Rollback.** A deploy that fails to build, exits, or crash-loops is marked failed, and the last working commit comes back up.
+
+  <img src="docs/rollback.webp" width="640" alt="Failed deploy whose web service crashed on start, rolled back to the previous commit">
+
 - **Domains with HTTPS** through Caddy and Let's Encrypt.
+
+  <img src="docs/domain.webp" width="640" alt="Domain tab with the domain, local port and the generated Caddy block">
+
 - **Per-app `.env`**, stored at mode 0600 and edited in the browser.
+
+  <img src="docs/variables.webp" width="640" alt="Variables tab with masked environment values">
+
 - **Container logs** and a **terminal** into any running service.
+
+  <p>
+  <img src="docs/logs.webp" width="49%" alt="Container logs with error and warning counters">
+  <img src="docs/terminal.webp" width="49%" alt="Terminal inside the web container">
+  </p>
+
 - **Server page**: open ports (including ones Docker publishes past ufw), fail2ban, SSH hardening, pending updates with one-click upgrade, reboot.
+
+  <img src="docs/server.webp" width="640" alt="Server page with checks, open ports, firewall and updates">
+
 - **Email alerts** through Resend or Cloudflare when an app goes down, a deploy fails, the disk fills, CPU or memory stay high, Docker or Caddy stop, or a port opens to the internet. Each mail shows what broke, since when, the last log lines, a fix when one is known and a link into the panel; another follows when it recovers. Set the recipient and turn rules on or off at `/server/alerts`.
+
+  <p>
+  <img src="docs/alerts.webp" width="49%" alt="Alerts page with the mail provider and seven rules">
+  <img src="docs/alert-mail.webp" width="49%" alt="Alert mail saying storefront is down, with its last log lines">
+  </p>
+
 - **Mandatory two-step sign-in** (TOTP).
+
+  <img src="docs/sign-in-code.webp" width="360" alt="Six-digit code step of the sign-in">
+
 - English and Portuguese.
+
+  <img src="docs/apps-pt.webp" width="640" alt="Apps screen in Portuguese">
 
 ## Requirements
 
