@@ -2,6 +2,7 @@
 //! developer when something breaks and again when it recovers.
 use std::{
     collections::HashMap,
+    fmt::Write,
     sync::{LazyLock, Mutex},
     time::Duration,
 };
@@ -77,7 +78,7 @@ impl Place {
         }
     }
 
-    fn letter(&self, rule: &str) -> Letter {
+    fn letter(&self, rule: &'static str) -> Letter {
         let name = match rule {
             "cpu" => "CPU",
             "memory" => "Memory",
@@ -89,6 +90,9 @@ impl Place {
             _ => "",
         };
         Letter {
+            event: "down",
+            rule,
+            key: String::new(),
             subject: String::new(),
             preheader: String::new(),
             ok: false,
@@ -108,6 +112,7 @@ impl Place {
         rows.push(("Since", when(since)));
         rows.push(("Server", self.host.clone()));
         Letter {
+            key: f.key.clone(),
             subject: f.title.clone(),
             preheader: rows
                 .iter()
@@ -127,6 +132,8 @@ impl Place {
         let span = format!("{} to {}", since.format("%H:%M"), when(now));
         let took = lasted(since, now);
         Letter {
+            event: "resolved",
+            key: f.key.clone(),
             subject: format!("Resolved: {}", f.back),
             preheader: format!("lasted {took}, {span}"),
             ok: true,
@@ -143,68 +150,121 @@ impl Place {
     }
 }
 
-/// Where alerts go and how.
-pub struct Mail {
+/// Where alerts go: email, Slack, a webhook, any of them.
+pub struct Outbox {
+    mail: Option<Mail>,
+    slack: Option<String>,
+    /// `(url, signing secret)`
+    webhook: Option<(String, String)>,
+}
+
+struct Mail {
     url: String,
     key: String,
     from: String,
     to: String,
 }
 
-impl Mail {
-    /// `None` while there is no recipient. `cfg` passed `Config::check`.
+impl Outbox {
+    /// `None` while no channel is set. `cfg` passed `Config::check`.
     #[must_use]
     pub fn new(cfg: &Config, settings: &Settings) -> Option<Self> {
         let api = settings.alerts.as_ref().and_then(|a| a.api.as_deref());
-        let url = match cfg.provider {
-            MailProvider::Resend => api.unwrap_or("https://api.resend.com/emails").into(),
-            MailProvider::Cloudflare => format!(
-                "{}/accounts/{}/email/sending/send",
-                api.unwrap_or("https://api.cloudflare.com/client/v4"),
-                cfg.cloudflare_account.as_deref()?
-            ),
-        };
-        Some(Self {
-            url,
-            key: cfg.api_key.clone()?,
-            from: format!("Tatu <{}>", cfg.sender.as_deref()?),
-            to: cfg.recipient.clone()?,
+        let mail = cfg.recipient.as_ref().and_then(|to| {
+            let url = match cfg.provider {
+                MailProvider::Resend => api.unwrap_or("https://api.resend.com/emails").into(),
+                MailProvider::Cloudflare => format!(
+                    "{}/accounts/{}/email/sending/send",
+                    api.unwrap_or("https://api.cloudflare.com/client/v4"),
+                    cfg.cloudflare_account.as_deref()?
+                ),
+            };
+            Some(Mail {
+                url,
+                key: cfg.api_key.clone()?,
+                from: format!("Tatu <{}>", cfg.sender.as_deref()?),
+                to: to.clone(),
+            })
+        });
+        let webhook = cfg.webhook_url.clone().zip(cfg.webhook_secret.clone());
+        (mail.is_some() || cfg.slack_url.is_some() || webhook.is_some()).then(|| Self {
+            mail,
+            slack: cfg.slack_url.clone(),
+            webhook,
         })
     }
 
-    /// Resend and Cloudflare take the same body.
+    /// Sends to every channel; one failing does not stop the others.
     ///
     /// # Errors
-    /// The provider's status and message when it refuses the mail.
+    /// Each refusing channel with its status and message, one per line.
     pub async fn send(&self, l: &Letter) -> std::result::Result<(), String> {
-        let body = serde_json::json!({
-            "from": self.from, "to": self.to, "subject": l.subject,
-            "text": l.text(), "html": l.html(),
-        });
-        let res = reqwest::Client::new()
-            .post(&self.url)
-            .bearer_auth(&self.key)
-            .json(&body)
-            .timeout(Duration::from_secs(15))
-            .send()
-            .await
-            .map_err(|e| e.to_string())?;
-        if res.status().is_success() {
-            tracing::info!(subject = l.subject, "alert sent");
-            return Ok(());
+        let http = reqwest::Client::new();
+        let post = |url: &str| http.post(url).timeout(Duration::from_secs(15));
+        let mut tries = vec![];
+        if let Some(m) = &self.mail {
+            // Resend and Cloudflare take the same body.
+            let body = serde_json::json!({
+                "from": m.from, "to": m.to, "subject": l.subject,
+                "text": l.text(), "html": l.html(),
+            });
+            tries.push(("email", post(&m.url).bearer_auth(&m.key).json(&body)));
         }
-        let msg = format!("{} {}", res.status(), res.text().await.unwrap_or_default());
-        tracing::error!(subject = l.subject, error = %msg, "alert not sent");
-        Err(msg)
+        if let Some(url) = &self.slack {
+            tries.push(("slack", post(url).json(&l.slack())));
+        }
+        if let Some((url, secret)) = &self.webhook {
+            let body = l.json(Utc::now()).to_string();
+            let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, secret.as_bytes());
+            let sig = ring::hmac::sign(&key, body.as_bytes())
+                .as_ref()
+                .iter()
+                .fold(String::new(), |mut h, b| {
+                    let _ = write!(h, "{b:02x}");
+                    h
+                });
+            tries.push((
+                "webhook",
+                post(url)
+                    .header("Content-Type", "application/json")
+                    .header("X-Tatu-Event", l.event)
+                    .header("X-Tatu-Signature", format!("sha256={sig}"))
+                    .body(body),
+            ));
+        }
+        let mut errors = vec![];
+        for (channel, req) in tries {
+            let err = match req.send().await {
+                Ok(res) if res.status().is_success() => None,
+                Ok(res) => Some(format!(
+                    "{} {}",
+                    res.status(),
+                    res.text().await.unwrap_or_default()
+                )),
+                Err(e) => Some(e.to_string()),
+            };
+            match err {
+                None => tracing::info!(channel, subject = l.subject, "alert sent"),
+                Some(e) => {
+                    tracing::error!(channel, subject = l.subject, error = %e, "alert not sent");
+                    errors.push(format!("{channel}: {e}"));
+                }
+            }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors.join("\n"))
+        }
     }
 }
 
-/// Mails a deploy failure when the `deploy` rule is on. Never fails the caller.
+/// Sends a deploy failure when the `deploy` rule is on. Never fails the caller.
 pub async fn deploy_failed(ctx: &AppContext, settings: &Settings, slug: &str, id: i64) {
     let Ok(cfg) = alerts::Model::config(&ctx.db, settings).await else {
         return;
     };
-    let (true, Some(mail)) = (cfg.on("deploy"), Mail::new(&cfg, settings)) else {
+    let (true, Some(out)) = (cfg.on("deploy"), Outbox::new(&cfg, settings)) else {
         return;
     };
     let place = Place::new(ctx).await;
@@ -213,8 +273,10 @@ pub async fn deploy_failed(ctx: &AppContext, settings: &Settings, slug: &str, id
         .unwrap_or_default();
     let lines: Vec<&str> = log.lines().filter(|l| !l.trim().is_empty()).collect();
     let title = format!("Deploy failed: {slug}");
-    let _ = mail
+    let _ = out
         .send(&Letter {
+            event: "deploy_failed",
+            key: format!("deploy {slug}"),
             subject: title.clone(),
             preheader: format!("deployment #{id} · {}", place.host),
             pill: "Failed",
@@ -247,6 +309,9 @@ pub fn start(ctx: &AppContext) -> Result<()> {
             provider: a.provider,
             api_key: a.api_key.clone(),
             cloudflare_account: a.cloudflare_account.clone(),
+            slack_url: a.slack_url.clone(),
+            webhook_url: a.webhook_url.clone(),
+            webhook_secret: a.webhook_secret.clone(),
             cpu_pct: a.cpu_pct,
             mem_pct: a.mem_pct,
             off: vec![],
@@ -289,19 +354,19 @@ async fn watch(db: DatabaseConnection, settings: Settings, place: Place) {
         }
 
         let on: Vec<&Firing> = live.firing.iter().filter(|f| cfg.on(f.rule)).collect();
-        if let Some(mail) = Mail::new(&cfg, &settings) {
+        if let Some(out) = Outbox::new(&cfg, &settings) {
             for f in &on {
                 if !sent.contains_key(&f.key) {
                     let log = match &f.logs {
                         Some((slug, service)) => tail(slug, service).await,
                         None => vec![],
                     };
-                    let _ = mail.send(&place.alert(f, since[&f.key], log)).await;
+                    let _ = out.send(&place.alert(f, since[&f.key], log)).await;
                 }
             }
             for (key, (f, t0)) in &sent {
                 if cfg.on(f.rule) && !on.iter().any(|x| &x.key == key) {
-                    let _ = mail.send(&place.resolved(f, *t0, now)).await;
+                    let _ = out.send(&place.resolved(f, *t0, now)).await;
                 }
             }
             sent = on
@@ -547,10 +612,11 @@ pub async fn view(db: &DatabaseConnection, settings: &Settings) -> Result<dtos::
                 .collect(),
         })
         .collect();
-    let key_hint = cfg.api_key.as_deref().map(|k| {
+    let last4 = |k: &str| {
         let n = k.chars().count().saturating_sub(4);
-        k.chars().skip(n).collect()
-    });
+        k.chars().skip(n).collect::<String>()
+    };
+    let key_hint = cfg.api_key.as_deref().map(last4);
     Ok(dtos::alerts::Alerts {
         recipient: cfg.recipient.unwrap_or_default(),
         sender: cfg.sender.unwrap_or_default(),
@@ -560,6 +626,9 @@ pub async fn view(db: &DatabaseConnection, settings: &Settings) -> Result<dtos::
         },
         key_hint,
         cloudflare_account: cfg.cloudflare_account.unwrap_or_default(),
+        slack_hint: cfg.slack_url.as_deref().map(last4),
+        webhook_url: cfg.webhook_url.unwrap_or_default(),
+        webhook_secret: None,
         cpu_pct: cfg.cpu_pct,
         mem_pct: cfg.mem_pct,
         every_secs: settings.alerts.as_ref().map_or(60, |a| a.every_secs),
@@ -567,16 +636,17 @@ pub async fn view(db: &DatabaseConnection, settings: &Settings) -> Result<dtos::
     })
 }
 
-/// Sends a test mail with the settings in force.
+/// Sends a test to every channel in force.
 ///
 /// # Errors
-/// `BadRequest` when mail is off or the provider refuses it.
+/// `BadRequest` when no channel is set, or listing the channels that refused it.
 pub async fn test(ctx: &AppContext, settings: &Settings) -> Result<()> {
     let cfg = alerts::Model::config(&ctx.db, settings).await?;
-    let mail = Mail::new(&cfg, settings)
-        .ok_or_else(|| Error::BadRequest("alerts.need_recipient".into()))?;
+    let out = Outbox::new(&cfg, settings)
+        .ok_or_else(|| Error::BadRequest("alerts.need_channel".into()))?;
     let place = Place::new(ctx).await;
-    mail.send(&Letter {
+    out.send(&Letter {
+        event: "test",
         subject: "Tatu alerts reach this inbox".into(),
         preheader: format!("test from {}", place.host),
         ok: true,

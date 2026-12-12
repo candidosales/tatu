@@ -21,8 +21,18 @@ async fn update(
     Json(patch): Json<AlertsPatch>,
 ) -> Result<Response> {
     let settings = Settings::from_ctx(&ctx)?;
-    model::Model::save(&ctx.db, &settings, patch).await?;
-    format::json(alerts::view(&ctx.db, &settings).await?)
+    let before = model::Model::config(&ctx.db, &settings)
+        .await?
+        .webhook_secret;
+    let after = model::Model::save(&ctx.db, &settings, patch)
+        .await?
+        .webhook_secret;
+    let mut view = alerts::view(&ctx.db, &settings).await?;
+    // The secret goes out once, in the reply to the save that made it.
+    if after != before {
+        view.webhook_secret = after;
+    }
+    format::json(view)
 }
 
 #[debug_handler]

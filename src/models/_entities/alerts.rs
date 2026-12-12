@@ -18,6 +18,9 @@ pub struct Model {
     pub cpu_pct: i32,
     pub mem_pct: i32,
     pub off: String,
+    pub slack_url: Option<String>,
+    pub webhook_url: Option<String>,
+    pub webhook_secret: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

@@ -9,4 +9,12 @@ provider: string,
 /**
  * The stored key's last 4 characters; the key itself never leaves the server.
  */
-key_hint: string | null, cloudflare_account: string, cpu_pct: number, mem_pct: number, every_secs: number, rules: Array<Rule>, };
+key_hint: string | null, cloudflare_account: string, 
+/**
+ * The Slack URL's last 4 characters; the URL can post to the channel, so it stays here.
+ */
+slack_hint: string | null, webhook_url: string, 
+/**
+ * Only in the reply to the save that set a new webhook URL.
+ */
+webhook_secret?: string, cpu_pct: number, mem_pct: number, every_secs: number, rules: Array<Rule>, };

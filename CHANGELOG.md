@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+
+- Alerts also go to Slack through an incoming webhook, and to any URL as JSON signed with `X-Tatu-Signature` (HMAC-SHA256). The alerts page has a switch per channel, shows the webhook secret once, and Send test names each channel that failed.
+
 ## [0.6.9] - 2026-12-10
 
 ### Changed

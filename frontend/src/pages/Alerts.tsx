@@ -6,7 +6,8 @@ import type { Alerts as View } from '../bindings/Alerts'
 import type { AlertsPatch } from '../bindings/AlertsPatch'
 import type { Rule } from '../bindings/Rule'
 import { t } from '../i18n'
-import { Button, Input } from '../ui/kit'
+import { Cloudflare, Mail, Resend, Slack, Webhook } from '../ui/brands'
+import { Button, Copy, Input } from '../ui/kit'
 import { Status, group, heading, small } from './Server'
 
 export const fetchAlerts = (): Promise<View> => api('/api/alerts').then((r) => r.json())
@@ -63,96 +64,221 @@ export function Alerts() {
 
 function Channel({ a }: { a: View }) {
   const queryClient = useQueryClient()
+  const [on, setOn] = useState({
+    email: !!a.recipient,
+    slack: a.slack_hint != null,
+    webhook: !!a.webhook_url,
+  })
   const [f, setF] = useState({
     provider: a.provider,
     recipient: a.recipient,
     sender: a.sender,
     cloudflare_account: a.cloudflare_account,
     api_key: '',
+    slack_url: '',
+    webhook_url: a.webhook_url,
   })
+  const [secret, setSecret] = useState<string>()
   const [sent, setSent] = useState(false)
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setF({ ...f, [k]: e.target.value })
   const save = useMutation({
-    mutationFn: (): Promise<View> =>
-      api('/api/alerts', { method: 'PUT', ...json(f) }).then((r) => r.json()),
+    mutationFn: (): Promise<View> => {
+      const patch: AlertsPatch = {
+        provider: f.provider,
+        recipient: on.email ? f.recipient : '',
+        sender: f.sender,
+        cloudflare_account: f.cloudflare_account,
+        api_key: f.api_key,
+        webhook_url: on.webhook ? f.webhook_url : '',
+      }
+      // A blank Slack field keeps the stored URL, which the panel never sees.
+      if (!on.slack) patch.slack_url = ''
+      else if (f.slack_url) patch.slack_url = f.slack_url
+      return api('/api/alerts', { method: 'PUT', ...json(patch) }).then((r) => r.json())
+    },
     onSuccess: (v) => {
       queryClient.setQueryData(['alerts'], v)
-      setF({ ...f, api_key: '' })
+      setF({ ...f, api_key: '', slack_url: '' })
+      if (v.webhook_secret) setSecret(v.webhook_secret)
     },
   })
   const test = useMutation({
     mutationFn: () => api('/api/alerts/test', { method: 'POST' }),
     onSuccess: () => setSent(true),
   })
-  useEffect(() => setSent(false), [f])
+  useEffect(() => setSent(false), [f, on])
   const err = save.error ?? test.error
+  const section = (
+    k: keyof typeof on,
+    icon: React.ReactNode,
+    label: string,
+    body: React.ReactNode,
+  ) => (
+    <div className="py-4 first:pt-0">
+      <div className="flex items-center gap-3">
+        {icon}
+        <span className="font-medium">{label}</span>
+        <Switch
+          on={on[k]}
+          label={label}
+          onClick={() => setOn({ ...on, [k]: !on[k] })}
+          className="ml-auto"
+        />
+      </div>
+      {on[k] && <div className="mt-3 space-y-4">{body}</div>}
+    </div>
+  )
 
   return (
     <form
-      className="rounded-2xl bg-white ring-1 ring-line p-5 space-y-4"
+      className="rounded-2xl bg-white ring-1 ring-line p-5"
       onSubmit={(e) => {
         e.preventDefault()
         save.mutate()
       }}
     >
-      <div className="grid grid-cols-2 gap-2" role="radiogroup">
-        {(['resend', 'cloudflare'] as const).map((p) => (
-          <button
-            key={p}
-            type="button"
-            role="radio"
-            aria-checked={f.provider === p}
-            onClick={() => setF({ ...f, provider: p })}
-            className={`rounded-xl p-3 text-left font-medium cursor-pointer ${f.provider === p ? 'ring-2 ring-ink' : 'ring-1 ring-line text-muted'}`}
-          >
-            {p === 'resend' ? 'Resend' : 'Cloudflare'}
-          </button>
-        ))}
+      <div className="divide-y divide-line">
+        {section(
+          'email',
+          <Mail />,
+          t.alerts.email,
+          <>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup">
+              {(['resend', 'cloudflare'] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  role="radio"
+                  aria-checked={f.provider === p}
+                  onClick={() => setF({ ...f, provider: p })}
+                  className={`flex items-center gap-2 rounded-xl p-3 text-left font-medium cursor-pointer ${f.provider === p ? 'ring-2 ring-ink' : 'ring-1 ring-line text-muted'}`}
+                >
+                  {p === 'resend' ? <Resend /> : <Cloudflare />}
+                  {p === 'resend' ? 'Resend' : 'Cloudflare'}
+                </button>
+              ))}
+            </div>
+            <Field label={t.alerts.to}>
+              <Input type="email" value={f.recipient} onChange={set('recipient')} />
+            </Field>
+            <Field label={t.alerts.from}>
+              <Input type="email" value={f.sender} onChange={set('sender')} />
+            </Field>
+            {f.provider === 'cloudflare' && (
+              <Field label={t.alerts.account}>
+                <Input
+                  className="font-mono"
+                  value={f.cloudflare_account}
+                  onChange={set('cloudflare_account')}
+                />
+              </Field>
+            )}
+            <Field label={t.alerts.key}>
+              <Input
+                type="password"
+                autoComplete="off"
+                className="font-mono"
+                placeholder={a.key_hint ? `••••••••${a.key_hint}` : ''}
+                value={f.api_key}
+                onChange={set('api_key')}
+              />
+            </Field>
+          </>,
+        )}
+        {section(
+          'slack',
+          <Slack />,
+          'Slack',
+          <Field label={t.alerts.slackUrl}>
+            <Input
+              type="password"
+              autoComplete="off"
+              className="font-mono"
+              placeholder={
+                a.slack_hint
+                  ? `https://hooks.slack.com/••••${a.slack_hint}`
+                  : 'https://hooks.slack.com/services/…'
+              }
+              value={f.slack_url}
+              onChange={set('slack_url')}
+            />
+          </Field>,
+        )}
+        {section(
+          'webhook',
+          <Webhook />,
+          'Webhook',
+          <>
+            <Field label="URL">
+              <Input
+                type="url"
+                className="font-mono"
+                placeholder="https://"
+                value={f.webhook_url}
+                onChange={set('webhook_url')}
+              />
+            </Field>
+            {secret && (
+              <div>
+                <span className="block mb-1 text-xs text-muted">{t.alerts.secret}</span>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 min-w-0 rounded-lg bg-sand ring-1 ring-line px-3 py-2 text-xs break-all">
+                    {secret}
+                  </code>
+                  <Copy text={secret} />
+                </div>
+                <span className="block mt-1 text-xs text-run">{t.alerts.once}</span>
+              </div>
+            )}
+          </>,
+        )}
       </div>
-      <Field label={t.alerts.to}>
-        <Input type="email" value={f.recipient} onChange={set('recipient')} />
-      </Field>
-      <Field label={t.alerts.from}>
-        <Input type="email" value={f.sender} onChange={set('sender')} />
-      </Field>
-      {f.provider === 'cloudflare' && (
-        <Field label={t.alerts.account}>
-          <Input
-            className="font-mono"
-            value={f.cloudflare_account}
-            onChange={set('cloudflare_account')}
-          />
-        </Field>
-      )}
-      <Field label={t.alerts.key}>
-        <Input
-          type="password"
-          autoComplete="off"
-          className="font-mono"
-          placeholder={a.key_hint ? `••••••••${a.key_hint}` : ''}
-          value={f.api_key}
-          onChange={set('api_key')}
-        />
-      </Field>
-      {err && <p className="text-sm text-bad whitespace-pre-line">{err.message}</p>}
-      <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          ghost
-          className={small}
-          disabled={test.isPending || !a.recipient}
-          onClick={() => test.mutate()}
-        >
-          {sent ? t.alerts.sent : t.alerts.test}
-        </Button>
-        <Button className={`${small} ml-auto`} disabled={save.isPending}>
-          {t.alerts.save}
-        </Button>
+      <div className="pt-4 space-y-4 border-t border-line">
+        {err && <p className="text-sm text-bad whitespace-pre-line">{err.message}</p>}
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            ghost
+            className={small}
+            disabled={test.isPending || !(a.recipient || a.slack_hint || a.webhook_url)}
+            onClick={() => test.mutate()}
+          >
+            {sent ? t.alerts.sent : t.alerts.test}
+          </Button>
+          <Button className={`${small} ml-auto`} disabled={save.isPending}>
+            {t.alerts.save}
+          </Button>
+        </div>
       </div>
     </form>
   )
 }
+
+const Switch = ({
+  on,
+  label,
+  onClick,
+  className = '',
+}: {
+  on: boolean
+  label: string
+  onClick: () => void
+  className?: string
+}) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={on}
+    aria-label={label}
+    onClick={onClick}
+    className={`shrink-0 w-9 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${on ? 'bg-ink' : 'bg-line'} ${className}`}
+  >
+    <span
+      className={`block size-4 rounded-full bg-white transition-transform ${on ? 'translate-x-4' : ''}`}
+    />
+  </button>
+)
 
 const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <label className="block">
@@ -215,17 +341,12 @@ function RuleRow({
           ''
         )}
       </span>
-      <button
-        role="switch"
-        aria-checked={r.on}
-        aria-label={t.alerts.rules[r.key]}
+      <Switch
+        on={r.on}
+        label={t.alerts.rules[r.key]}
         onClick={() => onSave({ off: r.on ? [...off, r.key] : off.filter((k) => k !== r.key) })}
-        className={`ml-auto shrink-0 w-9 h-5 rounded-full p-0.5 cursor-pointer transition-colors ${r.on ? 'bg-ink' : 'bg-line'}`}
-      >
-        <span
-          className={`block size-4 rounded-full bg-white transition-transform ${r.on ? 'translate-x-4' : ''}`}
-        />
-      </button>
+        className="ml-auto"
+      />
     </div>
   )
 }
@@ -235,14 +356,15 @@ export function AlertsRow() {
   const { data: a } = useQuery({ queryKey: ['alerts'], queryFn: fetchAlerts })
   if (!a) return null
   const firing = a.rules.filter((r) => r.on && r.firing.length).length
+  const to = [a.recipient, a.slack_hint != null && 'Slack', a.webhook_url && 'Webhook']
+    .filter(Boolean)
+    .join(' · ')
   return (
     <Link to="/server/alerts" className="px-5 py-3.5 flex items-center gap-3 hover:bg-sand/40">
-      <Status level={!a.recipient ? 'warn' : firing ? 'bad' : 'ok'} />
+      <Status level={!to ? 'warn' : firing ? 'bad' : 'ok'} />
       <span className="font-medium">{t.alerts.title}</span>
       <span className="text-xs text-muted truncate">
-        {a.recipient
-          ? `${a.recipient}${firing ? ` · ${t.alerts.firing(firing)}` : ''}`
-          : t.alerts.off}
+        {to ? `${to}${firing ? ` · ${t.alerts.firing(firing)}` : ''}` : t.alerts.off}
       </span>
       <span className="ml-auto text-muted">▸</span>
     </Link>

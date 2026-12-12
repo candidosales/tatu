@@ -29,12 +29,12 @@ pub struct Settings {
     /// GitHub's web host: clone URLs and the app's install page.
     #[serde(default = "github_web")]
     pub github_web: String,
-    /// Email alerts. Off while `to` is empty.
+    /// Alerts. Off while there is no channel.
     #[serde(default)]
     pub alerts: Option<Alerts>,
 }
 
-/// The `alerts:` block: who gets mail, through which provider, and the limits.
+/// The `alerts:` block: where alerts go and the limits.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Alerts {
     pub to: Option<String>,
@@ -46,6 +46,11 @@ pub struct Alerts {
     pub cloudflare_account: Option<String>,
     /// The provider's API base. Only the E2E points it elsewhere.
     pub api: Option<String>,
+    /// A Slack incoming webhook; Discord takes the same with `/slack` appended.
+    pub slack_url: Option<String>,
+    pub webhook_url: Option<String>,
+    /// Signs webhook bodies. Required with `webhook_url`.
+    pub webhook_secret: Option<String>,
     #[serde(default = "ninety")]
     pub cpu_pct: i32,
     #[serde(default = "ninety")]
@@ -64,6 +69,9 @@ impl Default for Alerts {
             api_key: None,
             cloudflare_account: None,
             api: None,
+            slack_url: None,
+            webhook_url: None,
+            webhook_secret: None,
             cpu_pct: ninety(),
             mem_pct: ninety(),
             every_secs: sixty(),
