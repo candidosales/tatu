@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed
+
+- Choosing Cloudflare for alert mail shows the three steps to create the API token, with a link to the token page and the permission to pick (Email Sending · Edit). When Cloudflare rejects the token, Send test says which permission it needs and links to a new token instead of the raw 401.
+
 ## [0.7.0] - 2026-12-12
 
 ### Added

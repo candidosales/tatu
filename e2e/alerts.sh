@@ -3,11 +3,14 @@
 # Slack message and a signed webhook; it starts again -> "resolved" on all
 # three; a pushed deploy fails -> mail through Cloudflare; the panel API
 # changes the recipient, swaps the webhook URL (new secret, shown once),
-# reports a refusing channel, sends a test, and turns a rule off. A stub
+# reports a refusing channel, sends a test, and turns a rule off. In the
+# browser, Cloudflare shows token steps until a key is saved and explains a
+# rejected token. A stub
 # stands in for every API. Needs git, docker, curl, jq, openssl, python3.
 # Writes e2e/artifacts/alerts-<timestamp>/ with the run log and mails.jsonl,
 # every request the stub received, plus each mail rendered as <subject>.html
-# and .txt, each Slack message as .slack.json and each webhook as .webhook.json.
+# and .txt, each Slack message as .slack.json, each webhook as .webhook.json,
+# and cf-steps.png / cf-denied.png.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -32,6 +35,7 @@ BIN="$ROOT/target/debug/tatu-cli"
 cleanup() {
   [[ -n "${SERVER_PID:-}" ]] && kill "$SERVER_PID" 2>/dev/null || true
   [[ -n "${STUB_PID:-}" ]] && kill "$STUB_PID" 2>/dev/null || true
+  agent-browser close >/dev/null 2>&1 || true
   docker compose -p "$SLUG" --project-directory "$WORK/apps/$SLUG" down --rmi local -v >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
@@ -62,7 +66,7 @@ serve() { # serve <provider>
 }
 
 echo "== build"
-(cd "$ROOT" && cargo build -q)
+cd "$ROOT" && cargo build -q && (cd frontend && pnpm run build >/dev/null)
 
 echo "== fixture app"
 git init -q -b main "$WORK/src"
@@ -158,6 +162,28 @@ sleep 8
   && pass "apps rule off: no mail on stop" || fail "mailed with apps off"
 jq -e '.rules[] | select(.key == "apps") | .firing == ["'$SLUG'"]' <(api GET /api/alerts) >/dev/null \
   && pass "panel still shows the app down" || fail "panel misses the app"
+
+echo "== browser: cloudflare token"
+"$BIN" task user:create email:web@tatu.test name:web password:"$PW" >/dev/null
+browser_signin "http://localhost:$PORT" web@tatu.test "$PW"
+agent-browser set viewport 1280 1000 >/dev/null
+agent-browser open "http://localhost:$PORT/server/alerts" >/dev/null
+agent-browser wait --text 'Cloudflare' >/dev/null
+agent-browser get text body | grep -q 'Start from scratch' && fail "steps shown with a saved key" || pass "no steps once a key is saved"
+api PUT /api/alerts -d '{"provider":"resend"}' >/dev/null
+agent-browser reload >/dev/null
+agent-browser find role radio click --name Cloudflare >/dev/null
+agent-browser wait --text 'Start from scratch' >/dev/null && pass "picking Cloudflare shows token steps" || fail "no steps"
+[[ $(agent-browser get attr 'ol a' href) == *"dash.cloudflare.com/?to=/:account/api-tokens/create"* ]] \
+  && pass "step links to token creation" || fail "bad token link"
+agent-browser screenshot "$ART/cf-steps.png" >/dev/null
+api PUT /api/alerts -d '{"provider":"cloudflare","api_key":"denied-key"}' >/dev/null
+agent-browser reload >/dev/null
+agent-browser find role button click --name 'Send test' >/dev/null
+agent-browser wait --text 'Cloudflare rejected the token' >/dev/null && pass "401 explained" || fail "401 not explained"
+agent-browser get text body | grep -q 'Email Sending · Edit' && pass "names the missing permission" || fail "permission not named"
+agent-browser get text body | grep -q 'Authentication error' && fail "raw 401 body shown" || pass "raw 401 body hidden"
+agent-browser screenshot "$ART/cf-denied.png" >/dev/null
 
 name() { tr -c 'A-Za-z0-9-' '_'; }
 jq -c 'select(.body.html) | .body' "$MAILS" | while read -r m; do

@@ -109,6 +109,14 @@ function Channel({ a }: { a: View }) {
   })
   useEffect(() => setSent(false), [f, on])
   const err = save.error ?? test.error
+  // Cloudflare answers 401/403 when the token lacks Email Sending: Edit.
+  const cfDenied = f.provider === 'cloudflare' && /^email: 40[13]/m.test(test.error?.message ?? '')
+  const errText = cfDenied
+    ? err?.message
+        .split('\n')
+        .filter((l) => !l.startsWith('email: 40'))
+        .join('\n')
+    : err?.message
   const section = (
     k: keyof typeof on,
     icon: React.ReactNode,
@@ -165,6 +173,18 @@ function Channel({ a }: { a: View }) {
             <Field label={t.alerts.from}>
               <Input type="email" value={f.sender} onChange={set('sender')} />
             </Field>
+            {f.provider === 'cloudflare' && !(a.provider === 'cloudflare' && a.key_hint) && (
+              <ol className="rounded-xl bg-sand ring-1 ring-line p-4 space-y-3 text-xs">
+                {t.alerts.cfSteps.map((s, i) => (
+                  <li key={i} className="flex items-center gap-3">
+                    <span className="size-5 shrink-0 rounded-full bg-ink text-sand grid place-items-center text-[11px]">
+                      {i + 1}
+                    </span>
+                    <span>{i === 0 ? <CfLink>{s}</CfLink> : <Chips text={s} />}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
             {f.provider === 'cloudflare' && (
               <Field label={t.alerts.account}>
                 <Input
@@ -235,7 +255,16 @@ function Channel({ a }: { a: View }) {
         )}
       </div>
       <div className="pt-4 space-y-4 border-t border-line">
-        {err && <p className="text-sm text-bad whitespace-pre-line break-words">{err.message}</p>}
+        {cfDenied && (
+          <div className="rounded-xl ring-1 ring-bad/40 bg-bad/5 p-3 text-xs space-y-2">
+            <p className="text-bad font-medium">{t.alerts.cfDenied}</p>
+            <p>
+              <Chips text={t.alerts.cfNeeds} />
+            </p>
+            <CfLink>{t.alerts.cfNew}</CfLink>
+          </div>
+        )}
+        {errText && <p className="text-sm text-bad whitespace-pre-line break-words">{errText}</p>}
         <div className="flex items-center gap-2">
           <Button
             type="button"
@@ -279,6 +308,32 @@ const Switch = ({
     />
   </button>
 )
+
+const CfLink = ({ children }: { children: React.ReactNode }) => (
+  <a
+    href="https://dash.cloudflare.com/?to=/:account/api-tokens/create"
+    target="_blank"
+    rel="noreferrer"
+    className="font-medium underline underline-offset-2"
+  >
+    {children} ↗
+  </a>
+)
+
+// `[x]` in a translation renders as a chip naming a Cloudflare dashboard control.
+const Chips = ({ text }: { text: string }) =>
+  text.split(/\[(.+?)\]/).map((p, i) =>
+    i % 2 ? (
+      <span
+        key={i}
+        className="rounded-md bg-white ring-1 ring-line px-1.5 py-0.5 font-mono text-[11px] whitespace-nowrap"
+      >
+        {p}
+      </span>
+    ) : (
+      p
+    ),
+  )
 
 const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <label className="block">
