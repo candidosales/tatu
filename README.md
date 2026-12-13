@@ -44,31 +44,31 @@ The panel is not on the internet. It listens on `127.0.0.1` and you reach it thr
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/scale-dark.webp">
-    <img alt="Scale from a bare VPS over SSH (0 MB) to full platforms: Tatu at 54 MB near the light end, then Coolify and Dokploy at 2 GB, and Temps at 4 GB" src="docs/scale-light.webp" width="100%">
+    <img alt="Scale from a bare VPS over SSH (0 MB) to full platforms: Tatu at 54 MB near the light end, then Coolify and Dokploy at 2 GB, Openship at 4 GB (its smallest Cloud plan) and Temps at 4 GB" src="docs/scale-light.webp" width="100%">
   </picture>
 </p>
 
-| | VPS + SSH | Tatu | Coolify | Dokploy | Temps |
-|---|---|---|---|---|---|
-| What it installs | nothing | one Rust binary + Caddy | Laravel app, Postgres, Redis, proxy | Next.js app, Postgres, Redis, Traefik, Swarm | Rust binary, TimescaleDB, optional ClickHouse |
-| Minimum RAM (per its docs) | — | **512 MB** | 2 GB | 2 GB | 4 GB |
-| Panel on the public internet | — | **no**, SSH tunnel | yes, port 8000 | yes, port 3000 | yes, on your domain |
-| Deploy on push (GitHub, GitLab) | your own script | ✓ | ✓ | ✓ | ✓ |
-| Docker Compose | by hand | ✓ | ✓ | ✓ | ✓ |
-| Dockerfile without Compose | by hand | ✓ | ✓ | ✓ | ✓ |
-| Nixpacks, buildpacks or presets | — | — | ✓ | ✓ | framework presets |
-| Automatic HTTPS | set it up yourself | ✓ Caddy | ✓ | ✓ | ✓ |
-| Rollback to the last good commit | — | ✓ automatic | ✓ | ✓ | not documented |
-| Alerts | your own script | ✓ email, Slack, webhook | ✓ email, chat, webhook | ✓ email, chat | ✓ email, Slack, Telegram, webhook |
-| Two-step sign-in | SSH keys | ✓ required | optional | optional | optional |
-| Multiple servers | — | — | ✓ | ✓ | Temps Cloud |
-| Preview deploys per pull request | — | — | ✓ | ✓ | ✓ |
-| One-click services and databases | — | — | ✓ | ✓ | ✓ |
-| Database backups | — | — | ✓ | ✓ | Temps Cloud |
-| Teams and roles | — | — | ✓ | ✓ | ✓ |
-| Error tracking, analytics, uptime | — | — | — | — | ✓ |
+| | VPS + SSH | Tatu | Coolify | Dokploy | Openship | Temps |
+|---|---|---|---|---|---|---|
+| What it installs | nothing | one Rust binary + Caddy | Laravel app, Postgres, Redis, proxy | Next.js app, Postgres, Redis, Traefik, Swarm | Bun app, Postgres, Redis, OpenResty | Rust binary, TimescaleDB, optional ClickHouse |
+| Minimum RAM (per its docs) | — | **512 MB** | 2 GB | 2 GB | 4 GB (smallest Cloud plan) | 4 GB |
+| Panel on the public internet | — | **no**, SSH tunnel | yes, port 8000 | yes, port 3000 | optional, port 3001 | yes, on your domain |
+| Deploy on push (GitHub, GitLab) | your own script | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Docker Compose | by hand | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Dockerfile without Compose | by hand | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Nixpacks, buildpacks or presets | — | — | ✓ | ✓ | stack detection | framework presets |
+| Automatic HTTPS | set it up yourself | ✓ Caddy | ✓ | ✓ | ✓ | ✓ |
+| Rollback to the last good commit | — | ✓ automatic | ✓ | ✓ | ✓ | not documented |
+| Alerts | your own script | ✓ email, Slack, webhook | ✓ email, chat, webhook | ✓ email, chat | not documented | ✓ email, Slack, Telegram, webhook |
+| Two-step sign-in | SSH keys | ✓ required | optional | optional | not documented | optional |
+| Multiple servers | — | — | ✓ | ✓ | ✓ SSH, k3s, Swarm | Temps Cloud |
+| Preview deploys per pull request | — | — | ✓ | ✓ | ✓ | ✓ |
+| One-click services and databases | — | — | ✓ | ✓ | ✓ | ✓ |
+| Database backups | — | — | ✓ | ✓ | ✓ | Temps Cloud |
+| Teams and roles | — | — | ✓ | ✓ | ✓ | ✓ |
+| Error tracking, analytics, uptime | — | — | — | — | traffic analytics | ✓ |
 
-Need clusters, previews, managed databases or observability? Use Coolify, Dokploy or Temps. Want one small server to deploy your Compose apps and stay out of the way? Use Tatu.
+Need clusters, previews, managed databases or observability? Use Coolify, Dokploy, Openship or Temps. Want one small server to deploy your Compose apps and stay out of the way? Use Tatu.
 
 ## Architecture
 
