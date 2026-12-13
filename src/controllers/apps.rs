@@ -11,7 +11,7 @@ use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use crate::{
     data::{caddy, keys, runtime, server, settings::Settings},
     dtos::{
-        apps::{App, Deployment},
+        apps::{App, Deployment, Template},
         server::{CloneCheck, Key},
     },
     models::{apps, deployments, users},
@@ -31,6 +31,20 @@ async fn list(_: Signed, State(ctx): State<AppContext>) -> Result<Response> {
         out.push(App::new(&settings, app, recent));
     }
     format::json(out)
+}
+
+#[debug_handler]
+async fn templates(_: Signed, State(_ctx): State<AppContext>) -> Result<Response> {
+    let list = crate::data::templates::list()?;
+    format::json(
+        list.into_iter()
+            .map(|(id, m)| Template {
+                id: id.to_string(),
+                name: m.name,
+                version: m.version,
+            })
+            .collect::<Vec<_>>(),
+    )
 }
 
 #[debug_handler]
@@ -320,6 +334,7 @@ pub fn routes() -> Routes {
         .prefix("/api")
         .add("/apps", get(list))
         .add("/apps", post(create))
+        .add("/templates", get(templates))
         .add("/apps/{slug}", delete(remove))
         .add("/apps/{slug}/deploy", post(deploy))
         .add("/apps/{slug}/env", get(env_show))

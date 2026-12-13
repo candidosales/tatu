@@ -12,6 +12,7 @@ mod m20261211_120000_alerts;
 mod m20261212_114702_add_channels_to_alerts;
 mod m20261213_012218_cron_jobs;
 mod m20261213_012232_cron_runs;
+mod m20261213_113853_add_template_to_apps;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -28,6 +29,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261212_114702_add_channels_to_alerts::Migration),
             Box::new(m20261213_012218_cron_jobs::Migration),
             Box::new(m20261213_012232_cron_runs::Migration),
+            Box::new(m20261213_113853_add_template_to_apps::Migration),
             // inject-above (do not remove this comment)
         ]
     }

@@ -9,4 +9,5 @@ pub mod runtime;
 pub mod security;
 pub mod server;
 pub mod settings;
+pub mod templates;
 pub mod totp;

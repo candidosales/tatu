@@ -57,6 +57,15 @@ const ar: Messages = {
     more: (n) => `عرض ${n} أخرى`,
     serverOk: 'الخادم سليم',
   },
+  db: {
+    newDb: '+ قاعدة بيانات جديدة',
+    name: 'الاسم',
+    create: 'إنشاء',
+    tab: 'الاتصال',
+    url: 'الرابط لتطبيقاتك',
+    tunnel: 'من جهازك عبر SSH',
+    compose: 'في ملف compose.yaml لتطبيقك',
+  },
   check: {
     docker: (v) => `Docker ${v}`,
     docker_down: 'Docker لا يستجيب',

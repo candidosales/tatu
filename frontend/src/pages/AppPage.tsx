@@ -15,6 +15,7 @@ import { t } from '../i18n'
 import { DeployKeyForm, githubRepo, WebhookForm } from '../ui/github'
 import { LiveLog } from '../ui/LiveLog'
 import { Button, Dot, Eye, Input, MASK } from '../ui/kit'
+import { DbLogo } from '../ui/database'
 
 export function useApp() {
   const { slug } = useParams({ strict: false }) as { slug: string }
@@ -100,9 +101,12 @@ export function AppPage() {
         {t.nav.back}
       </Link>
       <div className="mt-3 flex items-center gap-4">
+        {app?.source.kind === 'template' && <DbLogo id={app.source.name} />}
         <h1 className="font-display tracking-tight text-3xl font-bold">{slug}</h1>
         <span className="text-xs text-muted">
-          {[app?.domain, app?.branch].filter(Boolean).join(' · ')}
+          {app?.database
+            ? `${app.database.name} ${app.database.version}`
+            : [app?.domain, app?.branch].filter(Boolean).join(' · ')}
         </span>
         <Button
           className="ms-auto"
@@ -114,6 +118,11 @@ export function AppPage() {
       </div>
       <Services />
       <nav className="mt-6 flex gap-5 text-muted border-b border-line">
+        {app?.database && (
+          <Link to="/apps/$slug/connection" params={{ slug }} className={tab} activeProps={on}>
+            {t.db.tab}
+          </Link>
+        )}
         <Link
           to="/apps/$slug"
           params={{ slug }}
@@ -144,15 +153,19 @@ export function AppPage() {
         <Link to="/apps/$slug/variables" params={{ slug }} className={tab} activeProps={on}>
           {t.app.tabs.env}
         </Link>
-        <Link to="/apps/$slug/domain" params={{ slug }} className={tab} activeProps={on}>
-          {t.app.tabs.domain}
-        </Link>
-        <Link to="/apps/$slug/cron" params={{ slug }} className={tab} activeProps={on}>
-          {t.app.tabs.cron}
-        </Link>
-        <Link to="/apps/$slug/github" params={{ slug }} className={tab} activeProps={on}>
-          {app?.source.kind === 'gitlab' ? 'gitlab' : t.app.tabs.github}
-        </Link>
+        {!app?.database && (
+          <>
+            <Link to="/apps/$slug/domain" params={{ slug }} className={tab} activeProps={on}>
+              {t.app.tabs.domain}
+            </Link>
+            <Link to="/apps/$slug/cron" params={{ slug }} className={tab} activeProps={on}>
+              {t.app.tabs.cron}
+            </Link>
+            <Link to="/apps/$slug/github" params={{ slug }} className={tab} activeProps={on}>
+              {app?.source.kind === 'gitlab' ? 'gitlab' : t.app.tabs.github}
+            </Link>
+          </>
+        )}
       </nav>
       <div className="mt-6">
         <Outlet />
@@ -400,7 +413,7 @@ export function GitHub() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['apps'] }),
   })
   if (!app) return null
-  if (app.source.kind !== 'deploy_key') {
+  if (app.source.kind === 'github' || app.source.kind === 'gitlab') {
     const { repo } = app.source
     const push = app.deployments.find((d) => d.trigger === 'push')
     return (

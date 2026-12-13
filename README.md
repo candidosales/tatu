@@ -64,7 +64,7 @@ The panel is not on the internet. It listens on `127.0.0.1` and you reach it thr
 | Two-step sign-in | SSH keys | ✓ required | optional | optional | not documented | optional |
 | Multiple servers | — | — | ✓ | ✓ | ✓ SSH, k3s, Swarm | Temps Cloud |
 | Preview deploys per pull request | — | — | ✓ | ✓ | ✓ | ✓ |
-| Databases and services from a template (Postgres, Redis, MySQL…), no repo needed | install by hand | — | ✓ | ✓ | ✓ | ✓ |
+| Databases and services from a template (Postgres, Redis, MySQL…), no repo needed | install by hand | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Database backups | — | — | ✓ | ✓ | ✓ | Temps Cloud |
 | Teams and roles | — | — | ✓ | ✓ | ✓ | ✓ |
 | Error tracking, analytics, uptime | — | — | — | — | traffic analytics | ✓ |
@@ -122,6 +122,31 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
 - **Cron jobs** per app: a path, a crontab and a timezone. Tatu calls the path on the app's local port, keeps each job's last 50 runs with status, time and the start of the response, and alerts when a run fails. Run now from the tab or over MCP.
 
   <img src="docs/cron.webp" width="640" alt="Cron tab with a job open: path, crontab, timezone, next runs and the last responses">
+
+- **Databases from a template**: Postgres 17, MySQL 8.4, MariaDB 11.4, MongoDB 8 and Redis 7, no repo needed. Tatu generates the password, keeps the data in a named volume and publishes the port on `127.0.0.1` only. The connection tab shows the URL, an SSH tunnel command and the lines an app adds to join the `tatu` network:
+
+  ```yaml
+  services:
+    web:
+      environment:
+        DATABASE_URL: ${DATABASE_URL}   # set it in the Variables tab
+      networks: [tatu, default]
+  networks:
+    tatu:
+      external: true
+  ```
+
+  SQLite needs no server. Keep its file in a named volume so it survives deploys:
+
+  ```yaml
+  services:
+    web:
+      environment:
+        DATABASE_URL: sqlite:///data/app.db
+      volumes: [data:/data]
+  volumes:
+    data:
+  ```
 
 - **Server page**: open ports (including ones Docker publishes past ufw), fail2ban, SSH hardening, pending updates with one-click upgrade, reboot.
 

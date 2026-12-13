@@ -51,6 +51,15 @@ const zh: Messages = {
     more: (n) => `再显示 ${n} 个`,
     serverOk: '服务器正常',
   },
+  db: {
+    newDb: '+ 新数据库',
+    name: '名称',
+    create: '创建',
+    tab: '连接',
+    url: '供应用使用的 URL',
+    tunnel: '从你的电脑通过 SSH',
+    compose: '在应用的 compose.yaml 中',
+  },
   check: {
     docker: (v) => `Docker ${v}`,
     docker_down: 'Docker 无响应',

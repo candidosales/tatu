@@ -52,6 +52,15 @@ const ja: Messages = {
     more: (n) => `さらに ${n} 件表示`,
     serverOk: 'サーバー正常',
   },
+  db: {
+    newDb: '+ 新しいデータベース',
+    name: '名前',
+    create: '作成',
+    tab: '接続',
+    url: 'アプリ用の URL',
+    tunnel: '手元の PC から SSH で',
+    compose: 'アプリの compose.yaml に',
+  },
   check: {
     docker: (v) => `Docker ${v}`,
     docker_down: 'Docker が応答しません',

@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+
+- Databases from a template: Postgres, MySQL, MariaDB, MongoDB and Redis. "+ new database" sits next to "+ new app". Tatu generates the password, keeps the data in a named volume, and publishes the port on 127.0.0.1 only. The connection tab shows the URL, an SSH tunnel command and the Compose lines an app adds to reach the database by name.
+
+### Fixed
+
+- `${VAR}` in an app's compose file now takes the value from its Variables tab. Before, the panel's own variables won, so `${DATABASE_URL}` pointed at the panel's SQLite file.
+
 ## [0.10.0] - 2026-12-13
 
 ### Added

@@ -53,6 +53,15 @@ const es: Messages = {
     more: (n) => `ver ${n} más`,
     serverOk: 'servidor ok',
   },
+  db: {
+    newDb: '+ nueva base de datos',
+    name: 'Nombre',
+    create: 'Crear',
+    tab: 'conexión',
+    url: 'URL para tus apps',
+    tunnel: 'Desde tu equipo, por SSH',
+    compose: 'En el compose.yaml de tu app',
+  },
   check: {
     docker: (v) => `Docker ${v}`,
     docker_down: 'Docker no responde',

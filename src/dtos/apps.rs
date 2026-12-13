@@ -2,7 +2,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::{
-    data::settings::Settings,
+    data::{settings::Settings, templates},
     models::{apps, deployments, source::Source},
 };
 
@@ -51,6 +51,31 @@ pub struct App {
     pub webhook_secret: Option<String>,
     /// Newest first.
     pub deployments: Vec<Deployment>,
+    /// Only for a database from a template.
+    pub database: Option<Database>,
+}
+
+/// One entry of the database picker.
+#[derive(Serialize, TS)]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct Template {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+}
+
+/// What an app needs to connect to a database from a template.
+#[derive(Serialize, TS)]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct Database {
+    pub name: String,
+    pub version: String,
+    /// For apps on the `tatu` network, from the current `.env`.
+    pub url: String,
+    /// `TATU_PORT`, on the server's `127.0.0.1`, for an SSH tunnel.
+    pub tunnel_port: Option<u16>,
+    /// The port inside the container.
+    pub port: u16,
 }
 
 impl App {
@@ -74,7 +99,19 @@ impl App {
         deployments: Vec<deployments::Model>,
         with_secret: bool,
     ) -> Self {
+        let database = app.template.as_deref().and_then(|id| {
+            let meta = templates::meta(id).ok()?;
+            let env = std::fs::read_to_string(settings.env_file(&app.slug)).unwrap_or_default();
+            Some(Database {
+                url: meta.url(&env),
+                tunnel_port: templates::tunnel_port(&env),
+                port: meta.port,
+                name: meta.name,
+                version: meta.version,
+            })
+        });
         Self {
+            database,
             webhook_url: settings.webhook_url(&app.slug),
             source: app.source(),
             slug: app.slug,

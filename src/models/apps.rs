@@ -36,10 +36,11 @@ static DOMAIN_RE: LazyLock<Regex> = LazyLock::new(|| {
 pub struct Validator {
     #[validate(regex(path = *SLUG_RE, message = "lowercase letters, digits and dashes"))]
     pub slug: String,
+    /// `None` for a template, which has no repo.
     #[validate(regex(path = *REPO_RE, message = "https URL, git@host:path, or absolute path"))]
-    pub repo_url: String,
+    pub repo_url: Option<String>,
     #[validate(regex(path = *BRANCH_RE, message = "invalid branch name"))]
-    pub branch: String,
+    pub branch: Option<String>,
     #[validate(length(max = 253), regex(path = *DOMAIN_RE, message = "lowercase domain, like app.example.com"))]
     pub domain: Option<String>,
     #[validate(range(min = 1, max = 65535, message = "1 to 65535"))]
@@ -52,10 +53,11 @@ pub struct Validator {
 
 impl Validatable for ActiveModel {
     fn validator(&self) -> Box<dyn Validate> {
+        let git = !matches!(self.template.try_as_ref(), Some(Some(_)));
         Box::new(Validator {
             slug: self.slug.as_ref().to_owned(),
-            repo_url: self.repo_url.as_ref().to_owned(),
-            branch: self.branch.as_ref().to_owned(),
+            repo_url: git.then(|| self.repo_url.as_ref().to_owned()),
+            branch: git.then(|| self.branch.as_ref().to_owned()),
             domain: self.domain.try_as_ref().cloned().flatten(),
             port: self.port.try_as_ref().copied().flatten(),
             github_repo: self.github_repo.try_as_ref().cloned().flatten(),
@@ -87,6 +89,8 @@ pub struct CreateParams {
     /// Only for a deploy key; a connected source sets its own.
     #[serde(default)]
     pub repo_url: String,
+    /// Empty for a template.
+    #[serde(default)]
     pub branch: String,
     #[serde(default)]
     pub source: Source,
@@ -106,13 +110,17 @@ impl Model {
             Some(url) => url,
             None => params.repo_url,
         };
-        let (github_repo, gitlab_repo) = params.source.columns();
+        if let Source::Template { name } = &params.source {
+            crate::data::templates::compose(name)?;
+        }
+        let (github_repo, gitlab_repo, template) = params.source.columns();
         let app = ActiveModel {
             slug: ActiveValue::set(params.slug),
             repo_url: ActiveValue::set(repo_url),
             branch: ActiveValue::set(params.branch),
             github_repo: ActiveValue::set(github_repo),
             gitlab_repo: ActiveValue::set(gitlab_repo),
+            template: ActiveValue::set(template),
             https: ActiveValue::set(true),
             // Replaced in `before_save`.
             webhook_secret: ActiveValue::set(String::new()),
@@ -126,10 +134,11 @@ impl Model {
 
     #[must_use]
     pub fn source(&self) -> Source {
-        match (&self.github_repo, &self.gitlab_repo) {
-            (Some(repo), _) => Source::GitHub { repo: repo.clone() },
-            (None, Some(repo)) => Source::GitLab { repo: repo.clone() },
-            (None, None) => Source::DeployKey,
+        match (&self.github_repo, &self.gitlab_repo, &self.template) {
+            (Some(repo), _, _) => Source::GitHub { repo: repo.clone() },
+            (None, Some(repo), _) => Source::GitLab { repo: repo.clone() },
+            (None, None, Some(name)) => Source::Template { name: name.clone() },
+            (None, None, None) => Source::DeployKey,
         }
     }
 
@@ -145,10 +154,11 @@ impl Model {
     ) -> Result<Self> {
         let old = self.source();
         let repo_url = source.clone_url(db, settings).await?;
-        let (github_repo, gitlab_repo) = source.columns();
+        let (github_repo, gitlab_repo, template) = source.columns();
         let mut am = self.into_active_model();
         am.github_repo = ActiveValue::Set(github_repo);
         am.gitlab_repo = ActiveValue::Set(gitlab_repo);
+        am.template = ActiveValue::Set(template);
         if let Some(url) = repo_url {
             am.repo_url = ActiveValue::Set(url);
         }

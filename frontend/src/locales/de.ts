@@ -54,6 +54,15 @@ const de: Messages = {
     more: (n) => `${n} weitere anzeigen`,
     serverOk: 'Server ok',
   },
+  db: {
+    newDb: '+ neue Datenbank',
+    name: 'Name',
+    create: 'Erstellen',
+    tab: 'Verbindung',
+    url: 'URL für deine Apps',
+    tunnel: 'Von deinem Rechner, über SSH',
+    compose: 'In der compose.yaml deiner App',
+  },
   check: {
     docker: (v) => `Docker ${v}`,
     docker_down: 'Docker antwortet nicht',

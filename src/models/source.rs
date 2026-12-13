@@ -1,5 +1,8 @@
-//! Where an App's code comes from: a deploy key, the GitHub App, or the
-//! GitLab connection. Every difference between the three lives here.
+//! Where an App's code comes from: a deploy key, the GitHub App, the GitLab
+//! connection, or a database template shipped in tatu. Every difference
+//! between them lives here.
+use std::{io::Write, os::unix::fs::OpenOptionsExt};
+
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -9,7 +12,7 @@ use crate::{
     models::{apps, deployments, github, gitlab},
 };
 
-/// Stored as the app's `github_repo` / `gitlab_repo` columns; at most one is set.
+/// Stored as the app's `github_repo` / `gitlab_repo` / `template` columns; at most one is set.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(export, export_to = "../frontend/src/bindings/")]
@@ -23,6 +26,8 @@ pub enum Source {
     /// `group/project`, cloned with the GitLab OAuth token.
     #[serde(rename = "gitlab")]
     GitLab { repo: String },
+    /// A database from `src/templates/`, by id (`postgres`, `redis`…). No git.
+    Template { name: String },
 }
 
 /// Which webhook a push arrived on.
@@ -34,17 +39,19 @@ pub enum Via<'a> {
 }
 
 impl Source {
-    /// `(github_repo, gitlab_repo)` as stored.
+    /// `(github_repo, gitlab_repo, template)` as stored.
     #[must_use]
-    pub fn columns(&self) -> (Option<String>, Option<String>) {
+    pub fn columns(&self) -> (Option<String>, Option<String>, Option<String>) {
         match self {
-            Self::DeployKey => (None, None),
-            Self::GitHub { repo } => (Some(repo.clone()), None),
-            Self::GitLab { repo } => (None, Some(repo.clone())),
+            Self::DeployKey => (None, None, None),
+            Self::GitHub { repo } => (Some(repo.clone()), None, None),
+            Self::GitLab { repo } => (None, Some(repo.clone()), None),
+            Self::Template { name } => (None, None, Some(name.clone())),
         }
     }
 
-    /// The URL to clone, or `None` for a deploy key, whose URL the user gives.
+    /// The URL to clone, or `None` for a deploy key, whose URL the user
+    /// gives, and for a template, which has none.
     ///
     /// # Errors
     /// `gitlab_not_connected`, or on database errors.
@@ -54,7 +61,7 @@ impl Source {
         settings: &Settings,
     ) -> Result<Option<String>> {
         Ok(match self {
-            Self::DeployKey => None,
+            Self::DeployKey | Self::Template { .. } => None,
             Self::GitHub { repo } => Some(settings.github_clone_url(repo)),
             Self::GitLab { repo } => {
                 let g = gitlab::Model::current(db)
@@ -76,7 +83,7 @@ impl Source {
         settings: &Settings,
     ) -> Result<Vec<(String, String)>> {
         match self {
-            Self::DeployKey => Ok(vec![]),
+            Self::DeployKey | Self::Template { .. } => Ok(vec![]),
             Self::GitHub { .. } => {
                 let gh = github::Model::current(db)
                     .await?
@@ -95,7 +102,8 @@ impl Source {
     }
 
     /// Readies a just-created app: a deploy key app gets its key, which the
-    /// user adds to the repo before the first deploy; a connected app gets
+    /// user adds to the repo before the first deploy; a template gets its
+    /// `.env` with fresh passwords and starts at once; a connected app gets
     /// its GitLab webhook if needed and deploys at once. When the webhook is
     /// refused the app is deleted, so nothing half-made stays.
     ///
@@ -113,6 +121,16 @@ impl Source {
                 return Ok(());
             }
             Self::GitHub { .. } => {}
+            Self::Template { name } => {
+                let env = crate::data::templates::meta(name)?.env(&app.slug)?;
+                std::fs::create_dir_all(&settings.env_dir)?;
+                std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .mode(0o600)
+                    .open(settings.env_file(&app.slug))?
+                    .write_all(env.as_bytes())?;
+            }
             Self::GitLab { repo } => {
                 let added = async {
                     let (g, token) = gitlab_api::connected(&ctx.db).await?;
@@ -143,7 +161,7 @@ impl Source {
     ) -> Result<()> {
         match self {
             Self::DeployKey => keys::remove(settings, slug),
-            Self::GitHub { .. } => Ok(()),
+            Self::GitHub { .. } | Self::Template { .. } => Ok(()),
             Self::GitLab { repo } => {
                 let connected = gitlab::Model::current(db)
                     .await?
@@ -167,7 +185,8 @@ impl Source {
             (Self::GitHub { repo }, Via::GitHubApp { repo: pushed }) => {
                 repo.eq_ignore_ascii_case(pushed)
             }
-            (Self::GitHub { .. }, Via::AppHook) | (_, Via::GitHubApp { .. }) => false,
+            (Self::GitHub { .. } | Self::Template { .. }, Via::AppHook)
+            | (_, Via::GitHubApp { .. }) => false,
             (_, Via::AppHook) => true,
         }
     }

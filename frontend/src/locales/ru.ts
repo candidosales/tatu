@@ -56,6 +56,15 @@ const ru: Messages = {
     more: (n) => `показать ещё ${n}`,
     serverOk: 'сервер в порядке',
   },
+  db: {
+    newDb: '+ новая база данных',
+    name: 'Имя',
+    create: 'Создать',
+    tab: 'подключение',
+    url: 'URL для ваших приложений',
+    tunnel: 'С вашего компьютера, через SSH',
+    compose: 'В compose.yaml вашего приложения',
+  },
   check: {
     docker: (v) => `Docker ${v}`,
     docker_down: 'Docker не отвечает',

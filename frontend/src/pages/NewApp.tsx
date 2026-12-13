@@ -17,6 +17,7 @@ import { t } from '../i18n'
 import { DeployKeyForm, WebhookForm } from '../ui/github'
 import { GitLabConnect } from '../ui/gitlab'
 import { Button, Input } from '../ui/kit'
+import { DbLogo, NewDatabase } from '../ui/database'
 import { GitHubLogo, GitLabLogo } from './Server'
 
 const label = 'block text-xs text-muted'
@@ -29,7 +30,7 @@ const gitParam = () => new URLSearchParams(window.location.search).get('git')
 export function FirstApp() {
   const gh = useQuery({ queryKey: ['github'], queryFn: fetchGitHub })
   const gl = useQuery({ queryKey: ['gitlab'], queryFn: fetchGitLab })
-  const [pick, setPick] = useState<Forge | 'url' | undefined>(() =>
+  const [pick, setPick] = useState<Forge | 'url' | 'db' | undefined>(() =>
     gitParam() === 'gitlab' ? 'gitlab' : undefined,
   )
   if (!gh.data || !gl.data) return null
@@ -44,6 +45,13 @@ export function FirstApp() {
     </button>
   )
   if (choice === 'url') return <Manual>{change}</Manual>
+  if (choice === 'db')
+    return (
+      <div className="max-w-md mx-auto">
+        <NewDatabase />
+        <div className="text-center">{change}</div>
+      </div>
+    )
   const tile = (onClick: () => void, logo: React.ReactNode, name: string, delay: number) => (
     <button
       type="button"
@@ -68,7 +76,7 @@ export function FirstApp() {
         />
         <div className="relative">
           {!choice ? (
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-4 gap-3">
               {tile(
                 () => (gh.data.connected ? setPick('github') : void connectGitHub()),
                 <GitHubLogo />,
@@ -81,6 +89,16 @@ export function FirstApp() {
                 <span className="font-mono text-muted leading-6">git</span>,
                 t.newApp.repoUrl,
                 375,
+              )}
+              {tile(
+                () => setPick('db'),
+                <span className="flex gap-1">
+                  <DbLogo id="postgres" />
+                  <DbLogo id="redis" />
+                  <DbLogo id="mysql" />
+                </span>,
+                t.db.newDb.replace(/^\+ /, ''),
+                440,
               )}
             </div>
           ) : (choice === 'github' ? gh : gl).data?.connected ? (

@@ -143,6 +143,15 @@ pub fn logs(
     }))
 }
 
+/// Creates the `tatu` network that databases from a template join, so apps
+/// that join it too reach them by slug. Already there is fine.
+pub async fn network() {
+    let _ = tokio::process::Command::new("docker")
+        .args(["network", "create", "tatu"])
+        .output()
+        .await;
+}
+
 /// Builds and starts the app from its checkout in `dir`, with the repo's own
 /// Compose file or `file`. Writes the command and its output to `log`.
 /// Returns whether every container came up and stayed healthy.
@@ -181,6 +190,14 @@ pub async fn up(
     writeln!(log, "$ docker {}", argv.join(" "))?;
     let status = tokio::process::Command::new("docker")
         .args(&argv)
+        // Compose fills `${VAR}` from its own environment before the env file, so
+        // the panel's DATABASE_URL and secrets would win over the app's variables.
+        .env_clear()
+        .envs(std::env::vars().filter(|(k, _)| {
+            matches!(k.as_str(), "PATH" | "HOME" | "USER")
+                || k.starts_with("DOCKER_")
+                || k.starts_with("XDG_")
+        }))
         .stdin(Stdio::null())
         .stdout(log.try_clone()?)
         .stderr(log.try_clone()?)

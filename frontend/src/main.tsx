@@ -19,6 +19,7 @@ import { NewApp } from './pages/NewApp'
 import { Server } from './pages/Server'
 import { Alerts } from './pages/Alerts'
 import { Terminal } from './pages/Terminal'
+import { Connection } from './ui/database'
 
 const root = createRootRoute({ component: Outlet })
 const app = createRoute({
@@ -51,6 +52,7 @@ const routeTree = root.addChildren([
       component: Domain,
     }),
     createRoute({ getParentRoute: () => app, path: '/cron', component: Cron }),
+    createRoute({ getParentRoute: () => app, path: '/connection', component: Connection }),
     createRoute({
       getParentRoute: () => app,
       path: '/github',

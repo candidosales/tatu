@@ -272,7 +272,11 @@ impl Model {
         let generated = settings.generated_compose(&app.slug);
         let (dir, env, gen) = (utf8(&app_dir)?, utf8(&env_file)?, utf8(&generated)?);
         let (branch, repo, slug) = (&app.branch, &app.repo_url, &app.slug);
-        let steps: Vec<Vec<&str>> = if app_dir.join(".git").exists() {
+        let template = app.template.as_deref();
+        let steps: Vec<Vec<&str>> = if template.is_some() {
+            std::fs::create_dir_all(&app_dir)?;
+            vec![]
+        } else if app_dir.join(".git").exists() {
             vec![
                 // By URL, not `origin`: the repo URL changes when an app moves to the GitHub App.
                 vec!["git", "-C", &dir, "fetch", repo, "--", branch],
@@ -319,8 +323,13 @@ impl Model {
             }
             Ok(true)
         };
-        // The repo's own Compose file, or one written here for a lone Dockerfile.
+        // A template's file, the repo's own Compose file, or one written here for a lone Dockerfile.
         let up = async || -> Result<bool> {
+            runtime::network().await;
+            if let Some(id) = template {
+                std::fs::write(&generated, crate::data::templates::compose(id)?)?;
+                return runtime::up(slug, &dir, &env, Some(&gen), &log).await;
+            }
             let has_compose = [
                 "compose.yaml",
                 "compose.yml",
@@ -366,15 +375,19 @@ impl Model {
             }
         }
 
-        let commit = tokio::process::Command::new("git")
-            .arg("-C")
-            .arg(&app_dir)
-            .args(["rev-parse", "HEAD"])
-            .output()
-            .await
-            .ok()
-            .filter(|o| o.status.success())
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
+        let commit = if template.is_some() {
+            None
+        } else {
+            tokio::process::Command::new("git")
+                .arg("-C")
+                .arg(&app_dir)
+                .args(["rev-parse", "HEAD"])
+                .output()
+                .await
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        };
 
         if !ok {
             let last_good = deployments::Entity::find()

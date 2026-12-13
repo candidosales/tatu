@@ -52,6 +52,15 @@ const tr: Messages = {
     more: (n) => `${n} tane daha göster`,
     serverOk: 'sunucu iyi',
   },
+  db: {
+    newDb: '+ yeni veritabanı',
+    name: 'Ad',
+    create: 'Oluştur',
+    tab: 'bağlantı',
+    url: 'Uygulamalarınız için URL',
+    tunnel: 'Bilgisayarınızdan, SSH ile',
+    compose: 'Uygulamanızın compose.yaml dosyasında',
+  },
   check: {
     docker: (v) => `Docker ${v}`,
     docker_down: 'Docker yanıt vermiyor',

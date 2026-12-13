@@ -4091,6 +4091,7 @@ dependencies = [
  "sea-orm",
  "serde",
  "serde_json",
+ "serde_yaml_ng",
  "serial_test",
  "tokio",
  "tracing",

@@ -53,6 +53,15 @@ const en: Messages = {
     more: (n) => `show ${n} more`,
     serverOk: 'server ok',
   },
+  db: {
+    newDb: '+ new database',
+    name: 'Name',
+    create: 'Create',
+    tab: 'connection',
+    url: 'URL for your apps',
+    tunnel: 'From your computer, through SSH',
+    compose: "In your app's compose.yaml",
+  },
   check: {
     docker: (v) => `Docker ${v}`,
     docker_down: 'Docker is not responding',

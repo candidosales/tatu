@@ -54,6 +54,15 @@ const pt = {
     more: (n: number) => `ver mais ${n}`,
     serverOk: 'servidor ok',
   },
+  db: {
+    newDb: '+ novo banco',
+    name: 'Nome',
+    create: 'Criar',
+    tab: 'conexão',
+    url: 'URL para os seus apps',
+    tunnel: 'Do seu computador, pelo SSH',
+    compose: 'No compose.yaml do seu app',
+  },
   check: {
     docker: (v: string) => `Docker ${v}`,
     docker_down: 'Docker não responde',

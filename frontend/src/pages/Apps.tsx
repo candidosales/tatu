@@ -7,6 +7,7 @@ import { LangMenu } from '../ui/LangMenu'
 import { LiveLog } from '../ui/LiveLog'
 import { FirstApp } from './NewApp'
 import { Button, Copy, Dot, Square } from '../ui/kit'
+import { DbLogo, NewDatabase } from '../ui/database'
 
 export function Apps() {
   const navigate = useNavigate()
@@ -15,6 +16,7 @@ export function Apps() {
     queryFn: fetchApps,
     refetchInterval: 5000,
   })
+  const [newDb, setNewDb] = useState(false)
 
   async function signOut() {
     await api('/api/session', { method: 'DELETE' })
@@ -46,18 +48,28 @@ export function Apps() {
           {apps?.map((app) => (
             <AppCard key={app.slug} app={app} />
           ))}
-          <Link
-            to="/new"
-            className="block text-center rounded-2xl border border-dashed border-[#d8cdbb] p-4 text-muted hover:text-ink"
-          >
-            {t.apps.newApp}
-          </Link>
+          <div className="grid grid-cols-2 gap-3">
+            <Link to="/new" className={dashed}>
+              {t.apps.newApp}
+            </Link>
+            <button
+              type="button"
+              onClick={() => setNewDb(!newDb)}
+              className={`${dashed} cursor-pointer ${newDb ? 'text-ink border-ink' : ''}`}
+            >
+              {t.db.newDb}
+            </button>
+          </div>
+          {newDb && <NewDatabase />}
         </div>
       )}
       <ServerLine />
     </div>
   )
 }
+
+const dashed =
+  'block text-center rounded-2xl border border-dashed border-[#d8cdbb] p-4 text-muted hover:text-ink'
 
 function AppCard({ app }: { app: App }) {
   const queryClient = useQueryClient()
@@ -74,7 +86,10 @@ function AppCard({ app }: { app: App }) {
   }, [active, last?.id])
   const seen = useRef(new Set(app.deployments.map((d) => d.id)))
 
-  const where = [app.domain, app.branch].filter(Boolean).join(' · ')
+  const db = app.database
+  const where = db
+    ? `${db.name} ${db.version}`
+    : [app.domain, app.branch].filter(Boolean).join(' · ')
   const state = !last
     ? t.apps.neverDeployed
     : active
@@ -89,7 +104,12 @@ function AppCard({ app }: { app: App }) {
     >
       <div className="p-5 flex items-center gap-3">
         <Dot status={last?.status} />
-        <Link to="/apps/$slug" params={{ slug: app.slug }} className="min-w-0 group">
+        {app.source.kind === 'template' && <DbLogo id={app.source.name} />}
+        <Link
+          to={db ? '/apps/$slug/connection' : '/apps/$slug'}
+          params={{ slug: app.slug }}
+          className="min-w-0 group"
+        >
           <div className="font-medium text-base group-hover:underline underline-offset-4">
             {app.slug}
           </div>
