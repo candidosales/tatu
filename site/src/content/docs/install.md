@@ -1,58 +1,97 @@
 ---
 title: Install
-description: Install Tatu on Ubuntu or Debian with one line or a .deb package.
+description: Install Tatu on Ubuntu or Debian, verify the services and sign in over SSH.
 ---
 
-## Requirements
+Use a server where Tatu can manage Caddy. If Traefik already serves your apps, read [Moving from Dokploy](/tatu/migrate-from-dokploy/) before starting.
 
-| | |
+## Prepare the server
+
+| Requirement | What to check |
 |---|---|
-| OS | Ubuntu 22.04+ or Debian 12+, x86_64 |
-| Installed first | Docker with the Compose plugin |
-| RAM | 512 MB plus what your apps and their builds use |
-| Disk | 100 MB plus your app images |
-| Ports | 22 for the tunnel, 80 and 443 for webhooks and app domains |
+| OS | Ubuntu 22.04+ or Debian 12+ with systemd and apt. Release packages target x86_64 (amd64). |
+| Docker | Install Docker Engine and the Compose plugin for [Ubuntu](https://docs.docker.com/engine/install/ubuntu/) or [Debian](https://docs.docker.com/engine/install/debian/). |
+| Memory | Start with 512 MB plus space for running apps and your largest build. |
+| Storage | Budget 100 MB for Tatu plus checkouts, build cache, images, logs and persistent data. |
+| Network | SSH access from your computer, usually TCP 22. Allow inbound TCP 80 and 443 for domains and webhooks. Keep 5150 local. |
+| DNS | Point a dedicated hostname such as `hooks.example.com` at the server. Reserve a separate hostname for each app. |
 
-The largest Docker build sets the real minimum RAM: Tatu itself uses 54 MB.
+Run these checks as root on the server. Expect `x86_64`, a running Docker server and Compose help that includes `--wait-timeout`.
 
-## One line
+```sh
+uname -m
+docker version
+docker compose version
+docker compose up --help | grep -- --wait-timeout
+```
 
-On the server, as root:
+The installer needs HTTPS downloads and, on first setup, outbound SSH to GitHub to record its host key. Have `curl`, `openssl` and `openssh-client` available.
+
+:::caution[Already using Caddy?]
+The installer replaces the service's startup configuration with a systemd override and restarts Caddy using `/srv/tatu/Caddyfile`. Plan how to move any existing sites first. If UFW is active, the installer allows TCP 80 and 443.
+:::
+
+## Install with one command
+
+Replace the webhook hostname and certificate contact email. Run as root.
 
 ```sh
 curl -fsSL https://github.com/candidosales/tatu/releases/latest/download/install.sh \
   | bash -s -- --domain hooks.example.com --email you@example.com
 ```
 
-`--domain` is the public hostname for webhooks; point its DNS at the server. `--email` is the Let's Encrypt contact. The script downloads the latest release, checks its SHA-256, creates a `tatu` system user, installs Caddy and the systemd units, and starts Tatu.
+The script downloads and checks the release archive against its SHA-256 file, creates a `tatu` system user with Docker access, installs Git and Caddy if needed, and starts the services. Continue at [Verify the installation](#verify-the-installation).
 
-## From the .deb
+## Install a Debian package
 
-Download the `.deb` from the [latest release](https://github.com/candidosales/tatu/releases/latest), then pass the two values to the installer. On Ubuntu 22.04, which has no `caddy` package, add [Caddy's apt repo](https://caddyserver.com/docs/install#debian-ubuntu-raspbian) first.
+Alternatively, download the amd64 `.deb` and matching `.sha256` from the [latest release](https://github.com/candidosales/tatu/releases/latest). On Ubuntu 22.04, add [Caddy's apt repository](https://caddyserver.com/docs/install#debian-ubuntu-raspbian) first. Run in a directory containing just one Tatu package and its checksum. Stop if verification fails.
 
 ```sh
-apt install ./tatu_<version>_amd64.deb
-/usr/lib/tatu/deploy/install.sh --domain hooks.example.com --email you@example.com
+sha256sum -c tatu_*_amd64.deb.sha256 &&
+  apt install ./tatu_*_amd64.deb &&
+  /usr/lib/tatu/deploy/install.sh --domain hooks.example.com --email you@example.com
 ```
+
+## Verify the installation
+
+```sh
+systemctl is-active tatu caddy tatu-root.socket
+curl -fsS -o /dev/null http://127.0.0.1:5150/
+```
+
+Expect three `active` lines and a successful request. If startup fails, see [Troubleshooting](/tatu/troubleshooting/).
 
 ## Create your user
 
-```sh
-tatu task user:create email:you@example.com name:You password:...
+In Bash on the server, replace the email and name, then enter a unique password at the prompt. Use at least two characters for the name. Save the user PID printed by the command for [account administration](/tatu/cli/).
+
+```bash
+read -rs -p 'Panel password: ' panel_password
+echo
+tatu task user:create email:you@example.com name:"Your Name" password:"$panel_password"
+unset panel_password
 ```
 
 ## Open the panel
 
-The panel listens on `127.0.0.1` only. From your machine, open a tunnel and visit <http://localhost:5150>:
+On **your computer**, replace `you@your-server` with your SSH login. Keep the terminal open while you use the panel.
 
 ```sh
-ssh -L 5150:127.0.0.1:5150 root@your-server
+ssh -N -L 5150:127.0.0.1:5150 you@your-server
 ```
 
-The first sign-in shows a QR code for your authenticator app. Two-step sign-in is mandatory.
+Visit [localhost:5150](http://localhost:5150). Scan the QR code with an authenticator and enter its six-digit code. Two-step sign-in is required. You can change the panel language on the sign-in screen or in the top bar.
 
 ![Six-digit code step of the sign-in](../../../../docs/sign-in-code.webp)
 
-## Upgrade and remove
+## Activate webhooks
 
-Run the same `curl` line or `apt install` the new `.deb`; the installer is idempotent. `apt remove tatu` stops Tatu and keeps `/srv/tatu` (apps, database, keys).
+A fresh Caddyfile starts with just the local admin API. On a new server, once DNS points here and ports 80 and 443 are free, run this as root to load the webhook site even before you have an app domain.
+
+```sh
+tatu task caddy:sync
+```
+
+Saving a domain also loads the webhook site. If another proxy owns those ports, wait for [cutover](/tatu/migrate-from-dokploy/#cut-over).
+
+Next, [deploy your first app](/tatu/quickstart/). For an existing installation, see [Upgrade and remove](/tatu/maintenance/).

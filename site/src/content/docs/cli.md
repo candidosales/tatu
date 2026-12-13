@@ -1,15 +1,40 @@
 ---
 title: CLI
-description: Commands for the tatu binary on the server.
+description: Manage users, create a deploy-key app, deploy in the foreground and reload Caddy.
 ---
 
+Run these commands as root on the installed server. The `tatu` wrapper reads `/srv/tatu/tatu.env`, changes to `/srv/tatu` and runs the production CLI as the `tatu` user. Use `tatu version` to identify the running installation's release.
 
-`tatu` on the server runs as the `tatu` user with the production environment.
+## Manage users
 
-| Command | What it does |
-| :--- | :--- |
-| `tatu task user:create email:… name:… password:…` | Create the panel user |
-| `tatu task user:totp_reset email:…` | Lost phone: next sign-in enrolls a new authenticator |
-| `tatu task deploy slug:…` | Deploy an app from the shell |
-| `tatu task caddy:sync` | Rebuild the Caddyfile from the apps table |
+| Task | Effect |
+|---|---|
+| `tatu task user:create email:you@example.com name:"Your Name" password:"$panel_password"` | Creates a user and prints the email, name and PID. [Set the password variable first](/tatu/install/#create-your-user). |
+| `tatu task user:totp_reset email:you@example.com` | Clears authenticator enrollment. The user still needs their password and must scan a new QR code at next sign-in. |
+| `tatu task user:delete pid:USER_PID` | Prints the selected account and prompts for `yes`. Use the PID from creation. |
 
+Confirm you have another working login before deleting your only account. The optional `force:true` skips confirmation.
+
+## Create an app
+
+```sh
+tatu task app:create slug:hello repo:git@github.com:owner/hello.git branch:main
+```
+
+This creates a [deploy-key app](/tatu/git/#repository-url-and-deploy-key) and prints its public key, webhook URL and secret. Keep the output private. Add the key to the repository, configure the webhook and save any required variables before deploying.
+
+## Deploy in the foreground
+
+```sh
+tatu task deploy slug:hello
+```
+
+Look for `deployment <id> success <commit>`. A completed command can also print `failed`. Check the printed status in automation and consult `/srv/tatu/logs/<id>.log` or the panel for details.
+
+## Rebuild the Caddyfile
+
+```sh
+tatu task caddy:sync
+```
+
+This reloads the webhook site and every saved domain, then prints the Caddyfile path on success. It can claim ports 80 and 443. Check [migration timing](/tatu/migrate-from-dokploy/#cut-over) before running beside an existing proxy.

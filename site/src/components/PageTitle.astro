@@ -1,0 +1,81 @@
+---
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+const { entry } = Astro.locals.starlightRoute;
+const path = Astro.url.pathname.replace(/\/$/, '') + '.md';
+const url = new URL(path, Astro.site);
+const prompt = encodeURIComponent(`Read ${url} and help me with this Tatu documentation page.`);
+---
+
+<Default />
+{entry.id !== '404' && (
+	<nav class="page-tools" aria-label="Page tools" data-pagefind-ignore>
+		<button type="button" hidden>
+			<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+				<rect x="8" y="8" width="13" height="13" rx="2" />
+				<path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2" />
+			</svg>
+			<span aria-live="polite">Copy page</span>
+		</button>
+		<a data-markdown href={path}>Markdown</a>
+		<a href={`https://chatgpt.com/?q=${prompt}`} target="_blank" rel="noopener noreferrer">ChatGPT ↗</a>
+		<a href={`https://claude.ai/new?q=${prompt}`} target="_blank" rel="noopener noreferrer">Claude ↗</a>
+	</nav>
+)}
+
+<script>
+	const button = document.querySelector<HTMLButtonElement>('.page-tools button');
+	const link = document.querySelector<HTMLAnchorElement>('[data-markdown]');
+	if (button && link && navigator.clipboard) {
+		button.hidden = false;
+		const label = button.querySelector('span')!;
+		button.addEventListener('click', async () => {
+			button.disabled = true;
+			try {
+				const response = await fetch(link.href);
+				if (!response.ok || response.headers.get('content-type')?.includes('text/html')) throw new Error();
+				await navigator.clipboard.writeText(await response.text());
+				label.textContent = 'Copied!';
+			} catch {
+				label.textContent = 'Use Markdown';
+			}
+			setTimeout(() => {
+				label.textContent = 'Copy page';
+				button.disabled = false;
+			}, 2000);
+		});
+	}
+</script>
+
+<style>
+	.page-tools {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: .25rem 1rem;
+		margin-top: .875rem;
+		font-size: .875rem;
+		font-weight: 550;
+	}
+	button:not([hidden]) {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: .4rem;
+		min-width: 7.25rem;
+		padding: .45rem .7rem;
+		border: 1px solid var(--sl-color-gray-4);
+		border-radius: .5rem;
+		font: inherit;
+		color: var(--sl-color-white);
+		background: var(--sl-color-bg);
+		cursor: pointer;
+	}
+	button:hover { background: var(--sl-color-gray-6); }
+	a { padding-block: .55rem; color: #416634; text-decoration: none; }
+	:global([data-theme='dark']) a { color: #aad497; }
+	a:hover { text-decoration: underline; }
+	@media (max-width: 30rem) {
+		.page-tools { display: grid; grid-template-columns: repeat(2, max-content); }
+	}
+	@media print { .page-tools { display: none; } }
+</style>

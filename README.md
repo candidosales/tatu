@@ -6,33 +6,35 @@
 
 <p align="center">
   A lightweight alternative to Coolify and Dokploy.<br>
-  Push to git and your Docker Compose app is live, with its databases, cron jobs and alerts. One server, one binary, 54 MB of RAM.
+  Push to git and your Docker Compose app is live, with its databases, cron jobs and alerts. One server, one private panel.
 </p>
 
 <p align="center">
   <a href="https://github.com/candidosales/tatu/releases/latest"><img src="https://img.shields.io/github/v/release/candidosales/tatu?color=6b9a5b" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/rust-loco-b7410e" alt="Rust + Loco">
   <img src="https://img.shields.io/badge/license-MIT-6b9a5b" alt="MIT license">
-  <img src="https://img.shields.io/badge/RAM-54%20MB-2b2620" alt="54 MB of RAM">
+  <a href="BENCHMARK.md"><img src="https://img.shields.io/badge/idle%20RSS-54%20MiB-2b2620" alt="Tatu and Caddy idle RSS in v0.1.1"></a>
 </p>
 
 <p align="center">
   <img src="docs/login.webp" width="720" alt="Tatu sign-in page">
 </p>
 
-Tatu is a lightweight, self-hosted alternative to Coolify and Dokploy for one developer with one server and a handful of apps. It pulls your repo on every push, runs `docker compose up --build`, puts Caddy with automatic HTTPS in front, and rolls back when a deploy breaks.
+Tatu is a lightweight, self-hosted alternative to Coolify and Dokploy for one developer with one server and a handful of apps. It pulls your repo on every push, runs `docker compose up --build`, puts Caddy with automatic HTTPS in front, and attempts to restore the last successful commit after a failed build or startup check.
 
 Tatu does less on purpose. Tatu itself runs no Swarm, Traefik, Postgres or Redis, and the panel does not run in containers. Your apps and databases do; Tatu does not. A Compose file or a Dockerfile is all the platform your app needs.
 
+[Install](https://candidosales.github.io/tatu/install/) · [Deploy your first app](https://candidosales.github.io/tatu/quickstart/) · [Backups](https://candidosales.github.io/tatu/backups/) · [Troubleshooting](https://candidosales.github.io/tatu/troubleshooting/)
+
 ## Why Tatu
 
-Measured on a fresh Ubuntu 24.04 host with 2 CPUs and 4 GB, nothing deployed. Full method in [BENCHMARK.md](BENCHMARK.md).
+Measured with Tatu v0.1.1 and Dokploy v0.31.9 on separate Ubuntu 24.04 test hosts with 2 CPUs and 4 GB, nothing deployed. The Tatu archive and main Dokploy image were downloaded before timing. Full method in [BENCHMARK.md](BENCHMARK.md).
 
 | | Tatu | Dokploy |
 |---|---|---|
-| RAM added to the host | **54 MB** | ~600 MB |
+| Host memory | **97 MiB** | 688 MiB |
 | CPU at idle | **0.60%** of a core | 1.37% |
-| Disk | **61 MB** | 5996 MB |
+| Disk | **61 MiB** | 5,996 MiB |
 | Containers of its own | **0** | 3 |
 | Install until the panel answers | **6 s** | 77 s |
 | Ports open to the internet at install | **none** | 80, 443, 3000, 2377, 7946 |
@@ -41,26 +43,21 @@ The panel is not on the internet. It listens on `127.0.0.1` and you reach it thr
 
 ## Compared
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/scale-dark.webp">
-    <img alt="Scale from a bare VPS over SSH (0 MB) to full platforms: Tatu at 54 MB near the light end, then Coolify and Dokploy at 2 GB, Openship at 4 GB (its smallest Cloud plan) and Temps at 4 GB" src="docs/scale-light.webp" width="100%">
-  </picture>
-</p>
+This feature overview is separate from the idle measurements above. Check the linked projects for current requirements and plan availability.
 
-| | VPS + SSH | Tatu | Coolify | Dokploy | Openship | Temps |
+| | VPS + SSH | Tatu | [Coolify](https://coolify.io/docs/) | [Dokploy](https://docs.dokploy.com/) | [Openship](https://openship.io/) | [Temps](https://temps.sh/) |
 |---|---|---|---|---|---|---|
 | What it installs | nothing | one Rust binary + Caddy | Laravel app, Postgres, Redis, proxy | Next.js app, Postgres, Redis, Traefik, Swarm | Bun app, Postgres, Redis, OpenResty | Rust binary, TimescaleDB, optional ClickHouse |
-| Minimum RAM (per its docs) | — | **512 MB** | 2 GB | 2 GB | 4 GB (smallest Cloud plan) | 4 GB |
+| Published RAM guidance | — | **512 MB** | 2 GB | 2 GB | 4 GB (smallest Cloud plan) | 4 GB |
 | Panel on the public internet | — | **no**, SSH tunnel | yes, port 8000 | yes, port 3000 | optional, port 3001 | yes, on your domain |
 | Deploy on push (GitHub, GitLab) | your own script | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Docker Compose | by hand | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Dockerfile without Compose | by hand | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Nixpacks, buildpacks or presets | — | — | ✓ | ✓ | stack detection | framework presets |
 | Automatic HTTPS | set it up yourself | ✓ Caddy | ✓ | ✓ | ✓ | ✓ |
-| Rollback to the last good commit | — | ✓ automatic | ✓ | ✓ | ✓ | not documented |
+| Rollback to the last good commit | — | ✓ automatic attempt | ✓ | ✓ | ✓ | not documented |
 | Alerts | your own script | ✓ email, Slack, webhook | ✓ email, chat, webhook | ✓ email, chat | not documented | ✓ email, Slack, Telegram, webhook |
-| Cron jobs | crontab | ✓ HTTP to the app | ✓ | ✓ | not documented | ✓ HTTP, in `.temps.yaml` |
+| Cron jobs | crontab | ✓ HTTP to the app | ✓ | ✓ | Scheduled jobs | ✓ HTTP, in `.temps.yaml` |
 | Two-step sign-in | SSH keys | ✓ required | optional | optional | not documented | optional |
 | Multiple servers | — | — | ✓ | ✓ | ✓ SSH, k3s, Swarm | Temps Cloud |
 | Preview deploys per pull request | — | — | ✓ | ✓ | ✓ | ✓ |
@@ -82,17 +79,17 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
 
 ## Components
 
-1. **Panel and API (`src/controllers/`, `frontend/`)**: a Loco server that serves the React SPA and a JSON API, with session cookies and mandatory TOTP. Runs as the unprivileged `tatu` user.
-2. **Deploy worker (`src/workers/deploy.rs`, `src/models/deployments.rs`)**: fetches the branch with the app's deploy key, runs Compose with `--wait`, checks for crash loops ten seconds later, and rolls back to the last good commit on failure. One deploy per app at a time.
-3. **Webhooks (`src/controllers/hooks.rs`)**: `/hooks/<slug>` accepts GitHub's HMAC-SHA256 signature or GitLab's `X-Gitlab-Token`. The payload only triggers a deploy; the repo and branch come from the database.
+1. **Panel and API (`src/controllers/`, `frontend/`)**: a Loco server that serves the React SPA and a JSON API, with session cookies and mandatory TOTP. Runs as the `tatu` user with Docker access.
+2. **Deploy worker (`src/workers/deploy.rs`, `src/models/deployments.rs`)**: fetches the branch with a deploy key or provider token, runs Compose with `--wait`, checks for crash loops ten seconds later, and attempts rollback when a previous successful commit exists. One deploy per app at a time.
+3. **Webhooks (`src/controllers/hooks.rs`)**: The GitHub App uses `/hooks/_github`. `/hooks/<slug>` accepts GitHub's HMAC-SHA256 signature or GitLab's `X-Gitlab-Token`. The payload only triggers a deploy; the repo and branch come from the database.
 4. **Caddy (`src/data/caddy.rs`)**: Tatu writes the whole Caddyfile from the apps table, validates it with Caddy, and only then swaps it in. A rejected domain leaves the live sites untouched.
 5. **Root helper (`deploy/tatu-root`)**: the server page (firewall, fail2ban, SSH, apt upgrades, reboot) talks to a root script over a Unix socket. It knows a fixed list of actions and checks every argument.
-6. **MCP server (`src/controllers/mcp.rs`)**: `list_apps`, `app_status`, `deploy`, `deployment_log` and `container_logs` for coding agents, with a bearer token.
-7. **Alerts (`src/data/alerts.rs`, `src/data/alert_mail.rs`)**: a loop checks the host and every app each minute and mails on a change only: once when something breaks, once when it recovers. Settings saved in the panel override the env.
+6. **MCP server (`src/controllers/mcp.rs`)**: `list_apps`, `app_status`, `deploy`, `deployment_log`, `container_logs`, `list_cron_jobs` and `run_cron_job` for coding agents, with a bearer token.
+7. **Alerts (`src/data/alerts.rs`, `src/data/alert_mail.rs`)**: a loop checks the host and every app each minute and sends notifications when conditions change. Deployment failures trigger separate events. Settings saved in the panel override the env.
 
 ## Features
 
-- **Compose or a Dockerfile.** A repo without a Compose file deploys its Dockerfile as one service on the app's port, with `PORT` set.
+- **Compose or a Dockerfile.** Try the [sample Compose app](examples/hello). With a Dockerfile alone, Tatu generates one service and sets `PORT` when a local port is configured.
 
   <img src="docs/services.webp" width="560" alt="App header with its Compose services: web, worker, db and an exited migrate job">
 
@@ -100,7 +97,7 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
 
   <img src="docs/apps.webp" width="640" alt="Apps screen with a deploy streaming its build log">
 
-- **Rollback.** A deploy that fails to build, exits, or crash-loops is marked failed, and the last working commit comes back up.
+- **Rollback.** A deploy that fails to build, exits, or crash-loops is marked failed, and Tatu tries to restore the last successful commit. Check the deployment log for the result.
 
   <img src="docs/rollback.webp" width="640" alt="Failed deploy whose web service crashed on start, rolled back to the previous commit">
 
@@ -152,10 +149,10 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
 
   <img src="docs/server.webp" width="640" alt="Server page with checks, open ports, firewall and updates">
 
-- **Alerts** by email (Resend or Cloudflare), Slack or a signed webhook when an app goes down, a deploy fails, the disk fills, CPU or memory stay high, Docker or Caddy stop, a port opens to the internet, or a cron job fails. Each alert shows what broke, since when, the last log lines, a fix when one is known and a link into the panel; another follows when it recovers. Set the channels and turn rules on or off at `/server/alerts`.
+- **Alerts** by email (Resend or Cloudflare), Slack or a signed webhook when an app goes down, a deploy fails, the disk fills, CPU or memory stay high, Docker or Caddy stop, a port opens to the internet, or a cron job fails. Monitored conditions trigger a recovery message when they clear. Each failed deployment sends a separate notification. Set the channels and turn rules on or off at `/server/alerts`.
 
   <p>
-  <img src="docs/alerts.webp" width="49%" alt="Alerts page with email, Slack and webhook channels and seven rules">
+  <img src="docs/alerts.webp" width="49%" alt="Alerts page with email, Slack and webhook channels and rule controls">
   <img src="docs/alert-mail.webp" width="49%" alt="Alert mail saying storefront is down, with its last log lines">
   </p>
 
@@ -181,9 +178,11 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
 | Disk | 100 MB plus your app images |
 | Ports | 22 for the tunnel, 80 and 443 for webhooks and app domains |
 
-Each app needs a Compose file (`compose.yaml` or `docker-compose.yml`) at the repo root. The largest Docker build sets the real minimum RAM: Tatu itself uses 54 MB.
+Git apps need a root Compose file or Dockerfile. Size memory for your apps and their largest builds. Database templates require no repository.
 
 ## Install
+
+Read [the installation guide](https://candidosales.github.io/tatu/install/) before starting. The installer takes over the Caddy service and allows TCP 80 and 443 when UFW is active. [Moving from Dokploy](docs/migrate-from-dokploy.md) requires a staged cutover.
 
 On the server, as root:
 
@@ -197,23 +196,26 @@ curl -fsSL https://github.com/candidosales/tatu/releases/latest/download/install
 Or install the `.deb` from the [latest release](https://github.com/candidosales/tatu/releases/latest), then pass the two values to the installer. On Ubuntu 22.04, which has no `caddy` package, add [Caddy's apt repo](https://caddyserver.com/docs/install#debian-ubuntu-raspbian) first.
 
 ```sh
-apt install ./tatu_<version>_amd64.deb
+apt install ./tatu_*_amd64.deb
 /usr/lib/tatu/deploy/install.sh --domain hooks.example.com --email you@example.com
 ```
 
-Create your user:
+Create your user in Bash:
 
-```sh
-tatu task user:create email:you@example.com name:You password:...
+```bash
+read -rs -p "Panel password: " panel_password
+echo
+tatu task user:create email:you@example.com name:You password:"$panel_password"
+unset panel_password
 ```
 
 From your machine, open the tunnel and visit <http://localhost:5150>. The first sign-in shows a QR code for your authenticator app.
 
 ```sh
-ssh -L 5150:127.0.0.1:5150 root@your-server
+ssh -N -L 5150:127.0.0.1:5150 you@your-server
 ```
 
-To upgrade, run the same `curl` line or `apt install` the new `.deb`. The installer is idempotent. `apt remove tatu` stops Tatu and keeps `/srv/tatu` (apps, database, keys). Moving from Dokploy? Follow [Moving from Dokploy](docs/migrate-from-dokploy.md).
+When ports 80 and 443 are free and DNS is ready, run `tatu task caddy:sync` on the server to activate webhooks. Saving a domain also activates them. See [upgrade and removal](https://candidosales.github.io/tatu/maintenance/) for instructions specific to your installation method.
 
 ## Configuration
 
@@ -247,7 +249,7 @@ To upgrade, run the same `curl` line or `apt install` the new `.deb`. The instal
 | `TATU_ALERT_CPU` / `TATU_ALERT_MEM` | `90` | Percent that, held for 5 checks, sends an alert |
 | `TATU_ALERT_EVERY` | `60` | Seconds between checks |
 
-Alerts go out once when something breaks and once when it recovers: CPU or memory over the limit, Docker or Caddy down, a full disk, a port open to the internet, an app with a crashed or stopped container, a failed deploy. They go to every channel set: email, Slack, webhook. With none set, alerts are off. The alerts page in the panel changes these settings without a restart.
+Panel settings override environment defaults for channels and thresholds. See [alert rules](https://candidosales.github.io/tatu/alerts/) and the [configuration reference](https://candidosales.github.io/tatu/configuration/).
 
 The webhook receives a `POST` with this JSON body:
 
@@ -262,7 +264,7 @@ The webhook receives a `POST` with this JSON body:
   "rows": { "Service": "web · exited", "Server": "vps-1" },
   "log": ["…last log lines…"],
   "fix": null,
-  "url": "https://tatu.example.com/apps/shop/logs"
+  "url": "http://127.0.0.1:5150/apps/shop/logs"
 }
 ```
 
@@ -272,7 +274,7 @@ The webhook receives a `POST` with this JSON body:
 printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$TATU_WEBHOOK_SECRET" | sed 's/^.* /sha256=/'
 ```
 
-Saving a webhook URL in the panel makes a new secret and shows it once.
+Adding or changing a webhook URL in the panel makes a new secret and shows it once.
 
 ## CLI
 
@@ -282,10 +284,14 @@ Saving a webhook URL in the panel makes a new secret and shows it once.
 | :--- | :--- |
 | `tatu task user:create email:… name:… password:…` | Create the panel user |
 | `tatu task user:totp_reset email:…` | Lost phone: next sign-in enrolls a new authenticator |
+| `tatu task user:delete pid:…` | Delete a user after confirmation |
+| `tatu task app:create slug:… repo:… branch:…` | Create an app and print its deploy key and webhook details |
 | `tatu task deploy slug:…` | Deploy an app from the shell |
 | `tatu task caddy:sync` | Rebuild the Caddyfile from the apps table |
 
 ## Development
+
+For site builds and the read-only documentation MCP server, see the [documentation maintainer guide](site/README.md).
 
 ```sh
 cargo loco start                          # backend on :5150
@@ -305,6 +311,6 @@ End-to-end suites in `e2e/` run against real Docker and Caddy and leave logs and
 
 ## Out of scope
 
-One server, one user. No backups, metrics, teams or multi-server clusters. Tatu deploys Compose apps and keeps the server tidy; everything else stays in your Compose files.
+Designed for one server and one operator. Automated backups, historical metrics, team roles and multi-server clusters are outside the scope of Tatu. Tatu deploys Compose apps and keeps the server tidy; everything else stays in your Compose files.
 
 Built with [Loco](https://loco.rs), React, TanStack Router, Tailwind and Caddy. MIT licensed, see [LICENSE](LICENSE).

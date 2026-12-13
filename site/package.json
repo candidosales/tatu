@@ -7,6 +7,9 @@
     "start": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "docs:check": "pnpm build && node worker/check.mjs",
+    "docs:dev": "pnpm build && pnpm --dir worker exec cf dev",
+    "docs:deploy": "pnpm docs:check && pnpm --dir worker exec cf deploy && node worker/check.mjs --live",
     "astro": "astro"
   },
   "dependencies": {
@@ -17,5 +20,9 @@
     "astro": "^7.3.6",
     "sharp": "^0.35.3"
   },
-  "packageManager": "pnpm@10.33.2"
+  "packageManager": "pnpm@10.33.2",
+  "devDependencies": {
+    "ai": "^7.1.5",
+    "ondocs": "0.18.0"
+  }
 }

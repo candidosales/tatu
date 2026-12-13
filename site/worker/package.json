@@ -1,0 +1,19 @@
+{
+  "name": "tatu-docs-mcp",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.2",
+  "dependencies": {
+    "ai": "^7.1.5",
+    "ondocs": "0.18.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "cf": "^1.1.0",
+    "vite": "^8.4.2"
+  },
+  "scripts": {
+    "build": "cf build",
+    "dev": "cf dev"
+  }
+}

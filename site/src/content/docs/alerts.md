@@ -1,18 +1,42 @@
 ---
 title: Alerts
-description: Email, Slack and signed webhook alerts when an app, a deploy or the server breaks.
+description: Set up email, Slack or signed webhook delivery and understand the eight alert rules.
 ---
 
-Tatu checks the host and every app each minute and sends an alert on a change only: once when something breaks, once when it recovers.
+Open **Server → Alerts** (`/server/alerts`). Choose one or more channels. With no channels configured, Tatu sends nothing.
 
-Rules: an app goes down, a deploy fails, the disk fills, CPU or memory stay high, Docker or Caddy stop, a port opens to the internet, or a cron job fails.
+## Configure and test delivery
 
-Channels: email (Resend or Cloudflare), Slack through an incoming webhook, and any URL as JSON signed with `X-Tatu-Signature`. Set them and turn rules on or off at `/server/alerts`. Send test names each channel that failed.
+| Channel | What to enter |
+|---|---|
+| Resend | Recipient, sender on a verified domain and a Resend API key |
+| Cloudflare | Recipient, verified sender, account ID and API token with email sending permission |
+| Slack | The incoming webhook URL for the destination channel |
+| Webhook | An HTTPS endpoint that accepts [signed JSON](/tatu/configuration/#webhook-payload) |
 
-![Alerts page with email, Slack and webhook channels and seven rules](../../../../docs/alerts.webp)
+Save, then choose **Send test**. Check every destination. The test reports which channels failed. When adding or changing a webhook URL, copy the signing secret from the save response immediately. Saving the same URL keeps the existing secret.
 
-Each alert shows what broke, since when, the last log lines, a fix when one is known and a link into the panel.
+![Alerts page with email, Slack, webhook and rule controls](../../../../docs/alerts.webp)
 
-![Alert mail saying storefront is down, with its last log lines](../../../../docs/alert-mail.webp)
+Panel settings take effect without a restart and override [environment defaults](/tatu/configuration/#alerts). Use a destination where recipients may see log excerpts and cron responses. Links into the panel use `HOST` and normally require the SSH tunnel.
 
-The env variables and the webhook payload are in [Configuration](/tatu/configuration/#webhook-payload).
+## When Tatu sends a notification
+
+| Rule | Trigger |
+|---|---|
+| Apps | A container crashes or restarts, or an app has containers but none running |
+| Deploy | Each failed deployment, including a failure followed by a successful rollback |
+| Disk | At least 95% used on the filesystem containing Tatu's working directory. The server page warns from 80%. |
+| CPU | At or above the configured threshold for five consecutive checks |
+| Memory | At or above the configured threshold for five consecutive checks |
+| Services | Docker fails its version check or Caddy's local admin port is unreachable |
+| Ports | A Docker container publishes a port on all interfaces |
+| Cron | An enabled job's most recent run failed |
+
+By default checks run every 60 seconds and both resource thresholds are 90%. For monitored conditions Tatu sends `down` when the problem appears and `resolved` when it clears. A restart clears the notification history in memory, so an ongoing incident can trigger another message.
+
+Deployment failures send `deploy_failed` individually. A later successful deploy does not send a matching `resolved`. Use deployment history to confirm recovery.
+
+![Alert email with the affected app and recent logs](../../../../docs/alert-mail.webp)
+
+If a channel fails, correct the settings and send another test. The monitoring loop does not retry delivery on every check while the same condition persists. For outages of Tatu or the entire host, use an independent external check.

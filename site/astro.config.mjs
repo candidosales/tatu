@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { agentDocs } from './agent-docs.mjs';
 
 export default defineConfig({
 	site: 'https://candidosales.github.io',
@@ -16,7 +17,7 @@ export default defineConfig({
 				themes: ['starlight-dark', 'rose-pine-dawn'],
 				styleOverrides: { borderRadius: '0.75rem', borderColor: 'var(--sl-color-gray-5)' },
 			},
-			components: { Footer: './src/components/Footer.astro' },
+			components: { PageTitle: './src/components/PageTitle.astro', Footer: './src/components/Footer.astro' },
 			customCss: [
 				'@fontsource-variable/bricolage-grotesque',
 				'@fontsource-variable/geist',
@@ -24,10 +25,12 @@ export default defineConfig({
 				'./src/styles/tatu.css',
 			],
 			sidebar: [
-				{ label: 'Start', items: ['install', 'configuration', 'cli'] },
-				{ label: 'Guides', items: ['apps', 'databases', 'alerts', 'server', 'migrate-from-dokploy'] },
-				{ label: 'Reference', items: ['architecture', 'benchmark', { label: 'Changelog', link: 'https://github.com/candidosales/tatu/blob/main/CHANGELOG.md' }] },
+				{ label: 'Getting started', items: ['install', 'quickstart', 'migrate-from-dokploy'] },
+				{ label: 'Applications', items: ['git', 'apps', 'domains', 'databases', 'cron'] },
+				{ label: 'Operations', items: ['alerts', 'server', 'backups', 'maintenance', 'troubleshooting'] },
+				{ label: 'Reference', items: ['mcp', 'configuration', 'cli', 'architecture', 'benchmark', { label: 'Changelog', link: 'https://github.com/candidosales/tatu/blob/main/CHANGELOG.md' }] },
 			],
 		}),
+		agentDocs,
 	],
 });
