@@ -6,7 +6,7 @@
 
 <p align="center">
   A lightweight alternative to Coolify and Dokploy.<br>
-  Push to git, your Docker Compose app is live. One server, one binary, 54 MB of RAM.
+  Push to git and your Docker Compose app is live, with its databases, cron jobs and alerts. One server, one binary, 54 MB of RAM.
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 
 Tatu is a lightweight, self-hosted alternative to Coolify and Dokploy for one developer with one server and a handful of apps. It pulls your repo on every push, runs `docker compose up --build`, puts Caddy with automatic HTTPS in front, and rolls back when a deploy breaks.
 
-Tatu does less on purpose. There is no Swarm, Traefik, Postgres or Redis, and the panel does not run in containers. A Compose file or a Dockerfile is all the platform your app needs.
+Tatu does less on purpose. Tatu itself runs no Swarm, Traefik, Postgres or Redis, and the panel does not run in containers. Your apps and databases do; Tatu does not. A Compose file or a Dockerfile is all the platform your app needs.
 
 ## Why Tatu
 

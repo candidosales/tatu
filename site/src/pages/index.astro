@@ -1,0 +1,121 @@
+---
+import '@fontsource-variable/bricolage-grotesque';
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
+import { Image } from 'astro:assets';
+import hero from '../assets/hero.webp';
+import logo from '../assets/tatu.png';
+import apps from '../../../docs/apps.webp';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const install =
+	'curl -fsSL https://github.com/candidosales/tatu/releases/latest/download/install.sh | bash -s -- --domain hooks.example.com --email you@example.com';
+const title = 'tatu: a lightweight alternative to Coolify and Dokploy';
+const description =
+	'Push to git and your Docker Compose app is live, with its databases, cron jobs and alerts. One server, one binary, 54 MB of RAM.';
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:image" content={new URL(hero.src, Astro.site)} />
+		<link rel="icon" href={`${base}/favicon.ico`} />
+	</head>
+	<body>
+		<section class="hero" style={`background-image:url(${hero.src})`}>
+			<header class="wrap nav">
+				<a href={`${base}/`} class="brand"><Image src={logo} alt="" width={32} height={32} />tatu</a>
+				<nav>
+					<a href={`${base}/install/`}>Docs</a>
+					<a href="https://github.com/candidosales/tatu/blob/main/CHANGELOG.md">Changelog</a>
+					<a href="https://github.com/candidosales/tatu">GitHub</a>
+				</nav>
+			</header>
+			<div class="wrap lead">
+				<h1>Push to git.<br />Your app is live.</h1>
+				<p>{description.replace('Push to git and your', 'A lightweight alternative to Coolify and Dokploy. Your')}</p>
+				<div class="term">
+					<code>{install}</code>
+					<button type="button" data-copy={install}>Copy</button>
+				</div>
+				<div class="cta">
+					<a class="primary" href={`${base}/install/`}>Read the docs</a>
+					<a class="secondary" href="https://github.com/candidosales/tatu">GitHub</a>
+				</div>
+			</div>
+		</section>
+
+		<section class="wrap stats">
+			<div><b>54 MB</b><span>RAM · Dokploy ~600 MB</span></div>
+			<div><b>6 s</b><span>install · Dokploy 77 s</span></div>
+			<div><b>0</b><span>containers of its own</span></div>
+			<div><b>0</b><span>ports open at install</span></div>
+		</section>
+
+		<section class="wrap">
+			<Image src={apps} alt="Apps screen with a deploy streaming its build log" class="shot" widths={[640, 1152]} sizes="(max-width: 1200px) 100vw, 1152px" />
+		</section>
+
+		<section class="wrap cards">
+			<a href={`${base}/install/`}><b>Install</b><span>One line, or a .deb.</span></a>
+			<a href={`${base}/databases/`}><b>Databases</b><span>Postgres, MySQL, MariaDB, MongoDB, Redis.</span></a>
+			<a href={`${base}/migrate-from-dokploy/`}><b>Moving from Dokploy</b><span>A step-by-step guide.</span></a>
+		</section>
+
+		<script>
+			document.querySelector<HTMLButtonElement>('[data-copy]')!.onclick = async (e) => {
+				const b = e.currentTarget as HTMLButtonElement;
+				await navigator.clipboard.writeText(b.dataset.copy!);
+				b.textContent = 'Copied';
+				setTimeout(() => (b.textContent = 'Copy'), 1500);
+			};
+		</script>
+	</body>
+</html>
+
+<style is:global>
+	:root {
+		--sand: #f4efe6; --ink: #2b2620; --muted: #8a7f70; --line: #e5dccd; --term: #1f1b16; --term-text: #d9cfbf;
+	}
+	* { box-sizing: border-box; }
+	body { margin: 0; background: var(--sand); color: var(--ink); font: 15px/1.6 'Geist Variable', system-ui, sans-serif; }
+	a { color: inherit; text-decoration: none; }
+	h1, .brand, .stats b { font-family: 'Bricolage Grotesque Variable', system-ui, sans-serif; font-weight: 700; letter-spacing: -0.02em; }
+	.wrap { max-width: 72rem; margin: 0 auto; padding: 0 1.5rem; }
+	.hero { min-height: 620px; background: right bottom / cover no-repeat; }
+	.nav { height: 4rem; display: flex; align-items: center; }
+	.brand { display: flex; gap: 0.5rem; align-items: center; font-size: 1.5rem; }
+	.nav nav { margin-inline-start: auto; display: flex; gap: 1.5rem; font-size: 0.875rem; }
+	.nav nav a:not(:first-child) { color: var(--muted); }
+	.lead { padding-top: 5rem; }
+	.lead > * { max-width: 36rem; }
+	h1 { font-size: clamp(2.5rem, 6vw, 3.75rem); line-height: 1.02; margin: 0 0 1.25rem; }
+	.lead p { font-size: 1.125rem; color: #5e5448; margin: 0 0 2rem; }
+	.term { display: flex; gap: 0.75rem; align-items: center; background: var(--term); color: var(--term-text); border-radius: 0.9rem; padding: 0.75rem 1rem; box-shadow: 0 16px 40px -16px rgba(43, 38, 32, 0.5); }
+	.term code { font: 13px 'Geist Mono Variable', ui-monospace, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.term button { margin-inline-start: auto; background: none; border: 0; color: var(--muted); font: inherit; font-size: 0.75rem; cursor: pointer; }
+	.cta { display: flex; gap: 0.75rem; margin-top: 1.25rem; }
+	.cta a { border-radius: 0.75rem; padding: 0.625rem 1.25rem; font-weight: 500; }
+	.primary { background: var(--ink); color: var(--sand); }
+	.secondary { background: rgba(255, 255, 255, 0.8); box-shadow: 0 0 0 1px var(--line); }
+	.stats, .cards { display: grid; gap: 0.75rem; }
+	.stats { grid-template-columns: repeat(4, 1fr); margin-top: -1.5rem; margin-bottom: 3.5rem; position: relative; }
+	.cards { grid-template-columns: repeat(3, 1fr); padding-bottom: 4rem; }
+	.stats div, .cards a { background: #fff; border-radius: 1rem; box-shadow: 0 0 0 1px var(--line); padding: 1.25rem; display: flex; flex-direction: column; }
+	.stats b { font-size: 1.875rem; }
+	.cards b { font-weight: 600; }
+	.stats span, .cards span { color: var(--muted); font-size: 0.875rem; }
+	.cards a:hover { box-shadow: 0 0 0 1px var(--muted); }
+	.shot { display: block; width: 100%; height: auto; border-radius: 1rem; box-shadow: 0 0 0 1px var(--line), 0 24px 64px -24px rgba(43, 38, 32, 0.35); margin-bottom: 3.5rem; }
+	@media (max-width: 760px) {
+		.hero { background-size: 200% auto; background-position: right bottom; }
+		.stats { grid-template-columns: repeat(2, 1fr); }
+		.cards { grid-template-columns: 1fr; }
+	}
+</style>

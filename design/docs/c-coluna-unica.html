@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width"><script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700&family=Geist:wght@400;500;600&family=Geist+Mono&display=swap"><style>body{font-family:Geist,sans-serif}.disp{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;letter-spacing:-.02em}.mono,code,pre{font-family:"Geist Mono",monospace}.muted{color:#8a7f70}.tag{position:fixed;top:8px;right:12px;font-size:11px;color:#b3a794;z-index:50}kbd{font-size:11px;color:#8a7f70;padding:1px 6px;border-radius:6px;box-shadow:0 0 0 1px #e5dccd;background:#faf7f1}.card{border-radius:1rem;background:#fff;box-shadow:0 0 0 1px #e5dccd}.term{background:#1f1b16;color:#d9cfbf;border-radius:.9rem}p code,li code{background:#ebe4d7;padding:1px 5px;border-radius:5px;font-size:.88em}</style></head>
+<body class="bg-[#1f1b16] text-[#d9cfbf] text-[15px]"><style>.muted{color:#8a7f70}p code{background:#2b2620}.box{background:#2b2620;border-radius:.9rem}</style><span class=tag>C · escuro, coluna única, como um terminal</span>
+<header class="max-w-2xl mx-auto px-6 pt-8 flex items-center gap-3"><img src="../mascote/final/tatu-64.png" class="w-7 h-7"><b class="disp text-lg text-[#f4efe6]">tatu</b><span class="mono text-xs muted">docs</span>
+<span class="ms-auto box px-3 py-1 text-xs muted mono">⌘K search</span></header>
+<nav class="max-w-2xl mx-auto px-6 mt-6 flex flex-wrap gap-x-5 gap-y-1 mono text-[13px] muted border-b border-[#3a332b] pb-4"><span class="text-[#6b9a5b]">● install</span><span>first-app</span><span>domains</span><span>variables</span><span>databases</span><span>cron</span><span>alerts</span><span>mcp</span><span>migrate</span><span>benchmark</span></nav>
+<main class="max-w-2xl mx-auto px-6 py-10 leading-relaxed">
+<h1 class="disp text-4xl text-[#f4efe6] mb-4">Install</h1>
+<p class="mb-6">Ubuntu 22.04, 24.04 or Debian 12. 512 MB of RAM, a domain for webhooks, an email for Let's Encrypt.</p>
+<div class="box p-4 mono text-[13px]"><span class=muted>$</span> curl -fsSL https://github.com/candidosales/tatu/releases/latest/download/install.sh \<br>&nbsp;&nbsp;| bash -s -- --domain hooks.example.com --email you@example.com</div>
+<div class="box p-4 mono text-[13px] mt-3 muted">✓ downloaded tatu 0.11.1 (x86_64)<br>✓ sha256 ok<br>✓ wrote /srv/tatu/tatu.env<br><span class="text-[#6b9a5b]">● tatu running · panel on 127.0.0.1:5150</span></div>
+<h2 class="disp text-2xl text-[#f4efe6] mt-10 mb-3">Open the panel</h2>
+<div class="box p-4 mono text-[13px]"><span class=muted>$</span> ssh -L 5150:127.0.0.1:5150 you@server</div>
+<p class="mt-4">Then open <code>http://localhost:5150</code>. The panel never faces the internet.</p>
+<p class="mt-12 mono text-sm muted">next → <span class="text-[#f4efe6]">first-app</span></p>
+</main></body></html>
