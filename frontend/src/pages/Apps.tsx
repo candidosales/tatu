@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ago, api, deploy, fetchApps, isActive, type App, type Check } from '../api'
 import { t } from '../i18n'
 import { LangMenu } from '../ui/LangMenu'
+import { mac, openPalette } from '../ui/Palette'
 import { LiveLog } from '../ui/LiveLog'
 import { FirstApp } from './NewApp'
 import { Button, Copy, Dot, Square } from '../ui/kit'
@@ -35,6 +36,14 @@ export function Apps() {
         </Link>
         <button onClick={signOut} className="ms-4 text-muted text-xs cursor-pointer hover:text-ink">
           {t.nav.signOut}
+        </button>
+        <button
+          type="button"
+          onClick={openPalette}
+          aria-label={t.palette.open}
+          className="ms-4 text-muted text-xs cursor-pointer hover:text-ink"
+        >
+          {mac ? '⌘K' : 'Ctrl K'}
         </button>
         <span className="ms-4">
           <LangMenu />

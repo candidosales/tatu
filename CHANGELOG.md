@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ### Added
 
 - Databases from a template: Postgres, MySQL, MariaDB, MongoDB and Redis. "+ new database" sits next to "+ new app". Tatu generates the password, keeps the data in a named volume, and publishes the port on 127.0.0.1 only. The connection tab shows the URL, an SSH tunnel command and the Compose lines an app adds to reach the database by name.
+- Command palette: ⌘K (Ctrl+K) on any screen but sign-in. Type to find an app, → to see its actions, ⌫ to go back. On an app page it opens inside that app. Deploy, logs, terminal, variables, domain, run a cron job, copy URL and delete are all reachable from the keyboard. A ⌘K button in the top bar opens it with the mouse.
+- ⇧⌘D deploys and ⇧⌘L opens logs for the current app; elsewhere they ask which app.
 
 ### Fixed
 
