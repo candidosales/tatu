@@ -60,6 +60,7 @@ The panel is not on the internet. It listens on `127.0.0.1` and you reach it thr
 | Automatic HTTPS | set it up yourself | ✓ Caddy | ✓ | ✓ | ✓ | ✓ |
 | Rollback to the last good commit | — | ✓ automatic | ✓ | ✓ | ✓ | not documented |
 | Alerts | your own script | ✓ email, Slack, webhook | ✓ email, chat, webhook | ✓ email, chat | not documented | ✓ email, Slack, Telegram, webhook |
+| Cron jobs | crontab | ✓ HTTP to the app | ✓ | ✓ | not documented | ✓ HTTP, in `.temps.yaml` |
 | Two-step sign-in | SSH keys | ✓ required | optional | optional | not documented | optional |
 | Multiple servers | — | — | ✓ | ✓ | ✓ SSH, k3s, Swarm | Temps Cloud |
 | Preview deploys per pull request | — | — | ✓ | ✓ | ✓ | ✓ |
@@ -118,11 +119,15 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
   <img src="docs/terminal.webp" width="49%" alt="Terminal inside the web container">
   </p>
 
+- **Cron jobs** per app: a path, a crontab and a timezone. Tatu calls the path on the app's local port, keeps each job's last 50 runs with status, time and the start of the response, and alerts when a run fails. Run now from the tab or over MCP.
+
+  <img src="docs/cron.webp" width="640" alt="Cron tab with a job open: path, crontab, timezone, next runs and the last responses">
+
 - **Server page**: open ports (including ones Docker publishes past ufw), fail2ban, SSH hardening, pending updates with one-click upgrade, reboot.
 
   <img src="docs/server.webp" width="640" alt="Server page with checks, open ports, firewall and updates">
 
-- **Alerts** by email (Resend or Cloudflare), Slack or a signed webhook when an app goes down, a deploy fails, the disk fills, CPU or memory stay high, Docker or Caddy stop, or a port opens to the internet. Each alert shows what broke, since when, the last log lines, a fix when one is known and a link into the panel; another follows when it recovers. Set the channels and turn rules on or off at `/server/alerts`.
+- **Alerts** by email (Resend or Cloudflare), Slack or a signed webhook when an app goes down, a deploy fails, the disk fills, CPU or memory stay high, Docker or Caddy stop, a port opens to the internet, or a cron job fails. Each alert shows what broke, since when, the last log lines, a fix when one is known and a link into the panel; another follows when it recovers. Set the channels and turn rules on or off at `/server/alerts`.
 
   <p>
   <img src="docs/alerts.webp" width="49%" alt="Alerts page with email, Slack and webhook channels and seven rules">
@@ -271,6 +276,6 @@ End-to-end suites in `e2e/` run against real Docker and Caddy and leave logs and
 
 ## Out of scope
 
-One server, one user. No backups, cron jobs, metrics, teams or multi-server clusters. Tatu deploys Compose apps and keeps the server tidy; everything else stays in your Compose files.
+One server, one user. No backups, metrics, teams or multi-server clusters. Tatu deploys Compose apps and keeps the server tidy; everything else stays in your Compose files.
 
 Built with [Loco](https://loco.rs), React, TanStack Router, Tailwind and Caddy. MIT licensed, see [LICENSE](LICENSE).

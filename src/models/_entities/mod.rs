@@ -4,6 +4,8 @@ pub mod prelude;
 
 pub mod alerts;
 pub mod apps;
+pub mod cron_jobs;
+pub mod cron_runs;
 pub mod deployments;
 pub mod github;
 pub mod gitlab;

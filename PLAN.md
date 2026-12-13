@@ -12,8 +12,9 @@ What Dokploy does for us today, and nothing more:
 - One `.env` per app, edited in the UI.
 - Deploy log (live) and container log (tail).
 - Docker cleanup: a systemd timer, not Tatu code.
+- Cron jobs: an HTTP GET to a path on the app's port, on a crontab in a timezone.
 
-Out of scope: backups, schedules, metrics, multiple servers, teams, rollback UI.
+Out of scope: backups, metrics, multiple servers, teams, rollback UI.
 
 ## Stack
 

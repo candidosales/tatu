@@ -20,7 +20,7 @@ use crate::{
     dtos,
     models::{
         alerts::{self, Config},
-        apps,
+        apps, cron_jobs,
     },
 };
 
@@ -87,6 +87,7 @@ impl Place {
             "apps" => "Apps",
             "deploy" => "Deploy",
             "ports" => "Open ports",
+            "cron" => "Cron",
             _ => "",
         };
         Letter {
@@ -487,6 +488,7 @@ impl Probe {
         }
 
         live.firing.extend(apps_down(db).await);
+        live.firing.extend(cron_failing(db).await);
         live
     }
 }
@@ -528,6 +530,49 @@ async fn apps_down(db: &DatabaseConnection) -> Vec<Firing> {
         });
     }
     down
+}
+
+/// Enabled cron jobs whose latest run failed.
+async fn cron_failing(db: &DatabaseConnection) -> Vec<Firing> {
+    let mut out = Vec::new();
+    for job in cron_jobs::Model::enabled(db).await.unwrap_or_default() {
+        let Some(run) = job
+            .runs(db, 1)
+            .await
+            .ok()
+            .and_then(|r| r.into_iter().next())
+        else {
+            continue;
+        };
+        if run.ok {
+            continue;
+        }
+        let Ok(Some(app)) = apps::Entity::find_by_id(job.app_id).one(db).await else {
+            continue;
+        };
+        let slug = app.slug;
+        let tail: String = run.body.chars().take(300).collect();
+        out.push(Firing {
+            rule: "cron",
+            what: slug.clone(),
+            key: format!("cron {}", job.id),
+            title: format!("{slug}: {} failed", job.title),
+            back: format!("{slug}: {} works again", job.title),
+            rows: vec![
+                (
+                    "Status",
+                    run.status
+                        .map_or_else(|| "no answer".into(), |s| s.to_string()),
+                ),
+                ("Path", job.path),
+                ("Response", tail),
+            ],
+            fix: None,
+            button: ("Open cron", format!("/apps/{slug}/cron")),
+            logs: None,
+        });
+    }
+    out
 }
 
 /// The service's last log lines, without compose's prefix and timestamps.

@@ -10,6 +10,8 @@ mod m20261210_055903_add_totp_to_users;
 mod m20261210_120000_gitlab;
 mod m20261211_120000_alerts;
 mod m20261212_114702_add_channels_to_alerts;
+mod m20261213_012218_cron_jobs;
+mod m20261213_012232_cron_runs;
 pub struct Migrator;
 
 #[async_trait::async_trait]
@@ -24,6 +26,8 @@ impl MigratorTrait for Migrator {
             Box::new(m20261210_120000_gitlab::Migration),
             Box::new(m20261211_120000_alerts::Migration),
             Box::new(m20261212_114702_add_channels_to_alerts::Migration),
+            Box::new(m20261213_012218_cron_jobs::Migration),
+            Box::new(m20261213_012232_cron_runs::Migration),
             // inject-above (do not remove this comment)
         ]
     }

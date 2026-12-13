@@ -147,6 +147,9 @@ export function AppPage() {
         <Link to="/apps/$slug/domain" params={{ slug }} className={tab} activeProps={on}>
           {t.app.tabs.domain}
         </Link>
+        <Link to="/apps/$slug/cron" params={{ slug }} className={tab} activeProps={on}>
+          {t.app.tabs.cron}
+        </Link>
         <Link to="/apps/$slug/github" params={{ slug }} className={tab} activeProps={on}>
           {app?.source.kind === 'gitlab' ? 'gitlab' : t.app.tabs.github}
         </Link>

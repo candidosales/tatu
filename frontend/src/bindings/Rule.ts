@@ -2,7 +2,7 @@
 
 export type Rule = { 
 /**
- * One of `cpu`, `memory`, `disk`, `services`, `apps`, `deploy`, `ports`.
+ * One of `cpu`, `memory`, `disk`, `services`, `apps`, `deploy`, `ports`, `cron`.
  */
 key: string, on: boolean, 
 /**

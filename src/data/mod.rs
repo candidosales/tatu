@@ -1,6 +1,7 @@
 pub mod alert_mail;
 pub mod alerts;
 pub mod caddy;
+pub mod cron;
 pub mod github;
 pub mod gitlab;
 pub mod keys;

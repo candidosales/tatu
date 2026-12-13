@@ -54,6 +54,7 @@ impl Hooks for App {
     }
 
     async fn before_run(ctx: &AppContext) -> Result<()> {
+        crate::data::cron::start(ctx);
         crate::data::alerts::start(ctx)
     }
 
@@ -63,6 +64,7 @@ impl Hooks for App {
             .add_route(controllers::session::routes())
             .add_route(controllers::terminal::routes())
             .add_route(controllers::apps::routes())
+            .add_route(controllers::cron::routes())
             .add_route(controllers::security::routes())
             .add_route(controllers::alerts::routes())
             .add_route(controllers::github::routes())

@@ -3,7 +3,7 @@
 # /mcp with the token from /account: lists tools, deploys a local test repo, follows
 # the build log until the container answers, reads its output, and checks that a
 # missing or rotated token gets 401. No tool touches .env.
-# Needs git, docker, agent-browser, jq, python3.
+# Needs git, docker, agent-browser, jq, sqlite3, python3.
 # Writes e2e/artifacts/mcp-<timestamp>/{run.log,mcp.jsonl,conta.png}: every MCP request and response.
 set -euo pipefail
 
@@ -28,7 +28,7 @@ cleanup() {
 }
 trap cleanup EXIT
 pass() { echo "PASS $*"; }
-fail() { echo "FAIL $*"; exit 1; }
+fail() { echo "FAIL $*"; grep -E "ERROR|panicked" "$WORK/server.log" | tail -5; exit 1; }
 
 N=0
 rpc() { # rpc <key> <method> [params] -> status; response in $WORK/res, both appended to mcp.jsonl
@@ -90,7 +90,7 @@ echo "== handshake"
   && jq -e '.result.capabilities.tools' "$WORK/res" >/dev/null && pass "initialize" || fail "initialize: $(cat "$WORK/res")"
 rpc "$KEY" tools/list >/dev/null
 TOOLS=$(jq -r '[.result.tools[].name] | sort | join(" ")' "$WORK/res")
-[[ $TOOLS == "app_status container_logs deploy deployment_log list_apps" ]] && pass "tools: $TOOLS" || fail "tools: $TOOLS"
+[[ $TOOLS == "app_status container_logs deploy deployment_log list_apps list_cron_jobs run_cron_job" ]] && pass "tools: $TOOLS" || fail "tools: $TOOLS"
 grep -qi '\.env\|env_' "$WORK/res" && fail "a tool mentions .env" || pass "no .env tool"
 
 echo "== deploy over MCP"
@@ -110,6 +110,13 @@ call container_logs "{\"slug\":\"$SLUG\",\"tail\":5}" | grep -q 'hello from mcp'
 call app_status "{\"slug\":\"$SLUG\"}" | grep -qi 'running\|Up ' && pass "app_status shows it running" || fail "app_status"
 call deploy '{"slug":"nope"}' >/dev/null
 [[ $(cat "$WORK/err") == true ]] && pass "unknown app is a tool error" || fail "unknown app not an error"
+
+echo "== cron over MCP"
+sqlite3 "$WORK/tatu.sqlite" "insert into cron_jobs (created_at, updated_at, title, path, schedule, timezone, enabled, app_id) select datetime(), datetime(), 'ping', '/', '0 3 * * *', 'UTC', 1, id from apps where slug = '$SLUG'"
+CRON=$(call list_cron_jobs "{\"slug\":\"$SLUG\"}" | jq -r '.[0].id')
+[[ $CRON =~ ^[0-9]+$ ]] && pass "list_cron_jobs has the job" || fail "list_cron_jobs"
+call run_cron_job "{\"id\":$CRON}" | jq -e '.trigger == "manual" and (.ms | type == "number")' >/dev/null \
+  && pass "run_cron_job returns the run" || fail "run_cron_job"
 
 echo "== rotate"
 OLD=$KEY

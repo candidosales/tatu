@@ -23,8 +23,11 @@ use std::sync::Arc;
 
 use crate::{
     data::{runtime, settings::Settings},
-    dtos::apps::{App, Deployment, Service},
-    models::{apps, deployments, users},
+    dtos::{
+        apps::{App, Deployment, Service},
+        cron::{CronJob, CronRun, RECENT},
+    },
+    models::{apps, cron_jobs, deployments, users},
 };
 
 /// Bytes of a deployment log returned: the end, where failures show.
@@ -44,6 +47,12 @@ struct Slug {
 #[derive(Deserialize, JsonSchema)]
 struct DeploymentId {
     /// Deployment id, from `deploy` or `app_status`.
+    id: i64,
+}
+
+#[derive(Deserialize, JsonSchema)]
+struct CronJobId {
+    /// Job id, from `list_cron_jobs`.
     id: i64,
 }
 
@@ -139,6 +148,45 @@ impl Tatu {
             .collect()
             .await;
         Ok(lines.join("\n"))
+    }
+
+    #[tool(description = "The app's cron jobs with their next and last runs.")]
+    async fn list_cron_jobs(&self, Parameters(Slug { slug }): Parameters<Slug>) -> Out {
+        let app = apps::Model::find_by_slug(&self.ctx.db, &slug)
+            .await
+            .map_err(|_| format!("no app named {slug}"))?;
+        let mut out = Vec::new();
+        for job in cron_jobs::Model::for_app(&self.ctx.db, app.id)
+            .await
+            .map_err(|e| e.to_string())?
+        {
+            let runs = job
+                .runs(&self.ctx.db, RECENT)
+                .await
+                .map_err(|e| e.to_string())?;
+            out.push(CronJob::new(job, runs));
+        }
+        json(&out)
+    }
+
+    #[tool(
+        description = "Run a cron job now. Returns the run, or a note if it takes over 30 s; it is saved either way."
+    )]
+    async fn run_cron_job(&self, Parameters(CronJobId { id }): Parameters<CronJobId>) -> Out {
+        let job = cron_jobs::Model::find_by_id(&self.ctx.db, id)
+            .await
+            .map_err(|_| format!("no cron job {id}"))?;
+        let db = self.ctx.db.clone();
+        // Spawned, so a slow app keeps running and its run is saved after the reply.
+        let run = tokio::spawn(async move { job.run(&db, cron_jobs::Trigger::Manual).await });
+        match tokio::time::timeout(std::time::Duration::from_secs(30), run).await {
+            Ok(done) => json(&CronRun::new(
+                done.map_err(|e| e.to_string())?
+                    .map_err(|e| e.to_string())?,
+                true,
+            )),
+            Err(_) => Ok("still running after 30 s; see list_cron_jobs for the result".into()),
+        }
     }
 }
 

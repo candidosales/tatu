@@ -2,6 +2,8 @@
 
 pub use super::alerts::Entity as Alerts;
 pub use super::apps::Entity as Apps;
+pub use super::cron_jobs::Entity as CronJobs;
+pub use super::cron_runs::Entity as CronRuns;
 pub use super::deployments::Entity as Deployments;
 pub use super::github::Entity as Github;
 pub use super::gitlab::Entity as Gitlab;

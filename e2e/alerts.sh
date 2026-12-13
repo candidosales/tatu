@@ -134,7 +134,7 @@ JAR="$WORK/cookies"
 [[ $(signin "$JAR" "localhost:$PORT" e2e@tatu.test "$PW") == 204 ]] && pass "signed in" || fail "sign in"
 api() { curl -s -b "$JAR" -c "$JAR" -X "$1" "localhost:$PORT$2" -H 'Content-Type: application/json' "${@:3}"; }
 api GET /api/alerts > "$ART/alerts-before.json"
-jq -e '.recipient == "dev@tatu.test" and .provider == "cloudflare" and .key_hint == "-key" and (.rules | length) == 7' "$ART/alerts-before.json" >/dev/null \
+jq -e '.recipient == "dev@tatu.test" and .provider == "cloudflare" and .key_hint == "-key" and (.rules | length) == 8' "$ART/alerts-before.json" >/dev/null \
   && pass "GET shows env settings" || fail "bad GET: $(cat "$ART/alerts-before.json")"
 grep -q e2e-key "$ART/alerts-before.json" && fail "API key leaked" || pass "API key not in response"
 jq -e '.slack_hint == "lack" and (.webhook_url | endswith("/hook")) and (has("webhook_secret") | not)' "$ART/alerts-before.json" >/dev/null \

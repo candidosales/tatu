@@ -27,7 +27,7 @@ pub struct Alerts {
 #[derive(Serialize, TS)]
 #[ts(export, export_to = "../frontend/src/bindings/")]
 pub struct Rule {
-    /// One of `cpu`, `memory`, `disk`, `services`, `apps`, `deploy`, `ports`.
+    /// One of `cpu`, `memory`, `disk`, `services`, `apps`, `deploy`, `ports`, `cron`.
     pub key: &'static str,
     pub on: bool,
     /// Current percent, for `cpu`, `memory` and `disk`.

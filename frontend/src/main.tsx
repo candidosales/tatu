@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import { AppPage, Deploys, Domain, Env, GitHub, Logs } from './pages/AppPage'
 import { Apps } from './pages/Apps'
+import { Cron } from './pages/Cron'
 import { DeleteApp } from './pages/DeleteApp'
 import { Login } from './pages/Login'
 import { Account } from './pages/Account'
@@ -49,6 +50,7 @@ const routeTree = root.addChildren([
       path: '/domain',
       component: Domain,
     }),
+    createRoute({ getParentRoute: () => app, path: '/cron', component: Cron }),
     createRoute({
       getParentRoute: () => app,
       path: '/github',

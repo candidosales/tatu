@@ -1,6 +1,7 @@
 pub mod alerts;
 pub mod apps;
 pub mod common;
+pub mod cron;
 pub mod github;
 pub mod gitlab;
 pub mod security;

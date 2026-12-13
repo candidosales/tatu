@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+
+- Cron jobs, in a new cron tab on each app. A job is a path, a five-field crontab and a timezone; Tatu calls `http://127.0.0.1:<app port><path>` when the crontab matches. Each job keeps its last 50 runs with HTTP status, duration and the first 2 KB of the response. Run now, toggle and delete from the row. A new `cron` alert rule fires while a job's latest run failed. MCP gains `list_cron_jobs` and `run_cron_job`.
+
 ## [0.8.0] - 2026-12-12
 
 ### Added
