@@ -64,7 +64,7 @@ The panel is not on the internet. It listens on `127.0.0.1` and you reach it thr
 | Two-step sign-in | SSH keys | ✓ required | optional | optional | not documented | optional |
 | Multiple servers | — | — | ✓ | ✓ | ✓ SSH, k3s, Swarm | Temps Cloud |
 | Preview deploys per pull request | — | — | ✓ | ✓ | ✓ | ✓ |
-| One-click services and databases | — | — | ✓ | ✓ | ✓ | ✓ |
+| Databases and services from a template (Postgres, Redis, MySQL…), no repo needed | install by hand | — | ✓ | ✓ | ✓ | ✓ |
 | Database backups | — | — | ✓ | ✓ | ✓ | Temps Cloud |
 | Teams and roles | — | — | ✓ | ✓ | ✓ | ✓ |
 | Error tracking, analytics, uptime | — | — | — | — | traffic analytics | ✓ |
