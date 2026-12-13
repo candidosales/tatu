@@ -3,7 +3,9 @@ title: Databases
 description: Postgres, MySQL, MariaDB, MongoDB and Redis from a template.
 ---
 
-"+ new database" creates Postgres 17, MySQL 8.4, MariaDB 11.4, MongoDB 8 or Redis 7, no repo needed. Tatu generates the password, keeps the data in a named volume and publishes the port on `127.0.0.1` only.
+On the apps screen, **new database** creates Postgres 17, MySQL 8.4, MariaDB 11.4, MongoDB 8 or Redis 7, no repo needed. Tatu generates the password, keeps the data in a named volume and publishes the port on `127.0.0.1` only.
+
+![The new database picker: Postgres, MySQL, MariaDB, MongoDB and Redis, a name and Create](../../../../docs/new-database.webp)
 
 The connection tab shows the URL, an SSH tunnel command and the lines an app adds to join the `tatu` network:
 

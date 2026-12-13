@@ -30,7 +30,7 @@ const description =
 	<body>
 		<section class="hero" style={`background-image:url(${hero.src})`}>
 			<header class="wrap nav">
-				<a href={`${base}/`} class="brand"><Image src={logo} alt="" width={32} height={32} />tatu</a>
+				<a href={`${base}/`} class="brand"><Image src={logo} alt="" width={32} height={32} densities={[1, 2, 3]} />tatu</a>
 				<nav>
 					<a href={`${base}/install/`}>Docs</a>
 					<a href="https://github.com/candidosales/tatu/blob/main/CHANGELOG.md">Changelog</a>
@@ -67,6 +67,7 @@ const description =
 			<a href={`${base}/databases/`}><b>Databases</b><span>Postgres, MySQL, MariaDB, MongoDB, Redis.</span></a>
 			<a href={`${base}/migrate-from-dokploy/`}><b>Moving from Dokploy</b><span>A step-by-step guide.</span></a>
 		</section>
+		<footer class="wrap credit">Made with <span aria-label="love">♥</span> by <a href="https://candidosales.me/">@candidosales</a></footer>
 
 		<script>
 			document.querySelector<HTMLButtonElement>('[data-copy]')!.onclick = async (e) => {
@@ -91,8 +92,9 @@ const description =
 	.hero { min-height: 620px; background: right bottom / cover no-repeat; }
 	.nav { height: 4rem; display: flex; align-items: center; }
 	.brand { display: flex; gap: 0.5rem; align-items: center; font-size: 1.5rem; }
-	.nav nav { margin-inline-start: auto; display: flex; gap: 1.5rem; font-size: 0.875rem; }
-	.nav nav a:not(:first-child) { color: var(--muted); }
+	.nav nav { margin-inline-start: auto; display: flex; gap: 1.5rem; font-size: 0.875rem; font-weight: 500; padding: 0.5rem 1.25rem; border-radius: 999px; background: rgb(244 239 230 / 0.78); backdrop-filter: blur(8px); box-shadow: 0 0 0 1px rgb(43 38 32 / 0.06); }
+	.nav nav a { color: var(--ink); }
+	.nav nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
 	.lead { padding-top: 5rem; }
 	.lead > * { max-width: 36rem; }
 	h1 { font-size: clamp(2.5rem, 6vw, 3.75rem); line-height: 1.02; margin: 0 0 1.25rem; }
@@ -106,7 +108,10 @@ const description =
 	.secondary { background: rgba(255, 255, 255, 0.8); box-shadow: 0 0 0 1px var(--line); }
 	.stats, .cards { display: grid; gap: 0.75rem; }
 	.stats { grid-template-columns: repeat(4, 1fr); margin-top: -1.5rem; margin-bottom: 3.5rem; position: relative; }
-	.cards { grid-template-columns: repeat(3, 1fr); padding-bottom: 4rem; }
+	.cards { grid-template-columns: repeat(3, 1fr); padding-bottom: 3rem; }
+	.credit { padding-bottom: 2.5rem; font-size: 0.875rem; color: var(--muted); }
+	.credit a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+	.credit span { color: #c25b45; }
 	.stats div, .cards a { background: #fff; border-radius: 1rem; box-shadow: 0 0 0 1px var(--line); padding: 1.25rem; display: flex; flex-direction: column; }
 	.stats b { font-size: 1.875rem; }
 	.cards b { font-weight: 600; }

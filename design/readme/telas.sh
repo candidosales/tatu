@@ -63,6 +63,14 @@ shot /apps/storefront/variables variables
 shot /apps/storefront/domain domain
 shot /server server
 shot /server/alerts alerts
+# The new-database picker under the apps list.
+agent-browser open "$URL/" >/dev/null; sleep 2
+agent-browser eval "[...document.querySelectorAll('button')].find(b => b.textContent.includes('new database')).click()" >/dev/null; sleep 1
+agent-browser fill 'input[placeholder=postgres-db]' orders-db >/dev/null; sleep 0.5
+agent-browser screenshot --full "$WORK/db.png" >/dev/null
+BOX=$(agent-browser eval "(g => { const a = g.getBoundingClientRect(), b = g.nextElementSibling.getBoundingClientRect(); return [a.left - 40, a.top + scrollY - 8, a.right + 40, b.bottom + scrollY + 16].map(v => Math.round(v * 2)).join(',') })([...document.querySelectorAll('button')].find(b => b.textContent.includes('new database')).parentElement)" | tr -d '"')
+python3 -c "from PIL import Image; Image.open('$WORK/db.png').crop(($BOX)).save('$WORK/db.png')"
+cwebp -quiet -q 85 "$WORK/db.png" -o "$DOCS/new-database.webp"
 # Cron with its first job open.
 agent-browser open "$URL/apps/storefront/cron" >/dev/null; sleep 2
 agent-browser click '[aria-expanded]' >/dev/null; sleep 1

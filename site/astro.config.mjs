@@ -12,6 +12,11 @@ export default defineConfig({
 			favicon: '/favicon.ico',
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/candidosales/tatu' }],
 			editLink: { baseUrl: 'https://github.com/candidosales/tatu/edit/main/site/' },
+			expressiveCode: {
+				themes: ['starlight-dark', 'rose-pine-dawn'],
+				styleOverrides: { borderRadius: '0.75rem', borderColor: 'var(--sl-color-gray-5)' },
+			},
+			components: { Footer: './src/components/Footer.astro' },
 			customCss: [
 				'@fontsource-variable/bricolage-grotesque',
 				'@fontsource-variable/geist',

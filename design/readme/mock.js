@@ -126,6 +126,7 @@
   const routes = [
     [/^\/api\/apps\/([^/]+)\/cron$/, () => cron],
     [/^\/api\/cron\/preview$/, () => ({ next: cron.jobs[0].next })],
+    [/^\/api\/templates$/, () => [['postgres', 'Postgres', '17'], ['mysql', 'MySQL', '8.4'], ['mariadb', 'MariaDB', '11.4'], ['mongodb', 'MongoDB', '8'], ['redis', 'Redis', '7']].map(([id, name, version]) => ({ id, name, version }))],
     [/^\/api\/apps$/, () => apps],
     [/^\/api\/apps\/([^/]+)\/services$/, (m) => services[m[1]] ?? [{ name: 'web', state: 'running', exit_code: null, port: 3000 }]],
     [/^\/api\/apps\/([^/]+)\/env$/, () => env],
