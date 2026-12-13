@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-13
+
 ### Added
 
 - Databases from a template: Postgres, MySQL, MariaDB, MongoDB and Redis. "+ new database" sits next to "+ new app". Tatu generates the password, keeps the data in a named volume, and publishes the port on 127.0.0.1 only. The connection tab shows the URL, an SSH tunnel command and the Compose lines an app adds to reach the database by name.
