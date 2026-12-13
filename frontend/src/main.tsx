@@ -19,8 +19,16 @@ import { NewApp } from './pages/NewApp'
 import { Server } from './pages/Server'
 import { Alerts } from './pages/Alerts'
 import { Terminal } from './pages/Terminal'
+import { Palette } from './ui/Palette'
 
-const root = createRootRoute({ component: Outlet })
+const root = createRootRoute({
+  component: () => (
+    <>
+      <Outlet />
+      <Palette />
+    </>
+  ),
+})
 const app = createRoute({
   getParentRoute: () => root,
   path: '/apps/$slug',
