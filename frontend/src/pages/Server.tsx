@@ -78,7 +78,7 @@ export function Server() {
                   <div className="px-5 py-3.5 flex items-center gap-3">
                     <button
                       onClick={() => toggle(it.key)}
-                      className="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer"
+                      className="flex-1 min-w-0 flex items-center gap-3 text-start cursor-pointer"
                     >
                       <Status level={it.level} />
                       <span className="font-medium">{it.title}</span>
@@ -159,7 +159,7 @@ function GitHubRow() {
       <GitHubLogo />
       <span className="font-medium">GitHub</span>
       <span className="text-xs text-muted">{state}</span>
-      <span className="ml-auto">
+      <span className="ms-auto">
         {gh.manage_url ? (
           <a href={gh.manage_url} target="_blank" rel="noreferrer" className="text-xs underline">
             {t.server.github.manage}
@@ -193,7 +193,7 @@ function GitLabRow() {
             ? `@${gl.username} · ${gl.base_url?.replace(/^https?:\/\//, '')}`
             : t.server.github.notConnected}
         </span>
-        <span className="ml-auto">
+        <span className="ms-auto">
           {gl.connected ? (
             <Button
               ghost
@@ -447,7 +447,7 @@ function Reboot({ s, onReboot }: { s: Security; onReboot: () => void }) {
             <Input
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
-              className="ml-auto !w-36 !py-2 font-mono"
+              className="ms-auto !w-36 !py-2 font-mono"
               autoComplete="off"
               autoFocus
             />
@@ -462,7 +462,7 @@ function Reboot({ s, onReboot }: { s: Security; onReboot: () => void }) {
         ) : (
           <>
             {s.reboot && <span className="text-run">{t.server.reboot.kernel}</span>}
-            <Button ghost className="ml-auto" onClick={() => setAsking(true)}>
+            <Button ghost className="ms-auto" onClick={() => setAsking(true)}>
               {t.server.reboot.rebootServer}
             </Button>
           </>
@@ -495,7 +495,7 @@ function Rebooting() {
     <section className="mt-8 rounded-2xl bg-white ring-2 ring-run px-6 py-5 flex items-center gap-3">
       <span className="size-2.5 rounded-full bg-run animate-pulse motion-reduce:animate-none" />
       {t.server.reboot.rebooting}
-      <span className="ml-auto font-mono text-xs text-muted">
+      <span className="ms-auto font-mono text-xs text-muted">
         {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
       </span>
     </section>
@@ -774,7 +774,7 @@ function Table({ cols, rows }: { cols: string[]; rows: ReactNode[][] }) {
       <thead className="text-muted">
         <tr>
           {cols.map((c, i) => (
-            <th key={i} className="text-left font-medium py-2 pr-4">
+            <th key={i} className="text-start font-medium py-2 pe-4">
               {c}
             </th>
           ))}
@@ -784,7 +784,7 @@ function Table({ cols, rows }: { cols: string[]; rows: ReactNode[][] }) {
         {rows.map((r, i) => (
           <tr key={i} className="border-t border-line">
             {r.map((c, j) => (
-              <td key={j} className={`py-2.5 pr-4 ${j === r.length - 1 ? 'text-right pr-0' : ''}`}>
+              <td key={j} className={`py-2.5 pe-4 ${j === r.length - 1 ? 'text-end pe-0' : ''}`}>
                 {c}
               </td>
             ))}
@@ -855,7 +855,7 @@ const Toggle = ({
     className={`w-9 h-5 rounded-full relative shrink-0 cursor-pointer disabled:opacity-50 ${on ? 'bg-ok' : 'bg-[#d8cdbb]'}`}
   >
     <span
-      className={`absolute top-0.5 size-4 rounded-full bg-white ${on ? 'right-0.5' : 'left-0.5'}`}
+      className={`absolute top-0.5 size-4 rounded-full bg-white ${on ? 'inset-e-0.5' : 'inset-s-0.5'}`}
     />
   </button>
 )

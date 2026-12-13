@@ -138,7 +138,7 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
 
   <img src="docs/sign-in-code.webp" width="360" alt="Six-digit code step of the sign-in">
 
-- English and Portuguese.
+- 10 languages: English, Arabic (right to left), Spanish, French, German, Portuguese, Japanese, Simplified Chinese, Turkish and Russian. Pick one from the top bar.
 
   <img src="docs/apps-pt.webp" width="640" alt="Apps screen in Portuguese">
 

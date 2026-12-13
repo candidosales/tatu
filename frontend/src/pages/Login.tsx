@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, HttpError, json } from '../api'
 import art from '../assets/login.webp'
 import { t } from '../i18n'
+import { LangMenu } from '../ui/LangMenu'
 import { Button, calm, Copy, Input } from '../ui/kit'
 
 /** After the password: a code from the app, or on first sign-in a QR code to add Tatu to it. */
@@ -86,7 +87,10 @@ export function Login() {
   )
 
   return (
-    <div className="min-h-screen grid md:grid-cols-2">
+    <div className="min-h-screen grid md:grid-cols-2 relative">
+      <div className="absolute top-6 inset-e-6 z-10">
+        <LangMenu />
+      </div>
       <div className="relative min-h-64 overflow-hidden flex items-end p-12">
         <img src={art} alt="" className="absolute inset-0 size-full object-cover object-top" />
         <h1 className="relative font-display tracking-tight text-7xl font-bold">tatu</h1>
@@ -136,7 +140,7 @@ export function Login() {
                 />
                 <div className="rounded-xl bg-white ring-1 ring-line p-3 space-y-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted mr-auto">{t.login.key}</span>
+                    <span className="text-xs text-muted me-auto">{t.login.key}</span>
                     <Copy text={step.secret} />
                   </div>
                   <p className="font-mono text-sm select-all">

@@ -94,3 +94,11 @@ body {
     transition-duration: 1ms !important;
   }
 }
+
+/* Code, logs and terminals read left to right in every language. */
+pre,
+code,
+.font-mono,
+.xterm {
+  direction: ltr;
+}

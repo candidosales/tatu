@@ -87,7 +87,7 @@ export function Cron() {
     <div>
       <div className="flex items-center mb-3">
         <span className="text-xs text-muted">{t.cron.count(data.jobs.length)}</span>
-        <Button className="ml-auto" ghost onClick={() => setOpen('new')}>
+        <Button className="ms-auto" ghost onClick={() => setOpen('new')}>
           {t.cron.add}
         </Button>
       </div>
@@ -116,7 +116,7 @@ export function Cron() {
               className="flex items-center gap-4 px-5 py-3.5 cursor-pointer hover:bg-sand/40"
             >
               <span
-                className={`text-muted w-3 transition-transform duration-200 ease-(--ease-out) ${open === j.id ? 'rotate-90' : ''}`}
+                className={`text-muted w-3 transition-transform duration-200 ease-(--ease-out) ${open === j.id ? 'rotate-90' : 'rtl:-scale-x-100'}`}
               >
                 ▸
               </span>
@@ -140,7 +140,7 @@ export function Cron() {
                   disabled={toggle.isPending}
                   onChange={() => toggle.mutate(j)}
                 />
-                <span className="w-9 h-5 rounded-full bg-line peer-checked:bg-ok peer-focus-visible:ring-2 ring-ink relative after:absolute after:top-0.5 after:left-0.5 peer-checked:after:left-4.5 after:size-4 after:rounded-full after:bg-white after:transition-all" />
+                <span className="w-9 h-5 rounded-full bg-line peer-checked:bg-ok peer-focus-visible:ring-2 ring-ink relative after:absolute after:top-0.5 after:inset-s-0.5 peer-checked:after:inset-s-4.5 after:size-4 after:rounded-full after:bg-white after:transition-all" />
               </label>
             </div>
             {open === j.id && (
@@ -249,9 +249,9 @@ function Form({
       <label className="block text-xs text-muted">
         {t.cron.path}
         <div className="mt-1 flex items-center rounded-xl bg-white ring-1 ring-line focus-within:ring-ink">
-          <span className="pl-4 font-mono text-xs text-muted">{target ?? t.cron.noPort}</span>
+          <span className="ps-4 font-mono text-xs text-muted">{target ?? t.cron.noPort}</span>
           <input
-            className="flex-1 bg-transparent px-1 py-3 pr-4 outline-none font-mono text-xs text-ink"
+            className="flex-1 bg-transparent px-1 py-3 pe-4 outline-none font-mono text-xs text-ink"
             placeholder="/…"
             value={form.path}
             onChange={(e) => edit({ path: e.target.value })}
@@ -336,7 +336,7 @@ function Form({
             <Button
               ghost
               type="button"
-              className={`mr-auto transition-[color,box-shadow,transform] duration-150 ease-(--ease-out) ${sure ? 'text-bad ring-bad' : ''}`}
+              className={`me-auto transition-[color,box-shadow,transform] duration-150 ease-(--ease-out) ${sure ? 'text-bad ring-bad' : ''}`}
               disabled={remove.isPending}
               onClick={() => (sure ? remove.mutate() : setSure(true))}
             >

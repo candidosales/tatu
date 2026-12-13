@@ -4,6 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-13
+
+### Added
+
+- The panel speaks 10 languages: English, Arabic, Spanish, French, German, Portuguese, Japanese, Simplified Chinese, Turkish and Russian. A language menu sits in the top bar and on the sign-in screen. The browser's language is the default.
+- Arabic renders right to left. Code, logs and terminals stay left to right.
+- Only the chosen language downloads.
+
+### Changed
+
+- The language picker moved from the account screen to the top bar.
+
 ## [0.9.0] - 2026-12-12
 
 ### Added

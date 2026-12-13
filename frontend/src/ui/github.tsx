@@ -142,7 +142,7 @@ export const Card = ({
         ) : (
           <span className="font-medium">{title}</span>
         )}
-        <span className="ml-auto">{aside}</span>
+        <span className="ms-auto">{aside}</span>
       </Step>
     </header>
     <div className="px-5 divide-y divide-line">{children}</div>
@@ -164,7 +164,7 @@ export function DeployKeyForm({ app }: { app: App }) {
           <button
             type="button"
             onClick={() => newKey.mutate()}
-            className="ml-auto text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
+            className="ms-auto text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
           >
             {t.github.generateKey}
           </button>
@@ -255,7 +255,7 @@ export function WebhookForm({ app, secret: given }: { app: App; secret?: string 
               onSuccess: (b) => (setSecret(b.webhook_secret), setShown(true)),
             })
           }
-          className="ml-auto text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
+          className="ms-auto text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
         >
           {t.github.rotateSecret}
         </button>

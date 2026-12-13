@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# End-to-end: the panel speaks English and Portuguese. A headless browser signs
-# in, switches the language on /account, visits every screen and fails if one
-# Portuguese word shows in English (or the reverse). A duplicate app name checks
+# End-to-end: the panel speaks 10 languages. A headless browser signs in,
+# switches the language from the top-bar menu, visits every screen and fails if
+# an English word leaks into another language (or Portuguese into English).
+# Arabic must render right to left. A duplicate app name checks
 # that backend error codes reach the screen translated.
 # Needs agent-browser. Writes e2e/artifacts/i18n-<timestamp>/{run.log,<lang>-<page>.png}.
 set -euo pipefail
@@ -41,9 +42,19 @@ for _ in $(seq 60); do curl -sf "$URL/_ping" >/dev/null && break; sleep 0.5; don
 
 PAGES=(/ /account /new /new?git=gitlab /server /apps/demo /apps/demo/logs /apps/demo/terminal
   /apps/demo/variables /apps/demo/domain /apps/demo/github /apps/demo/delete)
-# Words only one language uses. The language picker names both languages, so it is cut first.
+# Words only one language uses.
 PT_WORDS='[ãõçáéíóúê]|\b(nenhum|apagar|salvar|servidor|sair|conta|idioma|novo|variáveis|domínio|trocar|chave|aguardando|deixe)\b'
 EN_WORDS='\b(sign out|server|account|language|delete|save|variables|domain|replace|waiting|leave)\b'
+
+switch() { # lang: pick it from the top-bar menu
+  agent-browser open "$URL/" >/dev/null
+  sleep 1
+  agent-browser click '[popovertarget=lang-menu]' >/dev/null
+  sleep 0.5
+  agent-browser screenshot "$ART/menu-before-$1.png" >/dev/null
+  agent-browser click "#lang-menu button[lang=$1]" >/dev/null
+  sleep 1.5
+}
 
 tour() { # lang, words that must not appear
   for page in "${PAGES[@]}"; do
@@ -51,7 +62,7 @@ tour() { # lang, words that must not appear
     sleep 1.5
     name=$(tr '/?=' '___' <<<"${page#/}"); name=${name:-apps}
     agent-browser screenshot "$ART/$1-$name.png" >/dev/null
-    text=$(agent-browser get text body | sed 's/português//; s/English//')
+    text=$(agent-browser get text body)
     hit=$(grep -oiE "$2" <<<"$text" | sort -u | tr '\n' ' ' || true)
     [[ -z "$hit" ]] && pass "$1 $page" || fail "$1 $page shows: $hit"
   done
@@ -74,30 +85,35 @@ done
 . "$ROOT/e2e/signin.sh"
 browser_signin "$URL" e2e@tatu.test i18n-pass-123
 
-echo "== english"
-agent-browser open "$URL/account" >/dev/null
-agent-browser find text English click >/dev/null
-sleep 1.5
-[[ $(agent-browser eval 'document.documentElement.lang') == *en-US* ]] && pass "html lang en-US" || fail "html lang not en-US"
-tour en "$PT_WORDS"
+msg() { # lang, key: a string from the locale file
+  grep -m1 -E "^ +$2: '" "$ROOT/frontend/src/locales/$1.ts" | cut -d"'" -f2
+}
 
-agent-browser open "$URL/new" >/dev/null
-sleep 1
-agent-browser find text 'use another git' click >/dev/null
-agent-browser fill 'input[name=slug]' demo >/dev/null
-agent-browser fill 'input[name=repo_url]' https://github.com/octocat/Hello-World.git >/dev/null
-agent-browser press Enter >/dev/null
-sleep 1
-agent-browser screenshot "$ART/en-error.png" >/dev/null
-agent-browser get text body | grep -q 'There is already an app named: demo' \
-  && pass "en backend error translated" || fail "en backend error not translated"
+for l in en ar es fr de pt ja zh tr ru; do
+  echo "== $l"
+  switch "$l"
+  locale=$(msg "$l" locale)
+  [[ $(agent-browser eval 'document.documentElement.lang') == *"$locale"* ]] && pass "$l html lang $locale" || fail "$l html lang not $locale"
+  want=ltr; [[ $l == ar ]] && want=rtl
+  [[ $(agent-browser eval 'document.documentElement.dir') == *$want* ]] && pass "$l dir $want" || fail "$l dir not $want"
+  case $l in
+    en) tour en "$PT_WORDS" ;;
+    pt) tour pt "$EN_WORDS" ;;
+    # Narrower list: "server", "domain" and "variables" are also German, French or Spanish.
+    *) tour "$l" '\b(sign out|account|language|delete|save|replace|waiting|leave|new app)\b' ;;
+  esac
 
-echo "== português"
-agent-browser open "$URL/account" >/dev/null
-agent-browser find text português click >/dev/null
-sleep 1.5
-[[ $(agent-browser eval 'document.documentElement.lang') == *pt-BR* ]] && pass "html lang pt-BR" || fail "html lang not pt-BR"
-tour pt "$EN_WORDS"
+  agent-browser open "$URL/new" >/dev/null
+  sleep 1
+  agent-browser find text "$(msg "$l" otherGit)" click >/dev/null
+  agent-browser fill 'input[name=slug]' demo >/dev/null
+  agent-browser fill 'input[name=repo_url]' https://github.com/octocat/Hello-World.git >/dev/null
+  agent-browser press Enter >/dev/null
+  sleep 1
+  agent-browser screenshot "$ART/$l-error.png" >/dev/null
+  agent-browser get text body | grep -qF "$(msg "$l" app_exists): demo" \
+    && pass "$l backend error translated" || fail "$l backend error not translated"
+done
 
 echo "screenshots: $ART"
 echo "ALL PASSED"

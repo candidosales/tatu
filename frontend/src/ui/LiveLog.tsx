@@ -316,7 +316,7 @@ export function LiveLog({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={t.log.filter}
-            className={`ml-auto w-56 rounded-full px-4 py-1.5 outline-none ${full ? 'bg-white/10 text-sand ring-1 ring-white/15 focus:ring-sand' : 'bg-white ring-1 ring-line focus:ring-ink'}`}
+            className={`ms-auto w-56 rounded-full px-4 py-1.5 outline-none ${full ? 'bg-white/10 text-sand ring-1 ring-white/15 focus:ring-sand' : 'bg-white ring-1 ring-line focus:ring-ink'}`}
           />
           <button
             onClick={full ? shrink : expand}
@@ -330,7 +330,7 @@ export function LiveLog({
       )}
       <div className={`relative ${full ? 'flex-1 min-h-0 flex flex-col' : ''}`}>
         {copied && (
-          <span className="absolute z-10 top-3 right-4 px-3 py-1 rounded-full bg-sand text-ink text-xs">
+          <span className="absolute z-10 top-3 inset-e-4 px-3 py-1 rounded-full bg-sand text-ink text-xs">
             {t.kit.copied}
           </span>
         )}

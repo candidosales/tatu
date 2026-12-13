@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { ago, api, deploy, fetchApps, isActive, type App, type Check } from '../api'
 import { t } from '../i18n'
+import { LangMenu } from '../ui/LangMenu'
 import { LiveLog } from '../ui/LiveLog'
 import { FirstApp } from './NewApp'
 import { Button, Copy, Dot, Square } from '../ui/kit'
@@ -24,15 +25,18 @@ export function Apps() {
     <div className="max-w-3xl mx-auto py-10 px-6">
       <header className="flex items-baseline mb-8">
         <h1 className="font-display tracking-tight text-3xl font-bold">tatu</h1>
-        <Link to="/server" className="ml-auto text-muted text-xs hover:text-ink">
+        <Link to="/server" className="ms-auto text-muted text-xs hover:text-ink">
           {t.nav.server}
         </Link>
-        <Link to="/account" className="ml-4 text-muted text-xs hover:text-ink">
+        <Link to="/account" className="ms-4 text-muted text-xs hover:text-ink">
           {t.nav.account}
         </Link>
-        <button onClick={signOut} className="ml-4 text-muted text-xs cursor-pointer hover:text-ink">
+        <button onClick={signOut} className="ms-4 text-muted text-xs cursor-pointer hover:text-ink">
           {t.nav.signOut}
         </button>
+        <span className="ms-4">
+          <LangMenu />
+        </span>
       </header>
       <Server />
       {apps?.length === 0 ? (
@@ -97,11 +101,11 @@ function AppCard({ app }: { app: App }) {
         </Link>
         <Button
           ghost={!active}
-          className="ml-auto"
+          className="ms-auto"
           disabled={active || run.isPending}
           onClick={() => run.mutate()}
         >
-          Deploy
+          {t.app.deploy}
         </Button>
       </div>
       <div
@@ -149,7 +153,7 @@ function Server() {
         <span className="font-medium">{t.apps.warnings(n)}</span>
         <Button
           ghost
-          className="ml-auto !py-1.5 text-xs"
+          className="ms-auto !py-1.5 text-xs"
           disabled={isFetching}
           onClick={() => refetch()}
         >
@@ -177,7 +181,7 @@ function Server() {
         {!all && n > 3 && (
           <li>
             <button
-              className="w-full px-5 py-3 text-left text-sm text-muted hover:text-ink"
+              className="w-full px-5 py-3 text-start text-sm text-muted hover:text-ink"
               onClick={() => setAll(true)}
             >
               {t.apps.more(n - 3)}

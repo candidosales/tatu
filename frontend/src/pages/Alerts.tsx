@@ -131,7 +131,7 @@ function Channel({ a }: { a: View }) {
           on={on[k]}
           label={label}
           onClick={() => setOn({ ...on, [k]: !on[k] })}
-          className="ml-auto"
+          className="ms-auto"
         />
       </div>
       {on[k] && <div className="mt-3 space-y-4">{body}</div>}
@@ -160,7 +160,7 @@ function Channel({ a }: { a: View }) {
                   role="radio"
                   aria-checked={f.provider === p}
                   onClick={() => setF({ ...f, provider: p })}
-                  className={`flex items-center gap-2 rounded-xl p-3 text-left font-medium cursor-pointer ${f.provider === p ? 'ring-2 ring-ink' : 'ring-1 ring-line text-muted'}`}
+                  className={`flex items-center gap-2 rounded-xl p-3 text-start font-medium cursor-pointer ${f.provider === p ? 'ring-2 ring-ink' : 'ring-1 ring-line text-muted'}`}
                 >
                   {p === 'resend' ? <Resend /> : <Cloudflare />}
                   {p === 'resend' ? 'Resend' : 'Cloudflare'}
@@ -275,7 +275,7 @@ function Channel({ a }: { a: View }) {
           >
             {sent ? t.alerts.sent : t.alerts.test}
           </Button>
-          <Button className={`${small} ml-auto`} disabled={save.isPending}>
+          <Button className={`${small} ms-auto`} disabled={save.isPending}>
             {t.alerts.save}
           </Button>
         </div>
@@ -400,7 +400,7 @@ function RuleRow({
         on={r.on}
         label={t.alerts.rules[r.key]}
         onClick={() => onSave({ off: r.on ? [...off, r.key] : off.filter((k) => k !== r.key) })}
-        className="ml-auto"
+        className="ms-auto"
       />
     </div>
   )
@@ -421,7 +421,7 @@ export function AlertsRow() {
       <span className="text-xs text-muted truncate">
         {to ? `${to}${firing ? ` · ${t.alerts.firing(firing)}` : ''}` : t.alerts.off}
       </span>
-      <span className="ml-auto text-muted">▸</span>
+      <span className="ms-auto text-muted rtl:-scale-x-100">▸</span>
     </Link>
   )
 }

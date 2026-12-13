@@ -83,7 +83,7 @@ export function Square({ d, fresh }: { d: Deployment; fresh?: boolean }) {
       <span
         className={`block size-3 rounded-sm transition-colors duration-300 ${fresh ? 'animate-land' : ''} ${color} group-hover:ring-2 group-focus:ring-2 ring-ink/30 ring-offset-1`}
       />
-      <span className="opacity-0 translate-y-1 scale-97 pointer-events-none origin-[12px_100%] transition-[opacity,translate,scale] duration-125 ease-(--ease-out) group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 group-focus:opacity-100 group-focus:translate-y-0 group-focus:scale-100 absolute bottom-full -left-2 mb-2 z-10 whitespace-nowrap rounded-lg bg-term text-term-text px-2.5 py-1.5 after:absolute after:top-full after:left-3 after:border-4 after:border-transparent after:border-t-term">
+      <span className="opacity-0 translate-y-1 scale-97 pointer-events-none origin-[12px_100%] transition-[opacity,translate,scale] duration-125 ease-(--ease-out) group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 group-focus:opacity-100 group-focus:translate-y-0 group-focus:scale-100 absolute bottom-full -inset-s-2 mb-2 z-10 whitespace-nowrap rounded-lg bg-term text-term-text px-2.5 py-1.5 after:absolute after:top-full after:inset-s-3 after:border-4 after:border-transparent after:border-t-term">
         <b className={active ? 'text-run' : failed ? 'text-[#e08a75]' : 'text-[#9fc38f]'}>
           #{d.id} {active ? t.apps.deploying : failed ? t.apps.failed : t.apps.live}
         </b>

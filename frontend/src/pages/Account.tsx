@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { api } from '../api'
-import { lang, setLang, t, type Lang } from '../i18n'
+import { t } from '../i18n'
 import { Copy } from '../ui/kit'
 
 type Session = { email: string; api_key: string }
@@ -21,11 +21,6 @@ const config = (key: string) =>
     null,
     2,
   )
-
-const LANGS: [Lang, string][] = [
-  ['pt', 'português'],
-  ['en', 'English'],
-]
 
 export function Account() {
   const queryClient = useQueryClient()
@@ -67,28 +62,12 @@ export function Account() {
             <pre className="rounded-xl bg-[#1f1b16] text-[#d9cfbf] font-mono text-xs p-4 overflow-x-auto">
               {config(masked)}
             </pre>
-            <div className="absolute top-2 right-2 bg-sand rounded-full">
+            <div className="absolute top-2 inset-e-2 bg-sand rounded-full">
               <Copy text={config(data.api_key)} />
             </div>
           </div>
         </section>
       )}
-      <section className="mt-4 rounded-2xl bg-white ring-1 ring-line p-6 flex items-center">
-        <h2 className="font-medium mr-auto">{t.account.language}</h2>
-        <div className="inline-flex rounded-full ring-1 ring-[#d8cdbb] p-0.5 text-xs">
-          {LANGS.map(([code, name]) => (
-            <button
-              key={code}
-              type="button"
-              lang={code}
-              onClick={() => code !== lang && setLang(code)}
-              className={`px-3 py-1 rounded-full cursor-pointer ${code === lang ? 'bg-ink text-sand' : 'hover:bg-sand'}`}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      </section>
     </div>
   )
 }

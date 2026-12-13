@@ -105,11 +105,11 @@ export function AppPage() {
           {[app?.domain, app?.branch].filter(Boolean).join(' · ')}
         </span>
         <Button
-          className="ml-auto"
+          className="ms-auto"
           disabled={!!active || run.isPending}
           onClick={() => run.mutate()}
         >
-          Deploy
+          {t.app.deploy}
         </Button>
       </div>
       <Services />
@@ -161,7 +161,7 @@ export function AppPage() {
         <Link
           to="/apps/$slug/delete"
           params={{ slug }}
-          className="ml-auto text-xs text-bad underline underline-offset-4"
+          className="ms-auto text-xs text-bad underline underline-offset-4"
         >
           {t.app.deleteApp}
         </Link>
@@ -185,13 +185,13 @@ export function Deploys() {
           <li key={d.id}>
             <button
               onClick={() => setPicked(d.id)}
-              className={`w-full px-5 py-3 flex items-center gap-3 text-left cursor-pointer hover:bg-white ${d.id === shown ? 'bg-white' : ''}`}
+              className={`w-full px-5 py-3 flex items-center gap-3 text-start cursor-pointer hover:bg-white ${d.id === shown ? 'bg-white' : ''}`}
             >
               <Dot status={d.status} />
               <span className="font-medium">#{d.id}</span>
               <span className="text-muted">{d.trigger}</span>
               <span className="font-mono text-xs text-muted">{d.commit?.slice(0, 7)}</span>
-              <span className="ml-auto text-xs text-muted">{ago(d.created_at)}</span>
+              <span className="ms-auto text-xs text-muted">{ago(d.created_at)}</span>
             </button>
           </li>
         ))}
@@ -232,7 +232,7 @@ export function Env() {
     <div>
       <div className="flex items-center gap-3 mb-3">
         <span className="text-xs text-muted">{t.app.envCount(lines.length)}</span>
-        <span className="ml-auto">
+        <span className="ms-auto">
           <Eye open={shown} onClick={() => setShown(!shown)} />
         </span>
       </div>
@@ -250,7 +250,7 @@ export function Env() {
         <button
           type="button"
           onClick={() => setShown(true)}
-          className="w-full min-h-40 text-left font-mono text-xs leading-7 p-4 rounded-xl bg-term text-term-text cursor-pointer"
+          className="w-full min-h-40 text-start font-mono text-xs leading-7 p-4 rounded-xl bg-term text-term-text cursor-pointer"
         >
           {lines.length ? (
             lines.map((l, i) => {
@@ -269,7 +269,7 @@ export function Env() {
       {save.error && <p className="text-bad text-xs mt-2">{String(save.error.message)}</p>}
       <div className="mt-4 flex gap-2 justify-end items-center">
         {save.isSuccess && draft === undefined && (
-          <span className="text-xs text-ok mr-2">{t.kit.saved}</span>
+          <span className="text-xs text-ok me-2">{t.kit.saved}</span>
         )}
         <Button
           ghost
@@ -360,7 +360,7 @@ export function Domain() {
           checked={form.https}
           onChange={(e) => edit({ https: e.target.checked })}
         />
-        <span className="w-9 h-5 rounded-full bg-line peer-checked:bg-ok peer-focus-visible:ring-2 ring-ink relative after:absolute after:top-0.5 after:left-0.5 peer-checked:after:left-4.5 after:size-4 after:rounded-full after:bg-white after:transition-all" />
+        <span className="w-9 h-5 rounded-full bg-line peer-checked:bg-ok peer-focus-visible:ring-2 ring-ink relative after:absolute after:top-0.5 after:inset-s-0.5 peer-checked:after:inset-s-4.5 after:size-4 after:rounded-full after:bg-white after:transition-all" />
         {t.app.autoHttps}
       </label>
       {domain && form.port && (
@@ -372,7 +372,7 @@ export function Domain() {
         <p className="mt-3 text-bad text-xs font-mono whitespace-pre-wrap">{save.error.message}</p>
       )}
       <div className="mt-6 flex gap-2 justify-end items-center">
-        {save.isSuccess && !draft && <span className="text-xs text-ok mr-2">{t.kit.saved}</span>}
+        {save.isSuccess && !draft && <span className="text-xs text-ok me-2">{t.kit.saved}</span>}
         {app.domain && (
           <Button
             ghost

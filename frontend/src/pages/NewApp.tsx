@@ -64,7 +64,7 @@ export function FirstApp() {
         <img
           src={hi}
           alt=""
-          className={`absolute -top-2 left-1/2 -translate-x-1/2 pointer-events-none origin-[50%_90%] animate-hello ${choice ? 'w-52' : 'w-80'}`}
+          className={`absolute -top-2 inset-x-0 mx-auto pointer-events-none origin-[50%_90%] animate-hello ${choice ? 'w-52' : 'w-80'}`}
         />
         <div className="relative">
           {!choice ? (
@@ -228,12 +228,12 @@ function Picker({ forge }: { forge: Forge }) {
                 <button
                   type="button"
                   onClick={() => pick(r)}
-                  className="w-full px-5 py-3 flex items-center gap-3 text-left cursor-pointer hover:bg-sand"
+                  className="w-full px-5 py-3 flex items-center gap-3 text-start cursor-pointer hover:bg-sand"
                 >
                   <span className="font-mono text-sm">{r.full_name}</span>
                   {r.private && <span className="text-xs text-muted">{t.newApp.private}</span>}
                   {r.pushed_at && (
-                    <span className="ml-auto text-xs text-muted">{ago(r.pushed_at)}</span>
+                    <span className="ms-auto text-xs text-muted">{ago(r.pushed_at)}</span>
                   )}
                 </button>
               </li>
@@ -250,7 +250,7 @@ function Picker({ forge }: { forge: Forge }) {
             <button
               type="button"
               onClick={() => setRepo(undefined)}
-              className="ml-auto text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
+              className="ms-auto text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
             >
               {t.newApp.change}
             </button>

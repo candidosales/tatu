@@ -34,7 +34,7 @@ export function DeleteApp() {
   return (
     <div className="max-w-3xl mx-auto py-10 px-6">
       <Link to="/apps/$slug" params={{ slug }} className="text-xs text-muted hover:text-ink">
-        ← {slug}
+        <span className="inline-block rtl:-scale-x-100">←</span> {slug}
       </Link>
       <h1 className="font-display tracking-tight text-3xl font-bold mt-3 mb-6">
         {t.remove.title(slug)}
@@ -68,7 +68,7 @@ export function DeleteApp() {
                     href={`${repo}/settings/hooks`}
                     target="_blank"
                     rel="noreferrer"
-                    className="ml-auto text-xs underline"
+                    className="ms-auto text-xs underline"
                   >
                     {t.remove.open}
                   </a>

@@ -17,8 +17,16 @@ export default defineConfig(({ mode }) => {
     fmt: { singleQuote: true, semi: false, ignorePatterns: ['src/bindings/**'] },
     lint: {
       ignorePatterns: ['src/bindings/**', 'dist/**'],
-      jsPlugins: [{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' }],
-      rules: { 'vite-plus/prefer-vite-plus-imports': 'error' },
+      jsPlugins: [
+        { name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' },
+        'oxlint-tailwindcss',
+      ],
+      settings: { tailwindcss: { entryPoint: 'src/index.css' } },
+      // Start/end classes instead of left/right, so Arabic mirrors with `dir="rtl"`.
+      rules: {
+        'vite-plus/prefer-vite-plus-imports': 'error',
+        'tailwindcss/enforce-logical': ['error', { direction: 'inline' }],
+      },
       options: { typeAware: true, typeCheck: true },
     },
     plugins: lazyPlugins(() => [react(), tailwindcss()]),
