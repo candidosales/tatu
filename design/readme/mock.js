@@ -107,7 +107,25 @@
   }
   const env = 'DATABASE_URL=postgres://storefront@db/storefront\nREDIS_URL=redis://cache:6379\nPIX_KEY=\nSTRIPE_SECRET=sk_live_51N…\nNODE_ENV=production\n'
 
+  // Next runs at 03:00 UTC from tomorrow, so the dates never look stale.
+  const at3 = (d) => { const x = new Date(now); x.setUTCDate(x.getUTCDate() + d); x.setUTCHours(3, 0, 0, 0); return x.toISOString() }
+  const run = (id, status, ms, mins, body = null, trigger = 'schedule') => ({ id, status, ok: status < 400, ms, body, trigger, created_at: ago(mins) })
+  const cron = {
+    target: '127.0.0.1:3000',
+    jobs: [
+      { id: 1, title: 'Nightly sales report', path: '/cron/report', schedule: '0 3 * * *', timezone: 'UTC', enabled: true,
+        next: [at3(1), at3(2), at3(3)],
+        runs: [run(42, 200, 182, 60 * 9, '{"orders":318,"sent":"finance@acme.dev"}'), run(41, 500, 2041, 60 * 33), run(40, 200, 176, 60 * 57)] },
+      { id: 2, title: 'Expire abandoned carts', path: '/cron/carts', schedule: '*/15 * * * *', timezone: 'UTC', enabled: true,
+        next: [at3(1), at3(1), at3(1)], runs: [run(90, 200, 41, 6)] },
+      { id: 3, title: 'Rebuild sitemap', path: '/cron/sitemap', schedule: '0 4 * * 1', timezone: 'UTC', enabled: false,
+        next: [at3(7), at3(14), at3(21)], runs: [] },
+    ],
+  }
+
   const routes = [
+    [/^\/api\/apps\/([^/]+)\/cron$/, () => cron],
+    [/^\/api\/cron\/preview$/, () => ({ next: cron.jobs[0].next })],
     [/^\/api\/apps$/, () => apps],
     [/^\/api\/apps\/([^/]+)\/services$/, (m) => services[m[1]] ?? [{ name: 'web', state: 'running', exit_code: null, port: 3000 }]],
     [/^\/api\/apps\/([^/]+)\/env$/, () => env],
