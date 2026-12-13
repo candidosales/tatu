@@ -134,6 +134,10 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
   <img src="docs/alert-mail.webp" width="49%" alt="Alert mail saying storefront is down, with its last log lines">
   </p>
 
+- **Command palette** with ⌘K (Ctrl+K): find an app, → for its actions (deploy, logs, terminal, variables, domain, run a cron job, copy URL), ⌫ to go back. On an app page it opens inside that app. ⇧⌘D deploys and ⇧⌘L opens logs.
+
+  <img src="docs/palette.webp" width="640" alt="Command palette open on the demo app, listing its actions with shortcuts">
+
 - **Mandatory two-step sign-in** (TOTP).
 
   <img src="docs/sign-in-code.webp" width="360" alt="Six-digit code step of the sign-in">
