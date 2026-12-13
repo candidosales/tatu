@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-13
+
+### Fixed
+
+- On a database, the command palette offers Connection instead of domain and cron.
+
 ## [0.11.0] - 2026-12-13
 
 ### Added
