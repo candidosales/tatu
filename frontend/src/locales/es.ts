@@ -355,6 +355,7 @@ const es: Messages = {
     terminal: 'Terminal',
     env: 'Variables',
     domain: 'Dominio',
+    connection: 'Conexión',
     runCron: 'Ejecutar cron',
     copyUrl: 'Copiar URL',
     newApp: 'Nueva app',

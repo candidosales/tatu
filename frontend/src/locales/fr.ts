@@ -362,6 +362,7 @@ const fr: Messages = {
     terminal: 'Terminal',
     env: 'Variables',
     domain: 'Domaine',
+    connection: 'Connexion',
     runCron: 'Lancer le cron',
     copyUrl: 'Copier l’URL',
     newApp: 'Nouvelle app',

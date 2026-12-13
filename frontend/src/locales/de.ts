@@ -354,6 +354,7 @@ const de: Messages = {
     terminal: 'Terminal',
     env: 'Variablen',
     domain: 'Domain',
+    connection: 'Verbindung',
     runCron: 'Cron ausführen',
     copyUrl: 'URL kopieren',
     newApp: 'Neue App',

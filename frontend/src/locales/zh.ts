@@ -348,6 +348,7 @@ const zh: Messages = {
     terminal: '终端',
     env: '变量',
     domain: '域名',
+    connection: '连接',
     runCron: '运行 cron',
     copyUrl: '复制 URL',
     newApp: '新应用',

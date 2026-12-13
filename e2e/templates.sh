@@ -105,6 +105,13 @@ agent-browser get text body | grep -q '••••••••@e2e-pg' && pass 
 agent-browser get text body | grep -q "127.0.0.1:$TUNNEL" && pass "tunnel command shown" || fail "no tunnel command"
 agent-browser screenshot "$ART.png" >/dev/null
 
+echo "== palette on a database"
+agent-browser press Control+k >/dev/null
+sleep 0.4
+P=$(agent-browser get text dialog)
+grep -q Connection <<<"$P" && ! grep -q Domain <<<"$P" && pass "palette offers connection, not domain" || fail "palette: $P"
+agent-browser press Escape >/dev/null
+
 echo "== tunnel port: 127.0.0.1 only"
 nc -z 127.0.0.1 "$TUNNEL" && pass "127.0.0.1:$TUNNEL listens" || fail "tunnel port closed"
 BOUND=$(docker compose -p e2e-pg port db 5432)

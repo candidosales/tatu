@@ -200,8 +200,18 @@ export function Palette() {
             keys: verbs[verb][2],
             run: () => verbs[verb][1](slug),
           })),
-          { id: 'domain', label: `${p.domain}…`, page: { k: 'domain', slug } as const },
-          { id: 'cron', label: `${p.runCron}…`, page: { k: 'cron', slug } as const },
+          ...(a.database
+            ? [
+                {
+                  id: 'connection',
+                  label: p.connection,
+                  run: () => go({ to: '/apps/$slug/connection', params: { slug } }),
+                },
+              ]
+            : [
+                { id: 'domain', label: `${p.domain}…`, page: { k: 'domain', slug } as const },
+                { id: 'cron', label: `${p.runCron}…`, page: { k: 'cron', slug } as const },
+              ]),
           ...(a.domain
             ? [
                 {

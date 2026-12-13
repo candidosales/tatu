@@ -357,6 +357,7 @@ const ru: Messages = {
     terminal: 'Терминал',
     env: 'Переменные',
     domain: 'Домен',
+    connection: 'Подключение',
     runCron: 'Запустить cron',
     copyUrl: 'Копировать URL',
     newApp: 'Новое приложение',

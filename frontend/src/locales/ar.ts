@@ -356,6 +356,7 @@ const ar: Messages = {
     terminal: 'الطرفية',
     env: 'المتغيرات',
     domain: 'النطاق',
+    connection: 'الاتصال',
     runCron: 'شغّل cron',
     copyUrl: 'انسخ الرابط',
     newApp: 'تطبيق جديد',

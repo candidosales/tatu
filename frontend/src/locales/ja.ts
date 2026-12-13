@@ -349,6 +349,7 @@ const ja: Messages = {
     terminal: 'ターミナル',
     env: '変数',
     domain: 'ドメイン',
+    connection: '接続',
     runCron: 'cron を実行',
     copyUrl: 'URL をコピー',
     newApp: '新しいアプリ',

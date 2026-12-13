@@ -351,6 +351,7 @@ const tr: Messages = {
     terminal: 'Terminal',
     env: 'Değişkenler',
     domain: 'Alan adı',
+    connection: 'Bağlantı',
     runCron: 'Cron çalıştır',
     copyUrl: 'URL’yi kopyala',
     newApp: 'Yeni uygulama',

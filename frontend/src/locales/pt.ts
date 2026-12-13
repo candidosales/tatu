@@ -355,6 +355,7 @@ const pt = {
     terminal: 'Terminal',
     env: 'Variáveis',
     domain: 'Domínio',
+    connection: 'Conexão',
     runCron: 'Rodar cron',
     copyUrl: 'Copiar URL',
     newApp: 'Novo app',
