@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://github.com/candidosales/tatu/releases/latest"><img src="https://img.shields.io/badge/release-v0.7.1-6b9a5b" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/rust-loco-b7410e" alt="Rust + Loco">
+  <img src="https://img.shields.io/badge/license-MIT-6b9a5b" alt="MIT license">
   <img src="https://img.shields.io/badge/RAM-54%20MB-2b2620" alt="54 MB of RAM">
 </p>
 
@@ -272,4 +273,4 @@ End-to-end suites in `e2e/` run against real Docker and Caddy and leave logs and
 
 One server, one user. No backups, cron jobs, metrics, teams or multi-server clusters. Tatu deploys Compose apps and keeps the server tidy; everything else stays in your Compose files.
 
-Built with [Loco](https://loco.rs), React, TanStack Router, Tailwind and Caddy.
+Built with [Loco](https://loco.rs), React, TanStack Router, Tailwind and Caddy. MIT licensed, see [LICENSE](LICENSE).
