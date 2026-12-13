@@ -23,6 +23,9 @@ jobs:
       - uses: withastro/action@v6
         with:
           path: site
+          # The content cache keeps rendered markdown, including the code-block
+          # stylesheet link, across theme changes; a build takes seconds anyway.
+          cache: false
 
   deploy:
     needs: build

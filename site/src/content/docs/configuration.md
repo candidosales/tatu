@@ -60,7 +60,7 @@ The webhook receives a `POST` with this JSON body:
 `event` is `down`, `resolved`, `deploy_failed` or `test`. An alert and its `resolved` share `key`. `X-Tatu-Signature: sha256=<hex>` is the HMAC-SHA256 of the raw body with the secret; compare it before trusting the body:
 
 ```sh
-printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$TATU_WEBHOOK_SECRET" | sed 's/^.* /sha256=/'
+printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$SECRET" | sed 's/^.* /sha256=/'
 ```
 
 Saving a webhook URL in the panel makes a new secret and shows it once.
