@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://github.com/candidosales/tatu/releases/latest"><img src="https://img.shields.io/badge/release-v0.7.1-6b9a5b" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/rust-loco-b7410e" alt="Rust + Loco">
+  <img src="https://img.shields.io/badge/license-MIT-6b9a5b" alt="MIT license">
   <img src="https://img.shields.io/badge/RAM-54%20MB-2b2620" alt="54 MB of RAM">
 </p>
 
@@ -140,7 +141,7 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
 
 | | |
 |---|---|
-| OS | Linux with systemd and apt (Ubuntu or Debian), x86_64 |
+| OS | Ubuntu 22.04+ or Debian 12+, x86_64 |
 | Installed first | Docker with the Compose plugin |
 | RAM | 512 MB plus what your apps and their builds use |
 | Disk | 100 MB plus your app images |
@@ -153,23 +154,22 @@ Each app needs a Compose file (`compose.yaml` or `docker-compose.yml`) at the re
 On the server, as root:
 
 ```sh
-curl -LO https://github.com/candidosales/tatu/releases/latest/download/tatu-x86_64.tar.gz
-curl -LO https://github.com/candidosales/tatu/releases/latest/download/tatu-x86_64.tar.gz.sha256
-sha256sum -c tatu-x86_64.tar.gz.sha256
-tar xzf tatu-x86_64.tar.gz && cd tatu && ./deploy/install.sh
+curl -fsSL https://github.com/candidosales/tatu/releases/latest/download/install.sh \
+  | bash -s -- --domain hooks.example.com --email you@example.com
 ```
 
-The installer creates a `tatu` system user, installs Caddy and the systemd units, and stops to ask for two values in `/srv/tatu/tatu.env`:
+`--domain` is the public hostname for webhooks; point its DNS at the server. `--email` is the Let's Encrypt contact. The script downloads the latest release, checks its SHA-256, creates a `tatu` system user, installs Caddy and the systemd units, and starts Tatu.
+
+Or install the `.deb` from the [latest release](https://github.com/candidosales/tatu/releases/latest), then pass the two values to the installer. On Ubuntu 22.04, which has no `caddy` package, add [Caddy's apt repo](https://caddyserver.com/docs/install#debian-ubuntu-raspbian) first.
 
 ```sh
-TATU_HOOKS_SITE=hooks.example.com            # public hostname for webhooks; point its DNS here
-TATU_CADDY_GLOBAL="email you@example.com"    # Let's Encrypt contact
+apt install ./tatu_<version>_amd64.deb
+/usr/lib/tatu/deploy/install.sh --domain hooks.example.com --email you@example.com
 ```
 
-Then start it and create your user:
+Create your user:
 
 ```sh
-systemctl start tatu
 tatu task user:create email:you@example.com name:You password:...
 ```
 
@@ -179,7 +179,7 @@ From your machine, open the tunnel and visit <http://localhost:5150>. The first 
 ssh -L 5150:127.0.0.1:5150 root@your-server
 ```
 
-To upgrade, download the new release and run `./deploy/install.sh` again. It is idempotent. Moving from Dokploy? Follow the [migration runbook](PLAN.md#migration-runbook).
+To upgrade, run the same `curl` line or `apt install` the new `.deb`. The installer is idempotent. `apt remove tatu` stops Tatu and keeps `/srv/tatu` (apps, database, keys). Moving from Dokploy? Follow [Moving from Dokploy](docs/migrate-from-dokploy.md).
 
 ## Configuration
 
@@ -273,4 +273,4 @@ End-to-end suites in `e2e/` run against real Docker and Caddy and leave logs and
 
 One server, one user. No backups, cron jobs, metrics, teams or multi-server clusters. Tatu deploys Compose apps and keeps the server tidy; everything else stays in your Compose files.
 
-Built with [Loco](https://loco.rs), React, TanStack Router, Tailwind and Caddy.
+Built with [Loco](https://loco.rs), React, TanStack Router, Tailwind and Caddy. MIT licensed, see [LICENSE](LICENSE).

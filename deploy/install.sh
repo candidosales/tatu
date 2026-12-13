@@ -1,13 +1,41 @@
 #!/usr/bin/env bash
-# Installs or upgrades Tatu from an unpacked release directory. Run as root:
-#   tar xzf tatu-<arch>.tar.gz && cd tatu && sudo ./deploy/install.sh
+# Installs or upgrades Tatu. Run as root, either piped from the latest release:
+#   curl -fsSL https://github.com/candidosales/tatu/releases/latest/download/install.sh \
+#     | bash -s -- --domain hooks.example.com --email you@example.com
+# or from an unpacked release directory:
+#   tar xzf tatu-x86_64.tar.gz && cd tatu && ./deploy/install.sh [--domain ... --email ...]
 # Idempotent. Does not touch ports 80/443: Caddy starts with only its admin API,
 # and `caddy:sync` (run during migration) loads the sites.
 set -euo pipefail
-cd "$(dirname "$0")/.."
 [[ $EUID -eq 0 ]] || { echo "run as root"; exit 1; }
+
+domain='' email=''
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --domain) domain=$2; shift 2 ;;
+    --email) email=$2; shift 2 ;;
+    *) echo "unknown option: $1"; exit 1 ;;
+  esac
+done
+
+# Piped from curl: no release next to this script, so fetch the latest one and rerun from it.
+# TATU_RELEASE_URL points at another copy of the release files (e2e/install.sh serves one locally).
+here=$(dirname "${BASH_SOURCE[0]:-$0}")
+if [[ ! -x $here/../tatu-cli ]]; then
+  tarball=tatu-$(uname -m).tar.gz
+  base=${TATU_RELEASE_URL:-https://github.com/candidosales/tatu/releases/latest/download}
+  tmp=$(mktemp -d)
+  cd "$tmp"
+  curl -fsSLO "$base/$tarball" && curl -fsSLO "$base/$tarball.sha256" \
+    || { echo "no $tarball in the latest release"; exit 1; }
+  sha256sum -c "$tarball.sha256" >/dev/null
+  tar xzf "$tarball"
+  exec tatu/deploy/install.sh ${domain:+--domain "$domain"} ${email:+--email "$email"}
+fi
+cd "$here/.."
 command -v docker >/dev/null || { echo "docker is required"; exit 1; }
 
+command -v git >/dev/null && command -v caddy >/dev/null || apt-get update -q
 command -v git >/dev/null || apt-get install -y git
 
 id tatu >/dev/null 2>&1 || useradd --system --home-dir /srv/tatu --shell /usr/sbin/nologin tatu
@@ -38,6 +66,8 @@ if [[ ! -e /srv/tatu/tatu.env ]]; then
   sed "s|^TATU_SESSION_SECRET=.*|TATU_SESSION_SECRET=$(openssl rand -hex 32)|" deploy/tatu.env.example > /srv/tatu/tatu.env
   chmod 0600 /srv/tatu/tatu.env
 fi
+[[ -n $domain ]] && sed -i "s/CHANGE_ME\.example\.com/$domain/" /srv/tatu/tatu.env
+[[ -n $email ]] && sed -i "s/CHANGE_ME@example\.com/$email/" /srv/tatu/tatu.env
 
 # `tatu task ...` runs the CLI as user tatu with the service's environment.
 cat > /usr/local/bin/tatu <<'SH'
@@ -53,7 +83,16 @@ chmod 0755 /usr/local/bin/tatu
 install -d /etc/systemd/system/caddy.service.d
 install -m 0644 deploy/caddy-override.conf /etc/systemd/system/caddy.service.d/tatu.conf
 systemctl daemon-reload
-command -v caddy >/dev/null || apt-get install -y caddy
+if ! command -v caddy >/dev/null; then
+  # Debian 12 and Ubuntu 24.04 ship Caddy; Ubuntu 22.04 needs Caddy's own repo.
+  if [[ $(apt-cache policy caddy) != *"Candidate: "[0-9]* ]]; then
+    apt-get install -y gnupg
+    curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+    curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt > /etc/apt/sources.list.d/caddy-stable.list
+    apt-get update -q
+  fi
+  apt-get install -y caddy
+fi
 # Docker-published ports skip ufw; Caddy runs on the host and does not.
 if command -v ufw >/dev/null && grep -q 'Status: active' <<<"$(ufw status)"; then
   ufw allow 80/tcp >/dev/null && ufw allow 443/tcp >/dev/null
@@ -66,7 +105,10 @@ systemctl restart caddy
 
 if grep -q CHANGE_ME /srv/tatu/tatu.env; then
   echo "Edit /srv/tatu/tatu.env (CHANGE_ME values), then: systemctl start tatu"
+  echo "Or rerun with --domain hooks.example.com --email you@example.com"
   exit 0
 fi
 systemctl restart tatu
-echo "Tatu running on 127.0.0.1:5150. Tunnel: ssh -L 5150:127.0.0.1:5150 <server>"
+echo "Tatu running on 127.0.0.1:5150."
+echo "Create your user: tatu task user:create email:you@example.com name:You password:..."
+echo "Then from your machine: ssh -L 5150:127.0.0.1:5150 root@<server> and open http://localhost:5150"
