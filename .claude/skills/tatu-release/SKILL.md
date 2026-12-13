@@ -30,7 +30,6 @@ Run the `e2e/` scripts that cover what changed (for example `e2e/run.sh` for dep
 
 1. `CHANGELOG.md` (Keep a Changelog): move `## [Unreleased]` entries under `## [X.Y.Z] - YYYY-MM-DD`, leaving an empty `## [Unreleased]` on top. Write entries for a user of the panel, in plain declarative sentences.
 2. `version = "X.Y.Z"` in `Cargo.toml`, then `cargo build` so `Cargo.lock` follows.
-   Also set the release badge in `README.md` to `badge/release-vX.Y.Z-6b9a5b`. The repo is private, so shields.io cannot read the version on its own.
 3. Run `git status --short` first. The tree often holds unrelated work in progress (other features, design drafts). Show the user what would go into the release and stage only that; `git add -A` would sweep everything in. Then commit, tag, push both:
 
 ```sh

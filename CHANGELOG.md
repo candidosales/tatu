@@ -4,6 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-12
+
+### Added
+
+- One-line install: `curl -fsSL https://github.com/candidosales/tatu/releases/latest/download/install.sh | bash -s -- --domain hooks.example.com --email you@example.com`. It downloads the release for the server's CPU, checks its SHA-256, fills `tatu.env` and starts Tatu.
+- `.deb` package in each release. `apt install ./tatu_X.Y.Z_amd64.deb` installs Tatu, and `apt remove tatu` stops it and keeps `/srv/tatu`.
+- `install.sh` takes `--domain` and `--email`, so `tatu.env` needs no hand edits.
+- Tatu runs on Ubuntu 22.04 and Debian 12. On Ubuntu 22.04 the installer adds Caddy's apt repo.
+- Moving from Dokploy has its own guide in `docs/migrate-from-dokploy.md`.
+- MIT license.
+
 ## [0.7.1] - 2026-12-12
 
 ### Changed
