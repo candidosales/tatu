@@ -4,6 +4,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+
+- Command palette: ⌘K (Ctrl+K) on any screen but sign-in. Type to find an app, → to see its actions, ⌫ to go back. On an app page it opens inside that app. Deploy, logs, terminal, variables, domain, run a cron job, copy URL and delete are all reachable from the keyboard. A ⌘K button in the top bar opens it with the mouse.
+- ⇧⌘D deploys and ⇧⌘L opens logs for the current app; elsewhere they ask which app.
+
 ## [0.10.0] - 2026-12-13
 
 ### Added
