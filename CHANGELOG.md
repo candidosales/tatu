@@ -4,9 +4,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-14
+
 ### Added
 
 - Server → Firewall & SSH shows IPv4 and IPv6 inbound policies and matching UFW rules. You can restrict new SSH connections to trusted IP addresses or networks. Unconfirmed changes roll back after 60 seconds.
+- The documentation site includes installation, deployment and maintenance guides.
+
+### Security
+
+- MCP app listings and status responses omit database connection URLs. Slack delivery errors omit webhook URLs from logs.
+- Database connection previews mask passwords that contain special characters.
+
+### Changed
+
+- Scheduled jobs use Jiff's bundled time zone database in place of the unmaintained chrono-tz dependency.
+
+### Fixed
+
+- The deploy key link opens the correct GitHub page. Live log counts follow the current filter, and copy failures are visible.
 
 ## [0.11.1] - 2026-12-13
 
@@ -285,7 +301,8 @@ First release. Tatu replaces Dokploy for one server: it deploys Docker Compose a
 - Git runs with `BatchMode=yes`, so a rejected key fails within seconds instead of waiting for a password prompt.
 - Inputs are validated at the API: no option-like branches, no `ext::` repos, no Caddyfile injection through domains.
 
-[Unreleased]: https://github.com/candidosales/tatu/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/candidosales/tatu/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/candidosales/tatu/compare/v0.11.1...v0.12.0
 [0.7.1]: https://github.com/candidosales/tatu/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/candidosales/tatu/compare/v0.6.9...v0.7.0
 [0.6.9]: https://github.com/candidosales/tatu/compare/v0.6.8...v0.6.9

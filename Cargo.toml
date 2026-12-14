@@ -2,7 +2,7 @@
 
 [package]
 name = "tatu"
-version = "0.11.1"
+version = "0.12.0"
 edition = "2021"
 publish = false
 license = "MIT"
@@ -56,8 +56,8 @@ base64 = "0.22"
 pty-process = { version = "0.5.4", features = ["async"] }
 qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
 rmcp = { version = "3.13.0", features = ["server", "macros", "transport-streamable-http-server"] }
-croner = "5.0.2"
-chrono-tz = "0.10.4"
+croner = { version = "5.0.2", features = ["jiff"] }
+jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 
 [[bin]]
 name = "tatu-cli"

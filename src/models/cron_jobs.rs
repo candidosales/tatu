@@ -1,11 +1,11 @@
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
-use chrono_tz::Tz;
 use croner::{
     parser::{CronParser, Seconds, Year},
     Cron,
 };
+use jiff::{tz::TimeZone, Timestamp};
 use loco_rs::prelude::*;
 
 pub use super::_entities::cron_jobs::{self, ActiveModel, Entity, Model};
@@ -32,7 +32,7 @@ pub enum Trigger {
 /// A crontab and the timezone it is read in, checked.
 pub struct When {
     cron: Cron,
-    tz: Tz,
+    tz: TimeZone,
 }
 
 impl When {
@@ -45,27 +45,27 @@ impl When {
             .build()
             .parse(schedule)
             .map_err(|_| "cron.bad_schedule".to_string())?;
-        let tz = timezone
-            .parse::<Tz>()
-            .map_err(|_| "cron.bad_timezone".to_string())?;
+        let tz = TimeZone::get(timezone).map_err(|_| "cron.bad_timezone".to_string())?;
         Ok(Self { cron, tz })
     }
 
     /// Whether the job is due in the minute starting at `minute`.
     #[must_use]
     pub fn due(&self, minute: DateTime<Utc>) -> bool {
-        self.cron
-            .is_time_matching(&minute.with_timezone(&self.tz))
-            .unwrap_or(false)
+        Timestamp::from_second(minute.timestamp()).is_ok_and(|t| {
+            self.cron
+                .is_time_matching(&t.to_zoned_datetime(self.tz.clone()))
+                .unwrap_or(false)
+        })
     }
 
     /// The next `n` runs after now, in RFC 3339 with the job's offset.
     #[must_use]
     pub fn next(&self, n: usize) -> Vec<String> {
         self.cron
-            .iter_after(Utc::now().with_timezone(&self.tz))
+            .iter_after(Timestamp::now().to_zoned_datetime(self.tz.clone()))
             .take(n)
-            .map(|t| t.to_rfc3339())
+            .map(|t| t.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string())
             .collect()
     }
 }
@@ -279,4 +279,35 @@ fn check(p: CronParams) -> Result<CronParams> {
         schedule,
         ..p
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cron_uses_local_time_across_dst() -> std::result::Result<(), String> {
+        let when = When::parse("0 9 * * *", "America/Toronto")?;
+        for (utc, due) in [
+            ("2026-03-07T14:00:00Z", true),
+            ("2026-03-08T13:00:00Z", true),
+            ("2026-03-08T14:00:00Z", false),
+            ("2026-11-01T14:00:00Z", true),
+        ] {
+            let minute = utc.parse::<DateTime<Utc>>().map_err(|e| e.to_string())?;
+            assert_eq!(when.due(minute), due);
+        }
+        assert!(When::parse("0 9 * * *", "Invalid/Zone").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn cron_preview_keeps_rfc3339_offset() -> std::result::Result<(), String> {
+        let next = When::parse("0 9 * * *", "Asia/Kathmandu")?.next(2);
+        assert_eq!(next.len(), 2);
+        assert!(next
+            .iter()
+            .all(|t| t.ends_with("T09:00:00+05:45") && DateTime::parse_from_rfc3339(t).is_ok()));
+        Ok(())
+    }
 }
