@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+
+- Server → Firewall & SSH shows IPv4 and IPv6 inbound policies and matching UFW rules. You can restrict new SSH connections to trusted IP addresses or networks. Unconfirmed changes roll back after 60 seconds.
+
 ## [0.11.1] - 2026-12-13
 
 ### Fixed

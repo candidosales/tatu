@@ -37,7 +37,13 @@ status() {
   echo "### os"; (. /etc/os-release && echo "$PRETTY_NAME")
   echo "### host"; hostname
   echo "### ports"; ss -Htlnp
-  echo "### ufw"; command -v ufw >/dev/null && ufw status
+  echo "### ufw"; command -v ufw >/dev/null && ufw status verbose
+  echo "### policies"
+  for bin in iptables ip6tables; do
+    "$bin" -S INPUT 2>/dev/null | awk -v name="$bin" '$1=="-P" {print name, $3}'
+  done
+  echo "### access"
+  if [[ -x /usr/local/lib/tatu-access ]]; then /usr/local/lib/tatu-access status; fi
   echo "### sshd"; sshd -T 2>/dev/null | grep -E '^(port|permitrootlogin|passwordauthentication|maxauthtries) '
   echo "### keys"; [[ -s $KEYS ]] && ssh-keygen -lf "$KEYS"
   echo "### pending"; [[ -e $PENDING ]] && echo $(( $(cat "$PENDING") - $(date +%s) ))
@@ -63,16 +69,26 @@ status() {
 read -r action a b c rest || true
 case "${action:-}" in
 status) out=$(status 2>&1) ;;
+access-test) out=$({
+  read -ra sources <<<"$b $c $rest"
+  /usr/local/lib/tatu-access test "$a" "${sources[@]}"
+} 2>&1) ;;
+access-confirm|access-revert) out=$({
+  only 1; want "$a" '^[a-f0-9-]{36}$'
+  /usr/local/lib/tatu-access "${action#access-}" "$a"
+} 2>&1) ;;
 ssh) # ssh <password yes|no> <root prohibit-password|yes|no> <max auth tries>
   out=$({
+    exec 9>/run/tatu-access.lock
+    flock -x 9 || die "ssh_pending"
     only 3; want "$a" '^(yes|no)$'; want "$b" '^(prohibit-password|yes|no)$'; want "$c" '^([1-9]|10)$'
-    [[ -e $PENDING ]] && die "ssh_pending"
+    [[ -e $PENDING || -e /run/tatu-ssh.deadline ]] && die "ssh_pending"
     if [[ -e $DROPIN ]]; then cp -a "$DROPIN" "$DROPIN.prev"; else rm -f "$DROPIN.prev"; fi
     printf 'PasswordAuthentication %s\nKbdInteractiveAuthentication no\nPermitRootLogin %s\nMaxAuthTries %s\n' "$a" "$b" "$c" > "$DROPIN"
     ssh_reload || { ssh_revert >/dev/null; die "sshd_refused"; }
     echo $(( $(date +%s) + REVERT_AFTER )) > "$PENDING"
     # Undone unless confirmed: a broken setting must not lock the owner out.
-    setsid bash -c "sleep $REVERT_AFTER; [[ -e $PENDING ]] && '$0' <<<ssh-revert" </dev/null >/dev/null 2>&1 &
+    setsid bash -c "sleep $REVERT_AFTER; [[ -e $PENDING ]] && '$0' <<<ssh-revert" 9>&- </dev/null >/dev/null 2>&1 &
   } 2>&1) ;;
 ssh-confirm) out=$(rm -f "$PENDING" "$DROPIN.prev" 2>&1) ;;
 ssh-revert) out=$([[ -e $PENDING ]] && ssh_revert 2>&1) ;;

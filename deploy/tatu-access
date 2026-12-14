@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Restrict new SSH connections without granting access through any other firewall.
+set -euo pipefail
+umask 077
+saved=/etc/tatu-ssh.nft
+trial=/run/tatu-ssh.nft
+pending=/run/tatu-ssh.deadline
+live=/run/tatu-ssh.live
+exec 9>/run/tatu-access.lock
+flock -x 9
+
+fail() { echo "$1"; exit 1; }
+port() {
+  sshd -T | awk '$1 == "port" {print $2}'
+}
+current() {
+  nft -s list table inet tatu_ssh
+}
+restore() {
+  if [[ -f $saved ]]; then
+    nft -f "$saved"
+    current > "$live"
+  else
+    printf 'add table inet tatu_ssh\ndelete table inet tatu_ssh\n' | nft -f -
+    rm -f "$live"
+  fi
+  rm -f "$pending" "$trial"
+}
+
+case "$1" in
+  status)
+    [[ ! -f $pending ]] || echo "deadline $(cat "$pending")"
+    config=$saved
+    [[ ! -f $pending ]] || config=$trial
+    [[ ! -f $config ]] || head -1 "$config"
+    command -v nft >/dev/null || exit 0
+    p=$(port)
+    [[ $p =~ ^[0-9]+$ ]] || exit 0
+    echo "port $p"
+    if [[ -f $live ]] && current | cmp -s - "$live"; then
+      echo verified
+    elif [[ -f $config ]] || current >/dev/null 2>&1; then
+      echo drift
+    fi ;;
+  boot) restore ;;
+  revert)
+    [[ -f $pending && $(cut -d' ' -f2 "$pending") == "$2" ]] || exit 0
+    restore ;;
+  confirm)
+    [[ -f $pending && $(cut -d' ' -f2 "$pending") == "$2" && $(cut -d' ' -f1 "$pending") -gt $(date +%s) ]] || fail expired
+    current | cmp -s - "$live" || fail firewall_changed
+    if ! grep -q '^# off$' "$trial"; then
+      [[ $(head -1 "$trial" | cut -d' ' -f2) == "$(port)" ]] || fail ssh_port_changed
+    fi
+    if grep -q '^# off$' "$trial"; then
+      rm -f "$saved" "$pending"
+      restore
+    else
+      install -m 600 "$trial" "$saved.new"
+      mv "$saved.new" "$saved"
+      rm -f "$pending" "$trial"
+    fi ;;
+  test)
+    [[ ! -e $pending && ! -e /run/tatu-ssh-pending ]] || fail ssh_pending
+    [[ $2 =~ ^[0-9]+$ && $(port) == "$2" ]] || fail ssh_port_changed
+    p=$2
+    shift 2
+    (( $# >= 1 && $# <= 16 )) || fail invalid_sources
+    if [[ -f $saved ]]; then
+      current | cmp -s - "$live" || fail firewall_changed
+    elif current >/dev/null 2>&1; then
+      fail table_exists
+    fi
+    {
+      if [[ $* == off ]]; then
+        [[ -f $saved ]] || fail no_restriction
+        echo '# off'
+      else
+        echo "# $p $*"
+      fi
+      echo 'add table inet tatu_ssh'
+      echo 'delete table inet tatu_ssh'
+      echo 'add table inet tatu_ssh'
+      echo 'add chain inet tatu_ssh input { type filter hook input priority -5; policy accept; }'
+      if [[ $* != off ]]; then
+        for source in "$@"; do
+          [[ $source =~ ^[0-9a-fA-F:.]{2,39}(/[1-9][0-9]{0,2})?$ ]] || fail invalid_source
+          family=ip
+          [[ $source != *:* ]] || family=ip6
+          echo "add rule inet tatu_ssh input $family saddr $source return"
+        done
+        echo "add rule inet tatu_ssh input iifname != \"lo\" tcp dport $p ct state new drop"
+      fi
+    } > "$trial"
+    nft -c -f "$trial"
+    deadline=$(( $(date +%s) + 60 ))
+    token=$(cat /proc/sys/kernel/random/uuid)
+    systemd-run --quiet --on-active=60s --timer-property=AccuracySec=1s --property=Restart=on-failure "$0" revert "$token"
+    echo "$deadline $token" > "$pending"
+    if ! nft -f "$trial" || ! current > "$live"; then
+      restore
+      fail firewall_failed
+    fi ;;
+  *) fail invalid_action ;;
+esac

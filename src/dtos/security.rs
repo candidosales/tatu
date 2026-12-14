@@ -22,6 +22,19 @@ pub struct Security {
     pub sessions: Vec<Session>,
     /// Failed SSH logins of the last 24 hours, by IP, most first.
     pub failed: Vec<Failed>,
+    pub access: Access,
+}
+
+#[derive(Serialize, TS, Default)]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct Access {
+    pub policy: [String; 2],
+    pub ssh_rules: [String; 2],
+    pub sources: Vec<String>,
+    pub available: bool,
+    pub drift: bool,
+    pub pending: Option<String>,
+    pub seconds: i32,
 }
 
 #[derive(Serialize, TS)]

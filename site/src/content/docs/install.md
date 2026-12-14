@@ -84,6 +84,8 @@ Visit [localhost:5150](http://localhost:5150). Scan the QR code with an authenti
 
 ![Six-digit code step of the sign-in](../../../../docs/sign-in-code.webp)
 
+The installer leaves SSH access unchanged. To [restrict SSH to trusted addresses](/tatu/server/#restrict-ssh-access), first make sure you can reach the host through your provider's console.
+
 ## Activate webhooks
 
 A fresh Caddyfile starts with just the local admin API. On a new server, once DNS points here and ports 80 and 443 are free, run this as root to load the webhook site even before you have an app domain.

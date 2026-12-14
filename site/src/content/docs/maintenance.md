@@ -16,6 +16,10 @@ Run `dpkg-query -W tatu` to check for a Debian package. For a script installatio
 
 Check `systemctl is-active tatu caddy tatu-root.socket`, open the panel through the tunnel and load a public app. Confirm the latest deployment and upcoming jobs. If startup fails, [read the logs](/tatu/troubleshooting/) before retrying. A previous release may require its matching database backup.
 
+## Restrict SSH access
+
+Follow the [SSH access guide](/tatu/server/#restrict-ssh-access) to review, test and confirm a change. Only confirmed rules persist in `/etc/tatu-ssh.nft`. The `tatu-access.service` unit runs `/usr/local/lib/tatu-access` at boot to restore the dedicated `inet tatu_ssh` table. Check these rules after changing SSH ports or reloading other firewalls. Removing the panel leaves the restriction and boot helper in place. To retire the restriction, first configure replacement protection, then use **Remove restriction** and test before confirming.
+
 ## Retire the panel
 
 Plan who will serve existing domains and manage running containers. Disable incoming deploy hooks and scheduled work. Save your backups before removing anything.

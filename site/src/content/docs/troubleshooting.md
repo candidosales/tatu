@@ -23,6 +23,21 @@ ssh -N -L 5151:127.0.0.1:5150 you@your-server
 
 Use `http://localhost:5151` in this example. OAuth callbacks and MCP clients must use that same local address. Lost your authenticator? Use [the TOTP reset task](/tatu/cli/#manage-users).
 
+## SSH restrictions are unavailable
+
+If **Firewall & SSH** shows a pending change, finish testing it or let it roll back. Otherwise, run these read-only checks as root on the server.
+
+```sh
+command -v nft
+sshd -T | grep '^port '
+systemctl is-enabled tatu-access.service
+journalctl -u tatu-access.service -b --no-pager
+```
+
+Editing requires the `nftables` package and exactly one SSH port. If the helper or unit is missing after an upgrade, check that you updated the [whole installation](/tatu/maintenance/), including the installer files.
+
+If Tatu reports that rules changed, keep your current connection open. Compare `nft list table inet tatu_ssh` with the confirmed rules in `/etc/tatu-ssh.nft` and the current SSH port. A firewall reload or a port change can invalidate the previous check. Before the first confirmation or after removing the restriction, the file and table can both be absent.
+
 ## The build or deployment failed
 
 Read the first error in the deployment log. Later rollback messages describe recovery and can obscure the original cause.

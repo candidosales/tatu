@@ -1,0 +1,14 @@
+@import url('../../frontend/node_modules/@fontsource-variable/geist/index.css');
+@import url('../../frontend/node_modules/@fontsource-variable/bricolage-grotesque/index.css');
+body{background:#f4efe6;color:#2b2620;font:14px 'Geist Variable',sans-serif;margin:26px auto;max-width:704px;padding:0 20px}
+h1,h2{font:700 32px 'Bricolage Grotesque Variable',sans-serif;letter-spacing:-1px;margin:7px 0 18px}h2{font-size:23px;letter-spacing:-.5px;margin:7px 0}
+small,p,aside{color:#796e60;font:13px/1.55 'Geist Variable',sans-serif;letter-spacing:0}small{margin-left:8px}p{margin:5px 0 14px}
+section{background:white;border:1px solid #e5dccd;border-radius:16px;overflow:hidden;margin-top:8px}
+div,footer{display:flex;align-items:center;gap:12px;padding:14px 20px}section>*+*{border-top:1px solid #eee8df}
+article{padding:18px 22px}b{font-weight:600}i{background:#c25b45;color:white;font:600 13px/21px sans-serif;width:21px;text-align:center;border-radius:50%}
+.ok{background:#6b9a5b}em{font-style:normal;color:#a84432}span{margin-left:auto}button{font:500 13px 'Geist Variable';border:none;border-radius:30px;background:#2b2620;color:white;padding:9px 16px}
+code{font:13px Menlo,monospace}label{display:block;border:1px solid #d8cdbb;border-radius:9px;padding:10px 13px;margin:8px 0;background:#fcfaf7}
+nav{font-size:11px;letter-spacing:1.6px;font-weight:600;color:#796e60;text-transform:uppercase}
+main{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px;padding:13px 20px}
+header{display:flex;gap:6px;margin-bottom:18px}u{height:4px;flex:1;background:#e5dccd;border-radius:9px}u:first-child{background:#6b9a5b}
+footer{background:#fcfaf7}footer aside{max-width:426px}
