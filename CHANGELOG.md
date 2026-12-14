@@ -4,6 +4,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-14
+
+### Changed
+
+- The panel loads about half the font data per page: 42 KB instead of 94 KB in English and Portuguese, 58 KB to 63 KB instead of 115 KB to 122 KB in Russian, Arabic and Japanese. Text looks the same.
+- The panel frontend runs on TanStack Start in single-page mode. Screens and addresses are unchanged.
+
+### Fixed
+
+- Emptying a number field on Server → Alerts or Server → Firewall & SSH restores the last valid value instead of sending 0. Fail2ban no longer accepts 0 retries this way.
+- Cron job rows open and close with the Space key as well as Enter.
+- Showing the GitHub webhook secret no longer drops a second click made while the secret loads.
+- Screen readers announce names for the fail2ban switch, its number fields, the never-ban field and the SSH tries field.
+
 ## [0.12.0] - 2026-12-14
 
 ### Added
