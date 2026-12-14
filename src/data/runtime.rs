@@ -201,16 +201,22 @@ pub async fn up(
         .stdin(Stdio::null())
         .stdout(log.try_clone()?)
         .stderr(log.try_clone()?)
-        .status()
-        .await;
-    match status {
-        Ok(s) if s.success() => Ok(true),
-        Ok(s) => {
+        .kill_on_drop(true)
+        .status();
+    // `--wait-timeout` bounds only the health wait, not the build: a hung build
+    // would hold DEPLOY_LOCK for every app.
+    match tokio::time::timeout(std::time::Duration::from_mins(30), status).await {
+        Ok(Ok(s)) if s.success() => Ok(true),
+        Ok(Ok(s)) => {
             writeln!(log, "step failed: {s}")?;
             Ok(false)
         }
-        Err(e) => {
+        Ok(Err(e)) => {
             writeln!(log, "step failed: {e}")?;
+            Ok(false)
+        }
+        Err(_) => {
+            writeln!(log, "step failed: timed out after 30 min")?;
             Ok(false)
         }
     }
@@ -233,8 +239,11 @@ pub async fn down(slug: &str, volumes: bool) -> Result<()> {
             "--remove-orphans",
         ])
         .args(volumes.then_some("--volumes"))
-        .output()
-        .await?;
+        .kill_on_drop(true)
+        .output();
+    let out = tokio::time::timeout(std::time::Duration::from_mins(5), out)
+        .await
+        .map_err(|_| Error::BadRequest("docker compose down: timed out after 5 min".into()))??;
     if !out.status.success() {
         return Err(Error::BadRequest(format!(
             "docker compose down falhou: {}",

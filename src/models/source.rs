@@ -148,11 +148,12 @@ impl Source {
     }
 
     /// Undoes `provision` when the app is deleted or changes source: the
-    /// deploy key files, or the GitLab webhook. A GitLab no longer connected
-    /// cannot be asked, so its webhook is left for the user to remove there.
+    /// deploy key files, or the GitLab webhook. A GitLab that is disconnected,
+    /// down or refuses leaves its webhook for the user to remove there, so a
+    /// delete that already stopped the app is never blocked halfway.
     ///
     /// # Errors
-    /// When a file cannot be removed or GitLab refuses.
+    /// When a file cannot be removed.
     pub async fn release(
         &self,
         db: &DatabaseConnection,
@@ -169,9 +170,17 @@ impl Source {
                 if !connected {
                     return Ok(());
                 }
-                let (g, token) = gitlab_api::connected(db).await?;
-                gitlab_api::remove_hook(&g.base_url, &token, repo, &settings.webhook_url(slug))
-                    .await
+                let removed = match gitlab_api::connected(db).await {
+                    Ok((g, token)) => {
+                        let url = settings.webhook_url(slug);
+                        gitlab_api::remove_hook(&g.base_url, &token, repo, &url).await
+                    }
+                    Err(e) => Err(e),
+                };
+                if let Err(e) = removed {
+                    tracing::warn!(slug, error = %e, "gitlab webhook left behind");
+                }
+                Ok(())
             }
         }
     }
