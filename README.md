@@ -55,7 +55,7 @@ This feature overview is separate from the idle measurements above. Check the li
 | | VPS + SSH | Tatu | [Coolify](https://coolify.io/docs/) | [Dokploy](https://docs.dokploy.com/) | [Openship](https://openship.io/) | [Temps](https://temps.sh/) |
 |---|---|---|---|---|---|---|
 | What it installs | nothing | one Rust binary + Caddy | Laravel app, Postgres, Redis, proxy | Next.js app, Postgres, Redis, Traefik, Swarm | Bun app, Postgres, Redis, OpenResty | Rust binary, TimescaleDB, optional ClickHouse |
-| Published RAM guidance | — | **512 MB** | 2 GB | 2 GB | 4 GB (smallest Cloud plan) | 4 GB |
+| Published RAM guidance | — | [**512 MB**](bench/results/2026-12-14-aarch64-min-ram.md) | 2 GB | 2 GB | 4 GB (smallest Cloud plan) | 4 GB |
 | Panel on the public internet | — | **no**, SSH tunnel | yes, port 8000 | yes, port 3000 | optional, port 3001 | yes, on your domain |
 | Deploy on push (GitHub, GitLab) | your own script | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Docker Compose | by hand | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -181,7 +181,7 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
 |---|---|
 | OS | Ubuntu 22.04+ or Debian 12+, x86_64 |
 | Installed first | Docker with the Compose plugin |
-| RAM | 512 MB plus what your apps and their builds use |
+| RAM | 512 MB plus what your apps and their builds use ([measured](bench/results/2026-12-14-aarch64-min-ram.md)) |
 | Disk | 100 MB plus your app images |
 | Ports | 22 for the tunnel, 80 and 443 for webhooks and app domains |
 
