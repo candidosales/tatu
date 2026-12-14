@@ -68,7 +68,7 @@ In Bash on the server, replace the email and name, then enter a unique password 
 ```bash
 read -rs -p 'Panel password: ' panel_password
 echo
-tatu task user:create email:you@example.com name:"Your Name" password:"$panel_password"
+tatu task user:create email:you@example.com name:"Your Name" <<< "$panel_password"
 unset panel_password
 ```
 

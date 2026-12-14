@@ -102,8 +102,8 @@ pub async fn run() -> Vec<Check> {
     checks
 }
 
-/// `(container, host port, container port)` for each port Docker publishes on
-/// all interfaces, from `docker ps --format '{{.Names}}\t{{.Ports}}'`.
+/// `(container, host port, container port)` for each port Docker publishes
+/// beyond loopback (all interfaces or a specific address), from `docker ps --format '{{.Names}}\t{{.Ports}}'`.
 #[must_use]
 pub fn published(ps: &str) -> Vec<(String, String, String)> {
     let mut open = Vec::new();
@@ -115,13 +115,16 @@ pub fn published(ps: &str) -> Vec<(String, String, String)> {
             let Some((host, inner)) = mapping.split_once("->") else {
                 continue;
             };
-            let Some(port) = host
-                .strip_prefix("0.0.0.0:")
-                .or_else(|| host.strip_prefix("[::]:"))
-                .or_else(|| host.strip_prefix(":::"))
-            else {
+            let Some((addr, port)) = host.rsplit_once(':') else {
                 continue;
             };
+            let addr = addr.trim_start_matches('[').trim_end_matches(']');
+            if addr
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|ip| ip.is_loopback())
+            {
+                continue;
+            }
             let inner = inner.split('/').next().unwrap_or(inner);
             if !open
                 .iter()

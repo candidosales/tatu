@@ -2,7 +2,7 @@
 # End-to-end: sign-in needs a code from an authenticator app. A headless browser
 # enrolls on first sign-in (QR + secret), then curl checks that the password alone
 # opens nothing, wrong codes count down to a lockout, a used code cannot be
-# replayed and `user:totp_reset` ends sessions and brings enrollment back.
+# replayed and `user:totp_reset` ends sessions, revokes the MCP token and brings enrollment back.
 # Needs agent-browser, jq, python3. Writes e2e/artifacts/2fa-<timestamp>/{run.log,*.png}.
 set -euo pipefail
 
@@ -42,7 +42,7 @@ echo "== build"
 echo "== server"
 cd "$ROOT"
 "$BIN" db migrate >/dev/null
-"$BIN" task user:create email:$EMAIL name:e2e password:$PW >/dev/null
+"$BIN" task user:create email:$EMAIL name:e2e <<< "$PW" >/dev/null
 "$BIN" start >"$WORK/server.log" 2>&1 &
 SERVER_PID=$!
 for _ in $(seq 60); do curl -sf "$URL/_ping" >/dev/null && break; sleep 0.5; done
@@ -58,7 +58,7 @@ agent-browser press Enter >/dev/null
 agent-browser wait 'input[name=code]' >/dev/null
 agent-browser screenshot "$ART/enroll.png" >/dev/null
 agent-browser get text body | grep -q 'Guarde esta chave' && pass "key labelled for safekeeping" || fail "key not explained"
-[[ $(agent-browser eval "document.querySelector('img').src.slice(0, 26)") == *"data:image/svg+xml;base64"* ]] \
+[[ $(agent-browser eval "!!document.querySelector('img[src^=\"data:image/svg+xml;base64\"]')") == true ]] \
   && pass "QR code shown" || fail "no QR code"
 SECRET=$(agent-browser get text 'p.font-mono' | tr -d ' ')
 [[ $SECRET =~ ^[A-Z2-7]{32}$ ]] && pass "secret shown" || fail "secret: $SECRET"
@@ -96,8 +96,13 @@ pass "4 wrong codes -> 400 bad_code"
 [[ $(code "$C" "$(totp 1)") == 401 ]] && pass "right code after lockout -> 401" || fail "lockout ignored"
 
 echo "== reset"
+KEY=$(curl -s -b "$A" "$URL/api/session" | jq -r .api_key)
+mcp() { curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/mcp" -H "Authorization: Bearer $1" \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{}'; }
+[[ $(mcp "$KEY") != 401 ]] && pass "MCP token works before reset" || fail "MCP token rejected before reset"
 "$BIN" task user:totp_reset email:$EMAIL >/dev/null
 [[ $(apps "$A") == 401 ]] && pass "reset ends sessions" || fail "session survived reset"
+[[ $(mcp "$KEY") == 401 ]] && pass "reset revokes MCP token" || fail "MCP token survived reset"
 D="$WORK/d"
 [[ $(password "$D") == 200 && $(jq -r .step "$WORK/body") == enroll ]] && pass "reset brings enrollment back" \
   || fail "after reset: $(cat "$WORK/body")"

@@ -30,6 +30,11 @@ pub fn render(ctx: &AppContext, settings: &Settings, apps: &[apps::Model]) -> St
         let (Some(domain), Some(port)) = (&app.domain, app.port) else {
             continue;
         };
+        // Checked again here: the panel's port can change after the app's was saved.
+        if is_reserved_port(ctx, port) {
+            tracing::warn!(slug = app.slug, port, "domain skipped: port is reserved");
+            continue;
+        }
         let scheme = if app.https { "" } else { "http://" };
         let _ = write!(
             out,
