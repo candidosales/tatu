@@ -4,10 +4,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
-### Changed
-
-- Tatu is now licensed under Apache-2.0 instead of MIT.
-
 ## [0.12.0] - 2026-12-14
 
 ### Added
@@ -19,14 +15,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 - MCP app listings and status responses omit database connection URLs. Slack delivery errors omit webhook URLs from logs.
 - Database connection previews mask passwords that contain special characters.
+- Resetting a user's two-factor authentication also revokes their MCP token. `user:create` reads the password from standard input.
+- Caddy no longer routes an app to a port reserved for the panel or the Caddy admin API. The open-port check flags any container port published beyond loopback.
 
 ### Changed
 
+- Tatu is licensed under Apache-2.0 instead of MIT.
 - Scheduled jobs use Jiff's bundled time zone database in place of the unmaintained chrono-tz dependency.
 
 ### Fixed
 
 - The deploy key link opens the correct GitHub page. Live log counts follow the current filter, and copy failures are visible.
+- A deploy that errors ends as failed and sends the deploy-failed alert. Git steps and Docker Compose commands time out, so one hung build no longer blocks every other deploy.
+- Pushes that arrive during a deploy queue a single follow-up deploy. A deploy left running by a killed task is marked failed.
+- An app that fails to provision is removed, so its name can be reused. Deleting an app with a GitLab webhook always finishes.
 
 ## [0.11.1] - 2026-12-13
 
