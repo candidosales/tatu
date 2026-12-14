@@ -19,7 +19,7 @@ Out of scope: backups, metrics, multiple servers, teams, rollback UI.
 ## Stack
 
 - Backend: Loco (SQLite, `BackgroundAsync` workers, session auth: HttpOnly cookie, sessions stored in SQLite).
-- Frontend: Vite+ SPA (`vp check` formats, lints and type-checks; `vp build` bundles) with TanStack Router, React Query and Tailwind, served by Loco from `frontend/dist`.
+- Frontend: TanStack Start in SPA mode on Vite+ (`vp check` formats, lints and type-checks; `vp build` bundles and prerenders one `index.html` shell), with file routes in `frontend/src/routes/`, React Query and Tailwind, served by Loco from `frontend/dist`. No Node process runs in production.
 - Proxy: Caddy, config generated from the apps table.
 
 ## Model

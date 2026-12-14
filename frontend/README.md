@@ -3,9 +3,9 @@
 ## Batteries included
 
 - [TypeScript](https://www.typescriptlang.org/): A typed superset of JavaScript
-- [Vite](https://vitejs.dev/): A fast frontend build tool
+- [Vite+](https://viteplus.dev/): Build, format, lint and type check
 - [React](https://reactjs.org/): A JavaScript library for building user interfaces
-- [React Router](https://reactrouter.com/): Client-side routing
+- [TanStack Start](https://tanstack.com/start/latest) in SPA mode: file routes in `src/routes/`; the build prerenders one `index.html` shell
 - [TanStack Query](https://tanstack.com/query/latest): Data fetching and caching
 
 # Development

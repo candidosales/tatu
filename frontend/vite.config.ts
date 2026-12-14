@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv, lazyPlugins } from 'vite-plus'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 
 // The backend reads its port from `PORT` (see `config/development.yaml`:
 // `get_env(name="PORT", default="5150")`), so this proxy has to read the same
@@ -14,9 +15,13 @@ export default defineConfig(({ mode }) => {
   const backendPort = env.PORT || '5150'
 
   return {
-    fmt: { singleQuote: true, semi: false, ignorePatterns: ['src/bindings/**'] },
+    fmt: {
+      singleQuote: true,
+      semi: false,
+      ignorePatterns: ['src/bindings/**', 'src/routeTree.gen.ts', 'src/fonts/**'],
+    },
     lint: {
-      ignorePatterns: ['src/bindings/**', 'dist/**'],
+      ignorePatterns: ['src/bindings/**', 'src/routeTree.gen.ts', 'dist/**', '.server/**'],
       jsPlugins: [
         { name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' },
         'oxlint-tailwindcss',
@@ -29,8 +34,18 @@ export default defineConfig(({ mode }) => {
       },
       options: { typeAware: true, typeCheck: true },
     },
-    plugins: lazyPlugins(() => [react(), tailwindcss()]),
-    build: { outDir: 'dist' },
+    // SPA mode: the build prerenders one `index.html` shell; Loco serves it
+    // for every client route. No Node server runs in production.
+    plugins: lazyPlugins(() => [
+      tanstackStart({ spa: { enabled: true, prerender: { outputPath: '/index' } } }),
+      react(),
+      tailwindcss(),
+    ]),
+    // Loco serves `dist`; the server bundle only exists to render the shell.
+    environments: {
+      client: { build: { outDir: 'dist' } },
+      ssr: { build: { outDir: '.server' } },
+    },
     server: {
       port: 5173,
       proxy: { '/api': `http://localhost:${backendPort}` },
