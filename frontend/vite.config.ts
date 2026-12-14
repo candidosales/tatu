@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
     fmt: {
       singleQuote: true,
       semi: false,
-      ignorePatterns: ['src/bindings/**', 'src/routeTree.gen.ts'],
+      ignorePatterns: ['src/bindings/**', 'src/routeTree.gen.ts', 'src/fonts/**'],
     },
     lint: {
       ignorePatterns: ['src/bindings/**', 'src/routeTree.gen.ts', 'dist/**', '.server/**'],

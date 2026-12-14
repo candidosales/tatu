@@ -1,7 +1,5 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/bricolage-grotesque';
-@import '@fontsource-variable/geist';
-@import '@fontsource-variable/geist-mono';
+@import './fonts/fonts.css';
 
 @theme {
   --font-sans: 'Geist Variable', system-ui, sans-serif;
