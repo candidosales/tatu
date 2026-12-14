@@ -47,7 +47,15 @@ pub fn render(ctx: &AppContext, settings: &Settings, apps: &[apps::Model]) -> St
 /// `BadRequest` with Caddy's message when Caddy refuses the config or is not
 /// running; I/O errors otherwise.
 pub async fn apply(settings: &Settings, text: &str) -> Result<()> {
-    let next = settings.caddyfile.with_extension("next");
+    // Per call: the server and a `caddy:sync` task must not reload each other's file.
+    let next = settings.caddyfile.with_extension(format!(
+        "next.{}.{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    ));
     if let Some(dir) = next.parent() {
         tokio::fs::create_dir_all(dir).await?;
     }

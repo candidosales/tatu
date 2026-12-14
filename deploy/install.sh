@@ -75,6 +75,9 @@ fi
 cat > /usr/local/bin/tatu <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
+# The service starts from a clean environment; a PORT from this shell would
+# make caddy:sync proxy /hooks/* to a port the panel does not listen on.
+unset PORT
 set -a; . /srv/tatu/tatu.env; set +a
 cd /srv/tatu && LOCO_ENV=production exec runuser -u tatu -- /srv/tatu/bin/tatu-cli "$@"
 SH
