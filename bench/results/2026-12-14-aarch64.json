@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-14T17:38:06Z",
+  "arch": "aarch64",
+  "host": "Ubuntu 24.04 container, own dockerd, 2 CPU, 4 GB",
+  "settle_s": 120,
+  "cpu_window_s": 300,
+  "runs": [
+    {
+      "name": "baseline",
+      "mem_mb": 41,
+      "cpu_pct": 0.16,
+      "images": 0,
+      "containers": 0,
+      "processes": 7,
+      "disk_mb": 1,
+      "listening": "",
+      "parts": "\ndockerd=78MiB containerd=46MiB ",
+      "install_s": 0
+    },
+    {
+      "name": "dokploy",
+      "mem_mb": 729,
+      "cpu_pct": 1.10,
+      "images": 4,
+      "containers": 3,
+      "processes": 30,
+      "disk_mb": 5965,
+      "listening": "*:2377 *:7946 0.0.0.0:3000 0.0.0.0:443 0.0.0.0:80 [::]:3000 [::]:443 [::]:80",
+      "parts": "dokploy-traefik=0B dokploy.1.r9n4xfzbhxc3pqyqbb5giikb1=0B dokploy-postgres.1.k20zuv78pkgudde3frlu9b9u7=0B\ndockerd=135MiB containerd=71MiB ",
+      "install_s": 50,
+      "ready_s": 50,
+      "version": "dokploy/dokploy:v0.31.12"
+    },
+    {
+      "name": "tatu",
+      "mem_mb": 125,
+      "cpu_pct": 0.73,
+      "images": 0,
+      "containers": 0,
+      "processes": 10,
+      "disk_mb": 73,
+      "listening": "127.0.0.1:2019 127.0.0.1:5150",
+      "parts": "\ndockerd=77MiB containerd=46MiB caddy=34MiB tatu-cli=23MiB ",
+      "install_s": 10,
+      "ready_s": 10,
+      "version": "v0.12.0"
+    }
+  ]
+}

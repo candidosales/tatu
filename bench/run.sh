@@ -7,6 +7,8 @@
 # The hosts run one at a time so they never compete for the CPU.
 #
 # usage: bench/run.sh [tatu-version]   (default: latest release)
+#        TATU_TARBALL=path/to/tatu.tar.gz bench/run.sh vX.Y.Z   (a local build, when the
+#        release has no archive for this CPU; the tag is only the label in the report)
 # output: bench/results/<date>-<arch>.md and .json
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -104,8 +106,12 @@ results+=("$(measure dokploy | jq --argjson i $((t1-t0)) --argjson r $((t2-t0)) 
 docker rm -fv bench-dokploy >/dev/null
 
 echo "== tatu $TATU_VERSION"
-gh release download "$TATU_VERSION" -R candidosales/tatu -p "tatu-$TARCH.tar.gz*" -D "$WORK" --clobber
-(cd "$WORK" && shasum -a 256 -c "tatu-$TARCH.tar.gz.sha256" >/dev/null)
+if [[ -n ${TATU_TARBALL:-} ]]; then
+  cp "$TATU_TARBALL" "$WORK/tatu-$TARCH.tar.gz"
+else
+  gh release download "$TATU_VERSION" -R candidosales/tatu -p "tatu-$TARCH.tar.gz*" -D "$WORK" --clobber
+  (cd "$WORK" && shasum -a 256 -c "tatu-$TARCH.tar.gz.sha256" >/dev/null)
+fi
 start_host tatu
 t0=$(date +%s)
 host tatu "set -e; apt-get update -q >/dev/null; cd /root && tar xzf /work/tatu-$TARCH.tar.gz && cd tatu && ./deploy/install.sh >/dev/null
