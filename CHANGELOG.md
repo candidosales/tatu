@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed
+
+- Tatu is now licensed under Apache-2.0 instead of MIT.
+
 ## [0.12.0] - 2026-12-14
 
 ### Added
