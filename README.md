@@ -13,7 +13,7 @@
   <a href="https://github.com/candidosales/tatu/releases/latest"><img src="https://img.shields.io/github/v/release/candidosales/tatu?color=6b9a5b" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/rust-loco-b7410e" alt="Rust + Loco">
   <img src="https://img.shields.io/badge/license-Apache--2.0-6b9a5b" alt="Apache-2.0 license">
-  <a href="BENCHMARK.md"><img src="https://img.shields.io/badge/idle%20RSS-54%20MiB-2b2620" alt="Tatu and Caddy idle RSS in v0.1.1"></a>
+  <a href="BENCHMARK.md"><img src="https://img.shields.io/badge/idle%20RSS-57%20MiB-2b2620" alt="Tatu and Caddy idle RSS in v0.12.0"></a>
 </p>
 
 <p align="center">
@@ -28,15 +28,15 @@ Tatu does less on purpose. Tatu itself runs no Swarm, Traefik, Postgres or Redis
 
 ## Why Tatu
 
-Measured with Tatu v0.1.1 and Dokploy v0.31.9 on separate Ubuntu 24.04 test hosts with 2 CPUs and 4 GB, nothing deployed. The Tatu archive and main Dokploy image were downloaded before timing. Full method in [BENCHMARK.md](BENCHMARK.md).
+Measured with Tatu v0.12.0 and Dokploy v0.31.12 on separate Ubuntu 24.04 test hosts with 2 CPUs and 4 GB, nothing deployed. The Tatu archive and main Dokploy image were downloaded before timing. Full method in [BENCHMARK.md](BENCHMARK.md).
 
 | | Tatu | Dokploy |
 |---|---|---|
-| Host memory | **97 MiB** | 688 MiB |
-| CPU at idle | **0.60%** of a core | 1.37% |
-| Disk | **61 MiB** | 5,996 MiB |
+| Host memory | **125 MiB** | 729 MiB |
+| CPU at idle | **0.73%** of a core | 1.10% |
+| Disk | **73 MiB** | 5,965 MiB |
 | Containers of its own | **0** | 3 |
-| Install until the panel answers | **6 s** | 77 s |
+| Install until the panel answers | **10 s** | 50 s |
 | Ports open to the internet at install | **none** | 80, 443, 3000, 2377, 7946 |
 
 The panel is not on the internet. It listens on `127.0.0.1` and you reach it through an SSH tunnel. Publicly, Caddy serves only `/hooks/*` and the domains of your apps.
@@ -46,7 +46,7 @@ The panel is not on the internet. It listens on `127.0.0.1` and you reach it thr
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/scale-dark.webp">
-    <img alt="Scale from a bare VPS over SSH (0 MB) to full platforms: Tatu at 54 MB near the light end, then Coolify and Dokploy at 2 GB, Openship at 4 GB (its smallest Cloud plan) and Temps at 4 GB" src="docs/scale-light.webp" width="100%">
+    <img alt="Scale from a bare VPS over SSH (0 MB) to full platforms: Tatu at 57 MB near the light end, then Coolify and Dokploy at 2 GB, Openship at 4 GB (its smallest Cloud plan) and Temps at 4 GB" src="docs/scale-light.webp" width="100%">
   </picture>
 </p>
 
