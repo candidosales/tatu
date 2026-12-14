@@ -1,6 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ClientOnly, createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
 import { lazy, type ReactNode } from 'react'
+import bricolage from '../fonts/bricolage-grotesque-core-wght-normal.woff2?url'
+import geist from '../fonts/geist-core-wght-normal.woff2?url'
+import geistMono from '../fonts/geist-mono-core-wght-normal.woff2?url'
 import css from '../index.css?url'
 
 const queryClient = new QueryClient()
@@ -17,6 +20,14 @@ export const Route = createRootRoute({
     ],
     links: [
       { rel: 'stylesheet', href: css },
+      // Core subsets from fonts/build.py: every screen uses all three.
+      ...[bricolage, geist, geistMono].map((href) => ({
+        rel: 'preload',
+        href,
+        as: 'font',
+        type: 'font/woff2',
+        crossOrigin: 'anonymous' as const,
+      })),
       { rel: 'icon', href: '/favicon.ico?v=2', sizes: 'any' },
       { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
     ],
