@@ -73,7 +73,7 @@ export function CloneTest({
       {r && !r.ok && repo && (
         <a
           className="shrink-0 text-xs underline text-bad"
-          href={`https://github.com/${repo}/settings/keys/new`}
+          href={`${repo}/settings/keys/new`}
           target="_blank"
           rel="noreferrer"
         >

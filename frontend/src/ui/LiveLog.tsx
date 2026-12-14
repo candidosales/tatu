@@ -133,7 +133,7 @@ function parse(raw: string): Line {
   return line
 }
 
-// ponytail: reparses the visible tail on every chunk; incremental parsing if 5000 lines lag.
+// ponytail: reparses the kept tail on every chunk; incremental parsing if 5000 lines lag.
 const MAX_LINES = 5000
 
 /**
@@ -227,7 +227,17 @@ export function LiveLog({
   useEffect(() => {
     const source = new EventSource(url)
     source.onopen = () => setText('')
-    source.onmessage = (e) => setText((t) => t + JSON.parse(e.data))
+    source.onmessage = (e) =>
+      setText((t) => {
+        // Keep only the last MAX_LINES lines, so a followed log stays bounded.
+        const next = t + JSON.parse(e.data)
+        let i = next.length
+        for (let n = 0; n <= MAX_LINES; n++) {
+          i = next.lastIndexOf('\n', i - 1)
+          if (i <= 0) return next
+        }
+        return next.slice(i + 1)
+      })
     source.addEventListener('end', () => {
       source.close()
       void queryClient.invalidateQueries({ queryKey: ['apps'] })
@@ -246,8 +256,8 @@ export function LiveLog({
     return needle ? lines.filter((l) => l.plain.toLowerCase().includes(needle)) : lines
   }, [lines, q])
   const many = new Set(lines.map((l) => l.service).filter(Boolean)).size > 1
-  const errors = lines.filter((l) => l.level === 'error').length
-  const warns = lines.filter((l) => l.level === 'warn').length
+  const errors = shown.filter((l) => l.level === 'error').length
+  const warns = shown.filter((l) => l.level === 'warn').length
 
   // Follow new lines only while the reader sits at the bottom. Watching the content's size,
   // not the line count, also catches late reflows (web font load, wrap) and a resized box.

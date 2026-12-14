@@ -133,12 +133,17 @@ networks:
       </div>
     </div>
   )
-  const masked = db.url.replace(/:([^:@/]+)@/, ':••••••••@')
+  // Greedy to the last `@`, so a password with `/`, `:` or `@` is still hidden.
+  const masked = db.url.replace(/^([^:]+:\/\/[^:@/]*:).*@/, '$1••••••••@')
   return (
     <div className="rounded-2xl bg-white ring-1 ring-line p-5 space-y-5">
       {row(t.db.url, db.url, masked)}
       {db.tunnel_port && row(t.db.tunnel, tunnel)}
-      {row(t.db.compose, snippet, snippet.replace(db.url, masked))}
+      {row(
+        t.db.compose,
+        snippet,
+        snippet.replace(db.url, () => masked),
+      )}
     </div>
   )
 }

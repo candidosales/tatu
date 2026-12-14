@@ -242,7 +242,8 @@ impl Outbox {
                     res.status(),
                     res.text().await.unwrap_or_default()
                 )),
-                Err(e) => Some(e.to_string()),
+                // the Slack URL is a credential; reqwest puts it in the message
+                Err(e) => Some(e.without_url().to_string()),
             };
             match err {
                 None => tracing::info!(channel, subject = l.subject, "alert sent"),
