@@ -83,7 +83,7 @@ impl Tatu {
             let recent = deployments::Model::recent_for_app(&self.ctx.db, app.id, 1)
                 .await
                 .map_err(|e| e.to_string())?;
-            out.push(App::new(&settings, app, recent));
+            out.push(App::for_agent(&settings, app, recent));
         }
         json(&out)
     }
@@ -104,7 +104,7 @@ impl Tatu {
             .collect();
         Ok(format!(
             "{}\n\n{}",
-            json(&App::new(&settings, app, recent))?,
+            json(&App::for_agent(&settings, app, recent))?,
             json(&services)?
         ))
     }

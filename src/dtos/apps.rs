@@ -88,6 +88,19 @@ impl App {
         Self::build(settings, app, deployments, false)
     }
 
+    /// For MCP clients: no `database`, whose `url` carries the password from `.env`.
+    #[must_use]
+    pub fn for_agent(
+        settings: &Settings,
+        app: apps::Model,
+        deployments: Vec<deployments::Model>,
+    ) -> Self {
+        Self {
+            database: None,
+            ..Self::new(settings, app, deployments)
+        }
+    }
+
     #[must_use]
     pub fn created(settings: &Settings, app: apps::Model) -> Self {
         Self::build(settings, app, vec![], true)

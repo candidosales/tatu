@@ -100,11 +100,12 @@ export function Square({ d, fresh }: { d: Deployment; fresh?: boolean }) {
 
 export function Copy({ text }: { text: string | (() => Promise<string>) }) {
   const [done, setDone] = useState(false)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
-    if (!done) return
-    const id = setTimeout(() => setDone(false), 1500)
+    if (!done && !failed) return
+    const id = setTimeout(() => (setDone(false), setFailed(false)), 1500)
     return () => clearTimeout(id)
-  }, [done])
+  }, [done, failed])
   const face =
     'col-start-1 row-start-1 inline-flex items-center gap-1 transition-[opacity,scale,filter] duration-150 ease-(--ease-out)'
   const off = 'opacity-0 scale-80 blur-[2px]'
@@ -112,13 +113,17 @@ export function Copy({ text }: { text: string | (() => Promise<string>) }) {
     <button
       type="button"
       onClick={async () => {
-        await navigator.clipboard.writeText(typeof text === 'string' ? text : await text())
-        setDone(true)
+        try {
+          await navigator.clipboard.writeText(typeof text === 'string' ? text : await text())
+          setDone(true)
+        } catch {
+          setFailed(true)
+        }
       }}
       className="shrink-0 inline-grid justify-items-center px-3.5 py-1.5 rounded-full ring-1 ring-[#d8cdbb] text-xs cursor-pointer hover:bg-white transition-transform duration-150 ease-(--ease-out) active:scale-97"
     >
-      <span aria-hidden={done} className={`${face} ${done ? off : ''}`}>
-        {t.kit.copy}
+      <span aria-hidden={done} className={`${face} ${done ? off : ''} ${failed ? 'text-bad' : ''}`}>
+        {failed ? t.apps.failed : t.kit.copy}
       </span>
       <span aria-hidden={!done} className={`${face} ${done ? '' : off}`}>
         <svg
