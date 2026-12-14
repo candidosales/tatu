@@ -216,7 +216,7 @@ export function Deploys() {
 export function Env() {
   const { slug } = useApp()
   const queryClient = useQueryClient()
-  const { data } = useQuery({
+  const { data, error } = useQuery({
     queryKey: ['env', slug],
     queryFn: () => api(`/api/apps/${slug}/env`).then((r) => r.text()),
   })
@@ -253,6 +253,8 @@ export function Env() {
         <textarea
           value={value}
           onChange={(e) => setDraft(e.target.value)}
+          // A draft typed before the file loads would replace the whole file on save.
+          readOnly={data === undefined}
           spellCheck={false}
           rows={14}
           placeholder={t.app.envPlaceholder}
@@ -279,19 +281,24 @@ export function Env() {
           )}
         </button>
       )}
-      {save.error && <p className="text-bad text-xs mt-2">{String(save.error.message)}</p>}
+      {(error ?? save.error) && (
+        <p className="text-bad text-xs mt-2">{String((error ?? save.error)!.message)}</p>
+      )}
       <div className="mt-4 flex gap-2 justify-end items-center">
         {save.isSuccess && draft === undefined && (
           <span className="text-xs text-ok me-2">{t.kit.saved}</span>
         )}
         <Button
           ghost
-          disabled={save.isPending || draft === undefined}
+          disabled={save.isPending || draft === undefined || data === undefined}
           onClick={() => save.mutate(false)}
         >
           {t.kit.save}
         </Button>
-        <Button disabled={save.isPending || draft === undefined} onClick={() => save.mutate(true)}>
+        <Button
+          disabled={save.isPending || draft === undefined || data === undefined}
+          onClick={() => save.mutate(true)}
+        >
           {t.app.saveAndDeploy}
         </Button>
       </div>

@@ -1,5 +1,5 @@
 //! Health checks of the machine Tatu runs on, each with the fix when it fails.
-use std::{net::TcpStream, time::Duration};
+use std::time::Duration;
 
 use crate::dtos::server::Check;
 
@@ -42,8 +42,12 @@ pub async fn run() -> Vec<Check> {
         }),
     }
 
-    let caddy_up =
-        TcpStream::connect_timeout(&([127, 0, 0, 1], 2019).into(), Duration::from_secs(1)).is_ok();
+    let caddy_up = tokio::time::timeout(
+        Duration::from_secs(1),
+        tokio::net::TcpStream::connect(("127.0.0.1", 2019)),
+    )
+    .await
+    .is_ok_and(|c| c.is_ok());
     let version = output("caddy", &["version"]).await;
     let version = version
         .as_deref()

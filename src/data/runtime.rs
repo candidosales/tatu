@@ -39,8 +39,9 @@ struct InspectState {
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct InspectConfig {
+    // Docker writes `null` for a container without labels.
     #[serde(default)]
-    labels: std::collections::BTreeMap<String, String>,
+    labels: Option<std::collections::BTreeMap<String, String>>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
@@ -57,12 +58,21 @@ struct Binding {
 /// Every container of the app, stopped ones included, sorted by service
 /// then name. Empty when docker is unreachable or nothing was ever started.
 pub async fn services(slug: &str) -> Vec<Container> {
-    let Ok(ids) = tokio::process::Command::new("docker")
+    let ids = match tokio::process::Command::new("docker")
         .args(["compose", "-p", slug, "ps", "-aq"])
         .output()
         .await
-    else {
-        return vec![];
+    {
+        Ok(o) if o.status.success() => o,
+        Ok(o) => {
+            let err = String::from_utf8_lossy(&o.stderr);
+            tracing::warn!(slug, error = %err.trim(), "docker compose ps failed");
+            return vec![];
+        }
+        Err(e) => {
+            tracing::warn!(slug, error = %e, "docker compose ps failed");
+            return vec![];
+        }
     };
     let ids = String::from_utf8_lossy(&ids.stdout);
     if ids.trim().is_empty() {
@@ -76,28 +86,42 @@ pub async fn services(slug: &str) -> Vec<Container> {
     else {
         return vec![];
     };
-    let mut all: Vec<Container> = serde_json::from_slice::<Vec<Inspect>>(&out.stdout)
-        .unwrap_or_default()
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        tracing::warn!(slug, error = %err.trim(), "docker inspect failed");
+    }
+    // One by one, so a container docker describes oddly does not hide the rest.
+    let items: Vec<serde_json::Value> = serde_json::from_slice(&out.stdout).unwrap_or_default();
+    let mut all: Vec<Container> = items
         .into_iter()
+        .filter_map(|v| {
+            serde_json::from_value::<Inspect>(v)
+                .inspect_err(|e| tracing::warn!(slug, error = %e, "docker inspect unreadable"))
+                .ok()
+        })
         .map(|i| Container {
             service: i
                 .config
                 .labels
-                .get("com.docker.compose.service")
-                .cloned()
+                .and_then(|mut l| l.remove("com.docker.compose.service"))
                 .unwrap_or_default(),
             name: i.name.trim_start_matches('/').to_string(),
             exit_code: (i.state.status == "exited" && i.state.exit_code != 0)
                 .then_some(i.state.exit_code),
             state: i.state.status,
             restarts: i.restart_count,
+            // The lowest container port, by number: the keys sort as text ("443/tcp" < "80/tcp").
             port: i
                 .network_settings
                 .ports
-                .into_values()
-                .flatten()
-                .flatten()
-                .find_map(|b| b.host_port.parse().ok()),
+                .into_iter()
+                .filter_map(|(k, b)| {
+                    let inner: u16 = k.split('/').next()?.parse().ok()?;
+                    let host: u16 = b?.into_iter().find_map(|b| b.host_port.parse().ok())?;
+                    Some((inner, host))
+                })
+                .min()
+                .map(|(_, host)| host),
         })
         .collect();
     all.sort_by(|a, b| (&a.service, &a.name).cmp(&(&b.service, &b.name)));

@@ -128,7 +128,17 @@ impl Model {
         }
         .insert(&ctx.db)
         .await?;
-        params.source.provision(ctx, &settings, &app).await?;
+        if let Err(e) = params.source.provision(ctx, &settings, &app).await {
+            // Undo the half-made app, so the slug is free to retry.
+            let _ = params.source.release(&ctx.db, &settings, &app.slug).await;
+            let _ = std::fs::remove_file(settings.env_file(&app.slug));
+            deployments::Entity::delete_many()
+                .filter(deployments::deployments::Column::AppId.eq(app.id))
+                .exec(&ctx.db)
+                .await?;
+            app.delete(&ctx.db).await?;
+            return Err(e);
+        }
         Ok(app)
     }
 

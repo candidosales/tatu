@@ -104,8 +104,8 @@ impl Source {
     /// Readies a just-created app: a deploy key app gets its key, which the
     /// user adds to the repo before the first deploy; a template gets its
     /// `.env` with fresh passwords and starts at once; a connected app gets
-    /// its GitLab webhook if needed and deploys at once. When the webhook is
-    /// refused the app is deleted, so nothing half-made stays.
+    /// its GitLab webhook if needed and deploys at once. On failure
+    /// `apps::Model::create` deletes the app, so nothing half-made stays.
     ///
     /// # Errors
     /// When `ssh-keygen` fails, GitLab refuses the webhook, or the queue fails.
@@ -132,15 +132,9 @@ impl Source {
                     .write_all(env.as_bytes())?;
             }
             Self::GitLab { repo } => {
-                let added = async {
-                    let (g, token) = gitlab_api::connected(&ctx.db).await?;
-                    let url = settings.webhook_url(&app.slug);
-                    gitlab_api::add_hook(&g.base_url, &token, repo, &url, &app.webhook_secret).await
-                };
-                if let Err(e) = added.await {
-                    app.clone().delete(&ctx.db).await?;
-                    return Err(e);
-                }
+                let (g, token) = gitlab_api::connected(&ctx.db).await?;
+                let url = settings.webhook_url(&app.slug);
+                gitlab_api::add_hook(&g.base_url, &token, repo, &url, &app.webhook_secret).await?;
             }
         }
         deployments::Model::start(ctx, app.id, deployments::Trigger::Manual).await?;

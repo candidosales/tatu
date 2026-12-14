@@ -86,6 +86,15 @@ impl Model {
     /// # Errors
     /// On database or queue errors.
     pub async fn start(ctx: &AppContext, app_id: i64, trigger: Trigger) -> Result<Self> {
+        // A queued deploy fetches the branch when it runs, so a push burst needs only one.
+        if let Some(d) = deployments::Entity::find()
+            .filter(deployments::Column::AppId.eq(app_id))
+            .filter(deployments::Column::Status.eq(Status::Queued.as_str()))
+            .one(&ctx.db)
+            .await?
+        {
+            return Ok(d);
+        }
         let d = Self::enqueue(&ctx.db, app_id, trigger).await?;
         DeployWorker::perform_later(
             ctx,
@@ -197,11 +206,19 @@ impl Model {
     /// # Errors
     /// On database errors.
     pub async fn active_for(db: &DatabaseConnection, app_id: i64) -> ModelResult<bool> {
+        // A `running` row older than any deploy can take was left by a killed
+        // `deploy` task; the server only sweeps those when it restarts.
+        let stale = chrono::Utc::now() - chrono::Duration::hours(2);
         Ok(deployments::Entity::find()
             .filter(deployments::Column::AppId.eq(app_id))
             .filter(
-                deployments::Column::Status
-                    .is_in([Status::Queued.as_str(), Status::Running.as_str()]),
+                Condition::any()
+                    .add(deployments::Column::Status.eq(Status::Queued.as_str()))
+                    .add(
+                        Condition::all()
+                            .add(deployments::Column::Status.eq(Status::Running.as_str()))
+                            .add(deployments::Column::StartedAt.gt(stale)),
+                    ),
             )
             .count(db)
             .await?
