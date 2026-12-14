@@ -1,0 +1,12 @@
+{
+  "tags": [
+    "axum",
+    "github-actions",
+    "rust"
+  ],
+  "sentinels": [
+    "Cargo.toml"
+  ],
+  "detectedAt": "2026-12-13T22:44:52.083Z",
+  "rootPath": "/Users/candidogomes/Documents/Projects/tatu"
+}
