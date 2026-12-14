@@ -205,7 +205,7 @@ Create your user in Bash:
 ```bash
 read -rs -p "Panel password: " panel_password
 echo
-tatu task user:create email:you@example.com name:You password:"$panel_password"
+tatu task user:create email:you@example.com name:You <<< "$panel_password"
 unset panel_password
 ```
 
@@ -282,8 +282,8 @@ Adding or changing a webhook URL in the panel makes a new secret and shows it on
 
 | Command | What it does |
 | :--- | :--- |
-| `tatu task user:create email:… name:… password:…` | Create the panel user |
-| `tatu task user:totp_reset email:…` | Lost phone: next sign-in enrolls a new authenticator |
+| `tatu task user:create email:… name:… <<< "$panel_password"` | Create the panel user |
+| `tatu task user:totp_reset email:…` | Lost phone: next sign-in enrolls a new authenticator; the MCP token is rotated |
 | `tatu task user:delete pid:…` | Delete a user after confirmation |
 | `tatu task app:create slug:… repo:… branch:…` | Create an app and print its deploy key and webhook details |
 | `tatu task deploy slug:…` | Deploy an app from the shell |

@@ -116,5 +116,5 @@ if grep -q CHANGE_ME /srv/tatu/tatu.env; then
 fi
 systemctl restart tatu
 echo "Tatu running on 127.0.0.1:5150."
-echo "Create your user: tatu task user:create email:you@example.com name:You password:..."
+echo "Create your user: tatu task user:create email:you@example.com name:You <<< \"\$panel_password\""
 echo "Then from your machine: ssh -L 5150:127.0.0.1:5150 you@your-server and open http://localhost:5150"

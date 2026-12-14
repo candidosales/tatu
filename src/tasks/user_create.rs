@@ -8,7 +8,7 @@ impl Task for UserCreate {
     fn task(&self) -> TaskInfo {
         TaskInfo {
             name: "user:create".to_string(),
-            detail: "Create a new user with email, name, and password.\nUsage:\ncargo run task user:create email:user@example.com name:\"John Doe\" password:\"securepassword\"".to_string(),
+            detail: "Create a new user; the password is read from stdin.\nUsage:\ntatu task user:create email:user@example.com name:\"John Doe\" <<< \"$panel_password\"".to_string(),
         }
     }
     async fn run(&self, app_context: &AppContext, vars: &task::Vars) -> Result<()> {
@@ -18,13 +18,21 @@ impl Task for UserCreate {
         let name = vars
             .cli_arg("name")
             .map_err(|_| Error::string("name is mandatory"))?;
-        let password = vars
-            .cli_arg("password")
-            .map_err(|_| Error::string("password is mandatory"))?;
+        // stdin, not argv: other local users can read a process's arguments.
+        let password = if let Ok(p) = vars.cli_arg("password") {
+            p.to_string()
+        } else {
+            let mut line = String::new();
+            std::io::stdin().read_line(&mut line)?;
+            line.trim_end_matches(['\r', '\n']).to_string()
+        };
+        if password.is_empty() {
+            return Err(Error::string("password is mandatory"));
+        }
 
         let register_params = RegisterParams {
             email: email.to_owned(),
-            password: password.to_owned(),
+            password,
             name: name.to_owned(),
         };
 
