@@ -185,6 +185,12 @@ agent-browser get text body | grep -q 'Email Sending · Edit' && pass "names the
 agent-browser get text body | grep -q 'Authentication error' && fail "raw 401 body shown" || pass "raw 401 body hidden"
 agent-browser screenshot "$ART/cf-denied.png" >/dev/null
 
+# An emptied limit field goes back to the saved value instead of sending 0.
+CPU='input[aria-label=CPU]'
+cpu=$(agent-browser get value "$CPU")
+agent-browser fill "$CPU" '' >/dev/null; agent-browser press Tab >/dev/null; agent-browser wait 500 >/dev/null
+[[ $(agent-browser get value "$CPU") == "$cpu" ]] && pass "emptied CPU limit shows $cpu again" || fail "emptied CPU limit left empty"
+
 name() { tr -c 'A-Za-z0-9-' '_'; }
 jq -c 'select(.body.html) | .body' "$MAILS" | while read -r m; do
   f="$ART/$(jq -j .subject <<<"$m" | name)"

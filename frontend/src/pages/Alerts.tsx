@@ -380,7 +380,8 @@ function RuleRow({
               aria-label={t.alerts.rules[r.key]}
               onBlur={(e) => {
                 const v = Number(e.target.value)
-                if (v !== a[field]) onSave({ [field]: v })
+                if (!e.target.value || !e.target.validity.valid) e.target.value = String(a[field])
+                else if (v !== a[field]) onSave({ [field]: v })
               }}
               className="w-14 h-7 rounded-lg bg-white ring-1 ring-line text-center text-ink outline-none focus:ring-ink"
             />

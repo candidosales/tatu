@@ -241,7 +241,7 @@ export function WebhookForm({ app, secret: given }: { app: App; secret?: string 
       </Row>
       <Row label="Secret">
         <Value>{shown && secret ? secret : MASK}</Value>
-        <Eye open={shown} onClick={async () => (shown || (await load()), setShown(!shown))} />
+        <Eye open={shown} onClick={async () => (shown || (await load()), setShown((v) => !v))} />
         <Copy text={load} />
       </Row>
       <Row label="SSL, events, Active">

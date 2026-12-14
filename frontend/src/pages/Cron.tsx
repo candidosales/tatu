@@ -112,7 +112,11 @@ export function Cron() {
               tabIndex={0}
               aria-expanded={open === j.id}
               onClick={() => setOpen(open === j.id ? undefined : j.id)}
-              onKeyDown={(e) => e.key === 'Enter' && setOpen(open === j.id ? undefined : j.id)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return
+                e.preventDefault()
+                setOpen(open === j.id ? undefined : j.id)
+              }}
               className="flex items-center gap-4 px-5 py-3.5 cursor-pointer hover:bg-sand/40"
             >
               <span
