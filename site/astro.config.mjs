@@ -2,6 +2,7 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { agentDocs } from './agent-docs.mjs';
+import { socialImage } from './src/social-image.mjs';
 
 export default defineConfig({
 	site: 'https://candidosales.github.io',
@@ -9,6 +10,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'tatu',
+			head: socialImage,
 			logo: { src: './src/assets/tatu.png' },
 			favicon: '/favicon.ico',
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/candidosales/tatu' }],

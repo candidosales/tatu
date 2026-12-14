@@ -6,6 +6,7 @@ import { Image } from 'astro:assets';
 import hero from '../assets/hero.webp';
 import logo from '../assets/tatu.png';
 import apps from '../../../docs/apps.webp';
+import { socialImage } from '../social-image.mjs';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const install =
@@ -24,7 +25,8 @@ const description =
 		<meta name="description" content={description} />
 		<meta property="og:title" content={title} />
 		<meta property="og:description" content={description} />
-		<meta property="og:image" content={new URL(hero.src, Astro.site)} />
+		<meta name="twitter:card" content="summary_large_image" />
+		{socialImage.map(({ attrs }) => <meta {...attrs} />)}
 		<link rel="icon" href={`${base}/favicon.ico`} />
 	</head>
 	<body>
