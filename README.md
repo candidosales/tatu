@@ -43,6 +43,13 @@ The panel is not on the internet. It listens on `127.0.0.1` and you reach it thr
 
 ## Compared
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/scale-dark.webp">
+    <img alt="Scale from a bare VPS over SSH (0 MB) to full platforms: Tatu at 54 MB near the light end, then Coolify and Dokploy at 2 GB, Openship at 4 GB (its smallest Cloud plan) and Temps at 4 GB" src="docs/scale-light.webp" width="100%">
+  </picture>
+</p>
+
 This feature overview is separate from the idle measurements above. Check the linked projects for current requirements and plan availability.
 
 | | VPS + SSH | Tatu | [Coolify](https://coolify.io/docs/) | [Dokploy](https://docs.dokploy.com/) | [Openship](https://openship.io/) | [Temps](https://temps.sh/) |
