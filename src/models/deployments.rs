@@ -256,13 +256,30 @@ pub(crate) static DEPLOY_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::cons
 impl Model {
     /// Fetch the app's configured branch, build and start it with compose.
     /// Output goes to `<logs_dir>/<id>.log`. The deployment ends as
-    /// `success` or `failed`; only infrastructure errors return `Err`.
+    /// `success` or `failed`, also when a step errors (full disk, say): the
+    /// error goes to the log, so the row never stays `running`.
     ///
     /// # Errors
-    /// On database errors or when the log file cannot be created.
-    #[allow(clippy::too_many_lines)] // one deploy, step by step: deploy, crash check, rollback
+    /// When the database cannot record the failure either.
     pub async fn run(db: &DatabaseConnection, settings: &Settings, id: i64) -> Result<Self> {
         let _guard = DEPLOY_LOCK.lock().await;
+        let err = match Self::execute(db, settings, id).await {
+            Ok(d) => return Ok(d),
+            Err(e) => e,
+        };
+        if let Ok(mut log) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(settings.log_file(id))
+        {
+            let _ = writeln!(log, "deploy error: {err}");
+        }
+        let d = Self::find_by_id(db, id).await.map_err(|_| err)?;
+        Ok(d.into_active_model().set_finished(db, false, None).await?)
+    }
+
+    #[allow(clippy::too_many_lines)] // one deploy, step by step: deploy, crash check, rollback
+    async fn execute(db: &DatabaseConnection, settings: &Settings, id: i64) -> Result<Self> {
         let deployment = Self::find_by_id(db, id).await?;
         let app = apps::Model::find_by_id(db, deployment.app_id).await?;
         let deployment = deployment.into_active_model().set_running(db).await?;
@@ -328,14 +345,23 @@ impl Model {
                     .stdin(std::process::Stdio::null())
                     .stdout(log.try_clone()?)
                     .stderr(log.try_clone()?)
-                    .status()
-                    .await;
-                if !matches!(status, Ok(s) if s.success()) {
-                    match &status {
-                        Ok(s) => writeln!(&log, "step failed: {s}")?,
-                        Err(e) => writeln!(&log, "step failed: {e}")?,
+                    .kill_on_drop(true)
+                    .status();
+                // A hung fetch would hold DEPLOY_LOCK for every app.
+                match tokio::time::timeout(std::time::Duration::from_mins(10), status).await {
+                    Ok(Ok(s)) if s.success() => {}
+                    Ok(Ok(s)) => {
+                        writeln!(&log, "step failed: {s}")?;
+                        return Ok(false);
                     }
-                    return Ok(false);
+                    Ok(Err(e)) => {
+                        writeln!(&log, "step failed: {e}")?;
+                        return Ok(false);
+                    }
+                    Err(_) => {
+                        writeln!(&log, "step failed: timed out after 10 min")?;
+                        return Ok(false);
+                    }
                 }
             }
             Ok(true)
