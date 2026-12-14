@@ -46,6 +46,8 @@ install -d -o tatu -g tatu -m 0700 /srv/tatu/{apps,logs,env,.ssh}
 install -d -o root -g root -m 0755 /srv/tatu/bin
 install -o root -g root -m 0755 tatu-cli /srv/tatu/bin/tatu-cli
 install -o root -g root -m 0755 deploy/tatu-root /srv/tatu/bin/tatu-root
+install -D -m 0755 deploy/tatu-access /usr/local/lib/tatu-access
+install -m 0644 deploy/tatu-access.service /etc/systemd/system/
 install -d -o root -g root -m 0755 /srv/tatu/config
 install -o root -g root -m 0644 config/production.yaml /srv/tatu/config/production.yaml
 rm -rf /srv/tatu/web && cp -R web /srv/tatu/web && chmod -R a+rX /srv/tatu/web
@@ -101,6 +103,7 @@ install -m 0644 deploy/tatu.service deploy/tatu-root.socket deploy/tatu-root@.se
 systemctl daemon-reload
 systemctl enable caddy tatu
 systemctl enable --now tatu-root.socket
+systemctl enable tatu-access.service
 systemctl restart caddy
 
 if grep -q CHANGE_ME /srv/tatu/tatu.env; then
@@ -111,4 +114,4 @@ fi
 systemctl restart tatu
 echo "Tatu running on 127.0.0.1:5150."
 echo "Create your user: tatu task user:create email:you@example.com name:You password:..."
-echo "Then from your machine: ssh -L 5150:127.0.0.1:5150 root@<server> and open http://localhost:5150"
+echo "Then from your machine: ssh -L 5150:127.0.0.1:5150 you@your-server and open http://localhost:5150"

@@ -145,9 +145,9 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
     data:
   ```
 
-- **Server page**: open ports (including ones Docker publishes past ufw), fail2ban, SSH hardening, pending updates with one-click upgrade, reboot.
+- **Server page** shows IPv4 and IPv6 firewall defaults, Docker port exposure, fail2ban and pending updates. [Restrict SSH to trusted addresses](https://candidosales.github.io/tatu/server/#restrict-ssh-access) and test a new login before the 60-second rollback.
 
-  <img src="docs/server.webp" width="640" alt="Server page with checks, open ports, firewall and updates">
+  <img src="docs/firewall-ssh.png" width="640" alt="Firewall and SSH checks with IPv4 and IPv6 policies and example trusted sources">
 
 - **Alerts** by email (Resend or Cloudflare), Slack or a signed webhook when an app goes down, a deploy fails, the disk fills, CPU or memory stay high, Docker or Caddy stop, a port opens to the internet, or a cron job fails. Monitored conditions trigger a recovery message when they clear. Each failed deployment sends a separate notification. Set the channels and turn rules on or off at `/server/alerts`.
 

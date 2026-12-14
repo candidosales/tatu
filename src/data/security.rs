@@ -11,7 +11,9 @@ use tokio::{
 
 use crate::{
     data::{server, settings::Settings},
-    dtos::security::{Banned, Fail2ban, Failed, Port, Security, Session, Ssh, SshKey, Update},
+    dtos::security::{
+        Access, Banned, Fail2ban, Failed, Port, Security, Session, Ssh, SshKey, Update,
+    },
 };
 
 /// `apt` and `unattended-upgrade` can take minutes.
@@ -28,6 +30,19 @@ pub enum Action {
         max_tries: u8,
     },
     SshConfirm,
+    AccessTest {
+        port: u16,
+        sources: Vec<String>,
+    },
+    AccessRemove {
+        port: u16,
+    },
+    AccessConfirm {
+        token: String,
+    },
+    AccessRevert {
+        token: String,
+    },
     KeyRemove {
         fingerprint: String,
     },
@@ -68,6 +83,12 @@ impl Action {
                 format!("ssh {} {root} {max_tries}", yn(*password))
             }
             Self::SshConfirm => "ssh-confirm".into(),
+            Self::AccessTest { port, sources } => {
+                format!("access-test {port} {}", sources.join(" "))
+            }
+            Self::AccessRemove { port } => format!("access-test {port} off"),
+            Self::AccessConfirm { token } => format!("access-confirm {token}"),
+            Self::AccessRevert { token } => format!("access-revert {token}"),
             Self::KeyRemove { fingerprint } => format!("key-remove {fingerprint}"),
             Self::F2bInstall => "f2b-install".into(),
             Self::F2bEnable { on } => format!("f2b-enable {}", yn(*on)),
@@ -130,7 +151,26 @@ async fn call(settings: &Settings, line: &str) -> Result<String> {
 }
 
 pub async fn run(settings: &Settings, action: &Action) -> Result<()> {
+    if matches!(action, Action::AccessTest { sources, .. }
+        if !(1..=16).contains(&sources.len()) || !sources.iter().all(|s| valid_source(s)))
+    {
+        return Err(Error::BadRequest("invalid_source".into()));
+    }
     call(settings, &action.line()).await.map(|_| ())
+}
+
+fn valid_source(source: &str) -> bool {
+    let (ip, bits) = source
+        .split_once('/')
+        .map_or((source, None), |(ip, b)| (ip, Some(b)));
+    let Ok(ip) = ip.parse::<IpAddr>() else {
+        return false;
+    };
+    let width = if ip.is_ipv4() { 32 } else { 128 };
+    bits.is_none_or(|b| {
+        b.parse::<u8>()
+            .is_ok_and(|n| n > 0 && n <= width && n.to_string() == b)
+    })
 }
 
 pub async fn status(settings: &Settings) -> Result<Security> {
@@ -139,6 +179,62 @@ pub async fn status(settings: &Settings) -> Result<Security> {
         .await
         .unwrap_or_default();
     Ok(parse(&out, &ps))
+}
+
+// Report UFW allow rules, not end-to-end reachability. Complex rules are inconclusive.
+fn ufw_rule(lines: &[&str], port: u16, v6: bool) -> &'static str {
+    let mut result = "none";
+    'rules: for line in lines {
+        let line = line.split('#').next().unwrap_or("").trim();
+        if line.contains("(v6)") != v6 {
+            continue;
+        }
+        let Some((target, source)) = line
+            .split_once(" ALLOW ")
+            .or_else(|| line.split_once(" LIMIT "))
+        else {
+            continue;
+        };
+        let source = source.trim();
+        let target = target.trim().trim_end_matches(" (v6)");
+        if source.starts_with("OUT ") || source.starts_with("FWD ") || target.ends_with("/udp") {
+            continue;
+        }
+        let target = target.strip_suffix("/tcp").unwrap_or(target);
+        let matches = match target {
+            "Anywhere" => true,
+            "OpenSSH" => port == 22,
+            _ => {
+                let mut matched = false;
+                for range in target.split(',') {
+                    let (lo, hi) = range.split_once(':').unwrap_or((range, range));
+                    let (Ok(lo), Ok(hi)) = (lo.parse::<u16>(), hi.parse::<u16>()) else {
+                        result = "unknown";
+                        continue 'rules;
+                    };
+                    matched |= (lo..=hi).contains(&port);
+                }
+                matched
+            }
+        };
+        if matches {
+            let src = source
+                .strip_prefix("IN ")
+                .unwrap_or(source)
+                .trim()
+                .trim_end_matches(" (v6)");
+            if matches!(src, "Anywhere" | "0.0.0.0/0" | "::/0") {
+                return "any";
+            }
+            // Only an unrestricted match is conclusive after an unfamiliar rule.
+            if !valid_source(src) {
+                result = "unknown";
+            } else if result == "none" {
+                result = "limited";
+            }
+        }
+    }
+    result
 }
 
 /// Parses `tatu-root status`: sections that start with `### <name>`.
@@ -206,25 +302,53 @@ fn parse(out: &str, docker_ps: &str) -> Security {
         .first()
         .and_then(|l| l.strip_prefix("Status: "))
         .map(str::to_string);
-    let allowed: Vec<(u16, u16)> = ufw_lines
-        .iter()
-        .filter(|l| l.contains(" ALLOW"))
-        .flat_map(|l| {
-            let first = l.split_whitespace().next().unwrap_or("");
-            let rule = if first == "OpenSSH" {
-                "22"
+    let policies = get("policies");
+    let info = get("access");
+    let mut access = Access {
+        policy: ["iptables ", "ip6tables "].map(|prefix| {
+            match policies.iter().find_map(|s| s.strip_prefix(prefix)) {
+                Some("DROP") => "deny",
+                Some("ACCEPT") => "allow",
+                _ => "unknown",
+            }
+            .into()
+        }),
+        available: info.contains(&format!("port {}", ssh.port).as_str()),
+        drift: info.contains(&"drift"),
+        ..Access::default()
+    };
+    for line in &info {
+        if let Some((deadline, token)) = line
+            .strip_prefix("deadline ")
+            .and_then(|s| s.split_once(' '))
+        {
+            let now = chrono::Utc::now().timestamp();
+            access.seconds = i32::try_from(
+                deadline
+                    .parse::<i64>()
+                    .unwrap_or(0)
+                    .saturating_sub(now)
+                    .max(0),
+            )
+            .unwrap_or(0);
+            access.pending = Some(token.into());
+        }
+        if let Some((port, sources)) = line.strip_prefix("# ").and_then(|s| s.split_once(' ')) {
+            access.sources = words(sources);
+            access.drift |= port != ssh.port.to_string() || !info.contains(&"verified");
+        }
+    }
+    let active = ufw.as_deref() == Some("active");
+    let rules = |port| {
+        [false, true].map(|v6| {
+            if active {
+                ufw_rule(&ufw_lines, port, v6)
             } else {
-                first.split('/').next().unwrap_or("")
-            };
-            rule.split(',')
-                .filter_map(|p| match p.split_once(':') {
-                    Some((a, b)) => Some((a.parse().ok()?, b.parse().ok()?)),
-                    None => p.parse().ok().map(|n| (n, n)),
-                })
-                .collect::<Vec<_>>()
+                "unknown"
+            }
         })
-        .collect();
-
+    };
+    access.ssh_rules = rules(ssh.port).map(String::from);
     let containers: HashMap<u16, String> = server::published(docker_ps)
         .into_iter()
         .filter_map(|(name, port, _)| Some((port.parse().ok()?, name)))
@@ -262,7 +386,7 @@ fn parse(out: &str, docker_ps: &str) -> Security {
             ports.push((*port, "docker-proxy".into(), true));
         }
     }
-    let active = ufw.as_deref() == Some("active");
+    let closed = access.policy.iter().all(|p| p == "deny");
     let mut ports: Vec<Port> = ports
         .into_iter()
         .map(|(port, process, public)| {
@@ -273,10 +397,17 @@ fn parse(out: &str, docker_ps: &str) -> Security {
                 "docker"
             } else if !active {
                 "open"
-            } else if allowed.iter().any(|(a, b)| (*a..=*b).contains(&port)) {
-                "allowed"
             } else {
-                "blocked"
+                let pair = rules(port);
+                if pair.contains(&"any") {
+                    "allowed"
+                } else if pair.contains(&"unknown") || !closed {
+                    "unknown"
+                } else if pair.contains(&"limited") {
+                    "limited"
+                } else {
+                    "blocked"
+                }
             };
             Port {
                 port,
@@ -415,6 +546,7 @@ fn parse(out: &str, docker_ps: &str) -> Security {
         host: get("host").first().map_or("", |s| s).to_string(),
         ports,
         ufw,
+        access,
         ssh,
         fail2ban,
         updates,
@@ -422,5 +554,70 @@ fn parse(out: &str, docker_ps: &str) -> Security {
         auto_updates,
         sessions,
         failed,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn separates_sources_and_default_policies() {
+        let s = parse("### policies\niptables DROP\nip6tables ACCEPT\n### ufw\nStatus: active\n22/tcp  ALLOW IN  192.0.2.1\n22/tcp (v6)  LIMIT IN Anywhere (v6)\n### access\nport 22\n# 22 192.0.2.1\nverified\n", "");
+        assert_eq!(s.access.policy, ["deny", "allow"]);
+        assert_eq!(s.access.ssh_rules, ["limited", "any"]);
+        assert!(s.access.available && !s.access.drift);
+        assert_eq!(s.access.sources, ["192.0.2.1"]);
+        assert_eq!(ufw_rule(&["20:25/tcp ALLOW IN Anywhere"], 22, false), "any");
+        assert_eq!(ufw_rule(&["22/udp ALLOW IN Anywhere"], 22, false), "none");
+    }
+
+    #[test]
+    fn unknown_rules_do_not_hide_unrestricted_access() {
+        let complex = "443/tcp on eth0 ALLOW IN Anywhere";
+        let limited = "22/tcp ALLOW IN 192.0.2.1";
+        let public = "22/tcp ALLOW IN Anywhere";
+        for lines in [
+            [complex, public],
+            [public, complex],
+            ["22/tcp ALLOW IN Office", public],
+        ] {
+            assert_eq!(ufw_rule(&lines, 22, false), "any");
+        }
+        for lines in [[complex, limited], [limited, complex]] {
+            assert_eq!(ufw_rule(&lines, 22, false), "unknown");
+        }
+        let lines = [
+            "Custom (v6) ALLOW IN Anywhere (v6)",
+            "5432/tcp (v6) ALLOW IN Anywhere (v6)",
+        ];
+        assert_eq!(ufw_rule(&lines, 5432, true), "any");
+        assert_eq!(ufw_rule(&lines, 5432, false), "none");
+    }
+
+    #[test]
+    fn incomplete_status_never_implies_protection() {
+        let s = parse("### ports\nLISTEN 0 128 *:1234 *:*\n### ufw\nStatus: active\n### access\n# 2222 192.0.2.1", "");
+        assert!(s.access.drift);
+        assert_eq!(s.ports[0].reach, "unknown");
+        assert_eq!(s.access.policy, ["unknown", "unknown"]);
+    }
+
+    #[test]
+    fn check_trusted_networks() {
+        for source in [
+            "::/0",
+            "0.0.0.0/0",
+            "off",
+            "192.0.2.1/33",
+            "::1/129",
+            "::1\n",
+            "::/00",
+        ] {
+            assert!(!valid_source(source));
+        }
+        for source in ["2001:db8::/32", "192.0.2.1", "192.0.2.0/24"] {
+            assert!(valid_source(source));
+        }
     }
 }

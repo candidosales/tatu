@@ -20,7 +20,12 @@ type Item = {
   body: ReactNode
 }
 
-const exposed = (p: Port) => p.reach !== 'local' && p.reach !== 'blocked' && !p.expected
+const exposed = (p: Port) =>
+  p.reach !== 'local' &&
+  p.reach !== 'blocked' &&
+  p.reach !== 'limited' &&
+  p.reach !== 'unknown' &&
+  (!p.expected || p.reach === 'docker')
 
 function useAct() {
   const queryClient = useQueryClient()
@@ -34,7 +39,8 @@ export function Server() {
   const { data: s, error } = useQuery({
     queryKey: ['security'],
     queryFn: (): Promise<Security> => api('/api/server/security').then((r) => r.json()),
-    refetchInterval: (q) => (q.state.data?.ssh.revert_in != null ? 2000 : false),
+    refetchInterval: (q) =>
+      q.state.data?.ssh.revert_in != null || q.state.data?.access.pending ? 2000 : false,
   })
   const [open, setOpen] = useState<string>()
   const [start, setStart] = useState(false)
@@ -44,6 +50,7 @@ export function Server() {
     s &&
     (
       [
+        firewall(s),
         ports(s),
         updates(s, start, () => setRebooting(true)),
         fail2ban(s),
@@ -66,6 +73,7 @@ export function Server() {
         <span className="text-xs text-muted">{s?.os}</span>
       </div>
       {rebooting && <Rebooting />}
+      {s?.access.pending && <Trial key={s.access.pending} s={s} />}
       {!rebooting && error && <p className="mt-6 text-bad">{error.message}</p>}
       {s?.ssh.revert_in != null && <Pending seconds={s.ssh.revert_in} />}
       <div className={rebooting ? 'hidden' : ''}>
@@ -81,8 +89,17 @@ export function Server() {
                       className="flex-1 min-w-0 flex items-center gap-3 text-start cursor-pointer"
                     >
                       <Status level={it.level} />
-                      <span className="font-medium">{it.title}</span>
-                      <span className="text-xs text-muted truncate">{it.state}</span>
+                      {it.key === 'firewall' ? (
+                        <span className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                          <span className="font-medium">{it.title}</span>
+                          <span className="text-xs text-muted">{it.state}</span>
+                        </span>
+                      ) : (
+                        <>
+                          <span className="font-medium">{it.title}</span>
+                          <span className="text-xs text-muted truncate">{it.state}</span>
+                        </>
+                      )}
                     </button>
                     {it.action && open !== it.key && (
                       <Button
@@ -254,6 +271,180 @@ function Pending({ seconds }: { seconds: number }) {
 
 // ---------- items: each returns its status line and the body it opens to
 
+const labels = t.server.access
+const ruleLabel = (key: string) => (labels as Record<string, string>)[key] ?? labels.unknown
+
+function firewall(s: Security): Item {
+  const a = s.access
+  const limited =
+    !a.drift &&
+    (a.sources.length > 0 ||
+      (a.ssh_rules.includes('limited') &&
+        a.ssh_rules.every((rule) => rule === 'limited' || rule === 'none') &&
+        a.policy.every((p) => p === 'deny')))
+  const wide = !limited && a.ssh_rules.includes('any')
+  const policy = a.policy.every((p) => p === 'deny')
+  return {
+    key: 'firewall',
+    title: labels.title,
+    level:
+      wide || a.drift ? 'bad' : !policy || !limited || a.pending || !a.available ? 'warn' : 'ok',
+    state: a.drift
+      ? labels.drift
+      : [
+          'SSH · ' + (limited ? labels.limited : wide ? labels.any : labels.unknown),
+          ...a.policy.map((v, i) => 'IPv' + (i ? 6 : 4) + ' · ' + ruleLabel(v)),
+        ].join(' / '),
+    body: <Firewall key={a.pending ?? a.sources.join()} s={s} />,
+  }
+}
+
+function Firewall({ s }: { s: Security }) {
+  const a = s.access
+  const act = useAct()
+  const [value, setValue] = useState(a.sources.join(', '))
+  const [review, setReview] = useState<'edit' | 'test' | 'remove'>('edit')
+  const sources = value.split(/[,،\s]+/).filter(Boolean)
+  const removing = review === 'remove'
+  return (
+    <div className="space-y-4 text-sm">
+      <details>
+        <summary className="cursor-pointer font-medium">
+          {labels.policy} · IPv4 {ruleLabel(a.policy[0])} / IPv6 {ruleLabel(a.policy[1])}
+        </summary>
+        <div className="overflow-x-auto">
+          <Table
+            cols={['', 'IPv4', 'IPv6']}
+            rows={[
+              [labels.policy, ...a.policy.map(ruleLabel)],
+              ['UFW · SSH ' + s.ssh.port, ...a.ssh_rules.map(ruleLabel)],
+              [
+                'Tatu · SSH ' + s.ssh.port,
+                ...[false, true].map((v6) =>
+                  a.drift
+                    ? labels.unknown
+                    : !a.sources.length
+                      ? labels.none
+                      : a.sources.filter((ip) => ip.includes(':') === v6).join(', ') || labels.deny,
+                ),
+              ],
+            ]}
+          />
+        </div>
+      </details>
+      {a.drift ? (
+        <p className="text-bad">{labels.drift}</p>
+      ) : !a.available ? (
+        <p>{labels.unavailable}</p>
+      ) : (
+        !a.pending &&
+        s.ssh.revert_in == null && (
+          <>
+            {review === 'edit' ? (
+              <>
+                <label className="block">
+                  {labels.limited} · IP / CIDR
+                  <Input
+                    dir="ltr"
+                    className="mt-2 font-mono text-sm"
+                    placeholder="192.0.2.1, 2001:db8::/64"
+                    value={value}
+                    onChange={(e) => setValue(e.target.value)}
+                  />
+                </label>
+                <p className="text-xs text-muted">{labels.separate} · 1–16</p>
+                <div className="flex flex-wrap gap-3">
+                  <Button
+                    disabled={!sources.length || sources.length > 16}
+                    onClick={() => setReview('test')}
+                  >
+                    {labels.review} →
+                  </Button>
+                  {!!a.sources.length && (
+                    <Button ghost onClick={() => setReview('remove')}>
+                      {labels.remove}
+                    </Button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <b>
+                  {labels.review} · SSH {s.ssh.port}
+                </b>
+                <p className="break-words font-mono" dir="ltr">
+                  {removing ? labels.remove + ' · Tatu' : sources.join(', ')}
+                </p>
+                {!removing && <p>{labels.hint}</p>}
+                <p className="text-xs text-muted">{t.server.pending.revert(60)}</p>
+                <div className="flex gap-3">
+                  <Button
+                    ghost
+                    disabled={act.isPending}
+                    onClick={() => {
+                      act.reset()
+                      setReview('edit')
+                    }}
+                  >
+                    {t.login.back}
+                  </Button>
+                  <Button
+                    disabled={act.isPending}
+                    onClick={() =>
+                      act.mutate(
+                        removing
+                          ? { action: 'access-remove', port: s.ssh.port }
+                          : { action: 'access-test', port: s.ssh.port, sources },
+                      )
+                    }
+                  >
+                    {t.kit.apply}
+                  </Button>
+                </div>
+                {act.error?.message.includes('invalid_source') ? (
+                  <p className="text-bad">{labels.invalid}</p>
+                ) : (
+                  <Err m={act} />
+                )}
+              </>
+            )}
+          </>
+        )
+      )}
+    </div>
+  )
+}
+
+function Trial({ s }: { s: Security }) {
+  const act = useAct()
+  const a = s.access
+  return (
+    <div className="mt-5 rounded-xl bg-run/10 p-4 space-y-2 text-sm" role="status">
+      <b>{t.server.pending.title}</b>
+      <p className="break-words">
+        SSH {s.ssh.port} · {a.sources.join(', ') || labels.remove}
+      </p>
+      <p>{t.server.pending.revert(a.seconds)}</p>
+      <div className="flex flex-wrap gap-3">
+        <Button
+          disabled={act.isPending || a.seconds <= 0 || a.drift}
+          onClick={() => act.mutate({ action: 'access-confirm', token: a.pending })}
+        >
+          {t.server.pending.confirm}
+        </Button>
+        <Button
+          ghost
+          disabled={act.isPending}
+          onClick={() => act.mutate({ action: 'access-revert', token: a.pending })}
+        >
+          {labels.undo}
+        </Button>
+      </div>
+      <Err m={act} />
+    </div>
+  )
+}
+
 function ports(s: Security) {
   const bad = s.ports.filter(exposed)
   const ufw =
@@ -265,7 +456,11 @@ function ports(s: Security) {
   return {
     key: 'portas',
     title: t.server.ports.title,
-    level: (bad.length ? 'bad' : s.ufw === 'active' ? 'ok' : 'warn') as Level,
+    level: (bad.length
+      ? 'bad'
+      : s.ufw === 'active' && !s.ports.some((p) => p.reach === 'unknown')
+        ? 'ok'
+        : 'warn') as Level,
     state: bad.length
       ? t.server.ports.exposedState(bad.map((p) => p.port).join(', '), bad.length)
       : t.server.ports.onlyState(
@@ -301,7 +496,9 @@ function ports(s: Security) {
             <span className="font-mono">{p.port}</span>,
             p.process,
             <span className="text-muted">{t.server.reach[p.reach]}</span>,
-            exposed(p) ? (
+            p.reach === 'unknown' ? (
+              labels.unknown
+            ) : exposed(p) ? (
               <span className="text-bad font-medium">{t.server.ports.exposed}</span>
             ) : (
               <span className="text-ok">{t.server.ports.ok}</span>
@@ -774,7 +971,10 @@ function Table({ cols, rows }: { cols: string[]; rows: ReactNode[][] }) {
       <thead className="text-muted">
         <tr>
           {cols.map((c, i) => (
-            <th key={i} className="text-start font-medium py-2 pe-4">
+            <th
+              key={i}
+              className={`font-medium py-2 ${i === cols.length - 1 ? 'text-end' : 'text-start pe-4'}`}
+            >
               {c}
             </th>
           ))}

@@ -1,0 +1,13 @@
+[Unit]
+Description=Restore confirmed Tatu SSH firewall rules
+ConditionPathExists=/etc/tatu-ssh.confirmed
+DefaultDependencies=no
+After=local-fs.target nftables.service ufw.service
+Before=ssh.service ssh.socket
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/tatu-access boot
+
+[Install]
+WantedBy=sysinit.target
