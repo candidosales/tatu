@@ -46,7 +46,7 @@ The panel is not on the internet. It listens on `127.0.0.1` and you reach it thr
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/scale-dark.webp">
-    <img alt="Scale from a bare VPS over SSH (0 MB) to full platforms: Tatu at 54 MB near the light end, then Coolify and Dokploy at 2 GB, Openship at 4 GB (its smallest Cloud plan) and Temps at 4 GB" src="docs/scale-light.webp" width="100%">
+    <img alt="Scale from a bare VPS over SSH (88 MiB idle host memory) to full platforms: Tatu at 97 MiB idle near the light end, Dokploy at 688 MiB idle, Coolify at 2 GB minimum, Openship at 4 GB (its smallest Cloud plan) and Temps at 4 GB" src="docs/scale-light.webp" width="100%">
   </picture>
 </p>
 
