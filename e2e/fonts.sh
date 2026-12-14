@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Font bytes per page. A headless browser signs in, visits every screen in a
+# Font bytes per page. A headless browser signs in, visits every screen (and the ⌘K palette) in a
 # Latin, Cyrillic, Arabic and CJK language, waits for document.fonts.ready and
 # records each font file the page loaded with its size. Screenshots go next to
 # it so two runs can be pixel-diffed with e2e/fonts_diff.py.
@@ -42,10 +42,12 @@ for _ in $(seq 60); do curl -sf "$URL/_ping" >/dev/null && break; sleep 0.5; don
 agent-browser open "$URL/login" >/dev/null
 agent-browser set viewport 1280 1000 >/dev/null
 agent-browser wait 'input[type=email]' >/dev/null
+agent-browser wait --fn 'document.fonts.status === "loaded"' >/dev/null
+agent-browser screenshot "$ART/en-login.png" >/dev/null
 browser_signin "$URL" e2e@tatu.test fonts-pass-123
 
 PAGES=(/ /account /new /server /server/alerts /apps/demo /apps/demo/logs /apps/demo/variables
-  /apps/demo/domain /apps/demo/github /apps/demo/delete)
+  /apps/demo/terminal /apps/demo/domain /apps/demo/cron /apps/demo/connection /apps/demo/github /apps/demo/delete)
 # Every font file the page fetched, deduplicated by name: "<file>\t<bytes>".
 FONTS='[...new Map(performance.getEntriesByType("resource").filter(e => /\.woff2/.test(e.name)).map(e => [e.name.split("/").pop(), e.encodedBodySize])).entries()].map(([n, b]) => n + "\t" + b).join("\n")'
 
@@ -65,6 +67,11 @@ for l in en pt ru ar ja; do
       done >>"$ART/fonts.tsv"
     echo "$l $page $(awk -F'\t' -v l="$l" -v p="$page" '$1==l && $2==p {s+=$4} END {print s+0}' "$ART/fonts.tsv") bytes"
   done
+  agent-browser open "$URL/" >/dev/null
+  agent-browser wait --fn 'document.fonts.status === "loaded"' >/dev/null
+  agent-browser press Meta+k >/dev/null
+  sleep 1
+  agent-browser screenshot "$ART/$l-palette.png" >/dev/null
 done
 
 echo "== bytes per page (average)"
