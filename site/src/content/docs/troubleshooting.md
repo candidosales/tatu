@@ -36,7 +36,7 @@ journalctl -u tatu-access.service -b --no-pager
 
 Editing requires the `nftables` package and exactly one SSH port. If the helper or unit is missing after an upgrade, check that you updated the [whole installation](/tatu/maintenance/), including the installer files.
 
-If Tatu reports that rules changed, keep your current connection open. Compare `nft list table inet tatu_ssh` with the confirmed rules in `/etc/tatu-ssh.nft` and the current SSH port. A firewall reload or a port change can invalidate the previous check. Before the first confirmation or after removing the restriction, the file and table can both be absent.
+If Tatu reports that rules changed, keep your current connection open. Compare `/etc/tatu-ssh.nft` with `/etc/tatu-ssh.confirmed`, the snapshot used for rollback and boot. If the `.nft` file is missing or different, verify the snapshot against `nft list table inet tatu_ssh` and the current SSH port after any trial ends. Restore the `.nft` file from the verified snapshot before making further changes. A firewall reload or a port change can invalidate the previous check. Before the first confirmation or after removing the restriction, both files and the table can be absent.
 
 ## The build or deployment failed
 

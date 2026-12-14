@@ -18,7 +18,7 @@ Check `systemctl is-active tatu caddy tatu-root.socket`, open the panel through 
 
 ## Restrict SSH access
 
-Follow the [SSH access guide](/tatu/server/#restrict-ssh-access) to review, test and confirm a change. Only confirmed rules persist in `/etc/tatu-ssh.nft`. The `tatu-access.service` unit runs `/usr/local/lib/tatu-access` at boot to restore the dedicated `inet tatu_ssh` table. Check these rules after changing SSH ports or reloading other firewalls. Removing the panel leaves the restriction and boot helper in place. To retire the restriction, first configure replacement protection, then use **Remove restriction** and test before confirming.
+Follow the [SSH access guide](/tatu/server/#restrict-ssh-access) to review, test and confirm a change. Tatu saves the rules in `/etc/tatu-ssh.nft` and keeps a separate copy in `/etc/tatu-ssh.confirmed` for rollback and boot. The `tatu-access.service` unit runs `/usr/local/lib/tatu-access` at boot to restore the dedicated `inet tatu_ssh` table from that copy. Editing or deleting the `.nft` file triggers a warning and blocks new changes until the files agree. Check these rules after changing SSH ports or reloading other firewalls. Removing the panel leaves the restriction and boot helper in place. To retire the restriction, first configure replacement protection, then use **Remove restriction** and test before confirming.
 
 ## Retire the panel
 

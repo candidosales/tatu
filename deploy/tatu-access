@@ -3,6 +3,7 @@
 set -euo pipefail
 umask 077
 saved=/etc/tatu-ssh.nft
+confirmed=/etc/tatu-ssh.confirmed
 trial=/run/tatu-ssh.nft
 pending=/run/tatu-ssh.deadline
 live=/run/tatu-ssh.live
@@ -16,9 +17,15 @@ port() {
 current() {
   nft -s list table inet tatu_ssh
 }
+saved_matches() {
+  if [[ -e $confirmed || -e $saved ]]; then
+    [[ -f $saved && -f $confirmed ]] && cmp -s "$saved" "$confirmed"
+  fi
+}
 restore() {
-  if [[ -f $saved ]]; then
-    nft -f "$saved"
+  # An external edit during a trial must never change its rollback target.
+  if [[ -f $confirmed ]]; then
+    nft -f "$confirmed"
     current > "$live"
   else
     printf 'add table inet tatu_ssh\ndelete table inet tatu_ssh\n' | nft -f -
@@ -30,16 +37,17 @@ restore() {
 case "$1" in
   status)
     [[ ! -f $pending ]] || echo "deadline $(cat "$pending")"
-    config=$saved
+    config=$confirmed
     [[ ! -f $pending ]] || config=$trial
     [[ ! -f $config ]] || head -1 "$config"
+    saved_matches || { echo drift; exit 0; }
     command -v nft >/dev/null || exit 0
     p=$(port)
     [[ $p =~ ^[0-9]+$ ]] || exit 0
     echo "port $p"
-    if [[ -f $live ]] && current | cmp -s - "$live"; then
+    if [[ -f $config && -f $live ]] && current | cmp -s - "$live"; then
       echo verified
-    elif [[ -f $config ]] || current >/dev/null 2>&1; then
+    elif [[ -f $config || -f $live ]] || current >/dev/null 2>&1; then
       echo drift
     fi ;;
   boot) restore ;;
@@ -48,16 +56,18 @@ case "$1" in
     restore ;;
   confirm)
     [[ -f $pending && $(cut -d' ' -f2 "$pending") == "$2" && $(cut -d' ' -f1 "$pending") -gt $(date +%s) ]] || fail expired
-    current | cmp -s - "$live" || fail firewall_changed
+    saved_matches && current | cmp -s - "$live" || fail firewall_changed
     if ! grep -q '^# off$' "$trial"; then
       [[ $(head -1 "$trial" | cut -d' ' -f2) == "$(port)" ]] || fail ssh_port_changed
     fi
     if grep -q '^# off$' "$trial"; then
-      rm -f "$saved" "$pending"
+      rm -f "$saved" "$confirmed" "$pending"
       restore
     else
       install -m 600 "$trial" "$saved.new"
+      install -m 600 "$trial" "$confirmed.new"
       mv "$saved.new" "$saved"
+      mv "$confirmed.new" "$confirmed"
       rm -f "$pending" "$trial"
     fi ;;
   test)
@@ -66,6 +76,7 @@ case "$1" in
     p=$2
     shift 2
     (( $# >= 1 && $# <= 16 )) || fail invalid_sources
+    saved_matches || fail firewall_changed
     if [[ -f $saved ]]; then
       current | cmp -s - "$live" || fail firewall_changed
     elif current >/dev/null 2>&1; then

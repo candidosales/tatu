@@ -184,7 +184,7 @@ pub async fn status(settings: &Settings) -> Result<Security> {
 // Report UFW allow rules, not end-to-end reachability. Complex rules are inconclusive.
 fn ufw_rule(lines: &[&str], port: u16, v6: bool) -> &'static str {
     let mut result = "none";
-    for line in lines {
+    'rules: for line in lines {
         let line = line.split('#').next().unwrap_or("").trim();
         if line.contains("(v6)") != v6 {
             continue;
@@ -209,7 +209,8 @@ fn ufw_rule(lines: &[&str], port: u16, v6: bool) -> &'static str {
                 for range in target.split(',') {
                     let (lo, hi) = range.split_once(':').unwrap_or((range, range));
                     let (Ok(lo), Ok(hi)) = (lo.parse::<u16>(), hi.parse::<u16>()) else {
-                        return "unknown";
+                        result = "unknown";
+                        continue 'rules;
                     };
                     matched |= (lo..=hi).contains(&port);
                 }
@@ -225,11 +226,12 @@ fn ufw_rule(lines: &[&str], port: u16, v6: bool) -> &'static str {
             if matches!(src, "Anywhere" | "0.0.0.0/0" | "::/0") {
                 return "any";
             }
-            result = if valid_source(src) {
-                "limited"
-            } else {
-                return "unknown";
-            };
+            // Only an unrestricted match is conclusive after an unfamiliar rule.
+            if !valid_source(src) {
+                result = "unknown";
+            } else if result == "none" {
+                result = "limited";
+            }
         }
     }
     result
@@ -568,6 +570,29 @@ mod tests {
         assert_eq!(s.access.sources, ["192.0.2.1"]);
         assert_eq!(ufw_rule(&["20:25/tcp ALLOW IN Anywhere"], 22, false), "any");
         assert_eq!(ufw_rule(&["22/udp ALLOW IN Anywhere"], 22, false), "none");
+    }
+
+    #[test]
+    fn unknown_rules_do_not_hide_unrestricted_access() {
+        let complex = "443/tcp on eth0 ALLOW IN Anywhere";
+        let limited = "22/tcp ALLOW IN 192.0.2.1";
+        let public = "22/tcp ALLOW IN Anywhere";
+        for lines in [
+            [complex, public],
+            [public, complex],
+            ["22/tcp ALLOW IN Office", public],
+        ] {
+            assert_eq!(ufw_rule(&lines, 22, false), "any");
+        }
+        for lines in [[complex, limited], [limited, complex]] {
+            assert_eq!(ufw_rule(&lines, 22, false), "unknown");
+        }
+        let lines = [
+            "Custom (v6) ALLOW IN Anywhere (v6)",
+            "5432/tcp (v6) ALLOW IN Anywhere (v6)",
+        ];
+        assert_eq!(ufw_rule(&lines, 5432, true), "any");
+        assert_eq!(ufw_rule(&lines, 5432, false), "none");
     }
 
     #[test]
