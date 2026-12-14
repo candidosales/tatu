@@ -744,20 +744,21 @@ function Fail2banBody({ s }: { s: Security }) {
         <Row label={t.server.fail2ban.on}>
           <Toggle
             on={f.active}
+            label={t.server.fail2ban.on}
             disabled={enable.isPending}
             onChange={(on) => enable.mutate({ action: 'f2b-enable', on })}
           />
         </Row>
         <Row label={t.server.fail2ban.tries}>
-          <Num value={retry} onChange={setRetry} />
+          <Num value={retry} label={t.server.fail2ban.tries} onChange={setRetry} />
           <span className="text-xs text-muted">{t.server.fail2ban.in}</span>
-          <Num value={find} onChange={setFind} />
+          <Num value={find} label={t.server.fail2ban.min} onChange={setFind} />
           <span className="text-xs text-muted">{t.server.fail2ban.min}</span>
         </Row>
         <Row label={t.server.fail2ban.banFor}>
           {!forever && (
             <>
-              <Num value={ban} onChange={setBan} />
+              <Num value={ban} label={t.server.fail2ban.banFor} onChange={setBan} />
               <span className="text-xs text-muted">{t.server.fail2ban.min}</span>
             </>
           )}
@@ -774,6 +775,7 @@ function Fail2banBody({ s }: { s: Security }) {
           <input
             value={ignore}
             onChange={(e) => setIgnore(e.target.value)}
+            aria-label={t.server.fail2ban.neverBan}
             placeholder="189.40.0.0/16"
             className="flex-1 rounded-lg px-3 py-2 font-mono text-xs bg-sand ring-1 ring-line outline-none focus:ring-ink"
           />
@@ -862,7 +864,7 @@ function SshBody({ s }: { s: Security }) {
           <Seg options={ROOT.map(([l, v]) => [l, v])} value={root} onChange={setRoot} />
         </Row>
         <Row label={t.server.ssh.triesPerConnection}>
-          <Num value={tries} onChange={setTries} />
+          <Num value={tries} label={t.server.ssh.triesPerConnection} onChange={setTries} />
         </Row>
       </div>
       <div className="mt-3 flex items-center justify-end gap-3">
@@ -1027,22 +1029,34 @@ function Seg<T>({
   )
 }
 
-const Num = ({ value, onChange }: { value: number; onChange: (n: number) => void }) => (
+const Num = ({
+  value,
+  label,
+  onChange,
+}: {
+  value: number
+  label: string
+  onChange: (n: number) => void
+}) => (
   <input
     type="number"
     min={1}
     value={value}
-    onChange={(e) => onChange(Number(e.target.value))}
+    aria-label={label}
+    // An empty or out-of-range field keeps the last valid number instead of saving 0.
+    onChange={(e) => e.target.value && e.target.validity.valid && onChange(Number(e.target.value))}
     className="w-20 rounded-lg px-3 py-1.5 font-mono text-xs bg-sand ring-1 ring-line outline-none focus:ring-ink"
   />
 )
 
 const Toggle = ({
   on,
+  label,
   disabled,
   onChange,
 }: {
   on: boolean
+  label?: string
   disabled?: boolean
   onChange: (on: boolean) => void
 }) => (
@@ -1050,6 +1064,7 @@ const Toggle = ({
     type="button"
     role="switch"
     aria-checked={on}
+    aria-label={label}
     disabled={disabled}
     onClick={() => onChange(!on)}
     className={`w-9 h-5 rounded-full relative shrink-0 cursor-pointer disabled:opacity-50 ${on ? 'bg-ok' : 'bg-[#d8cdbb]'}`}

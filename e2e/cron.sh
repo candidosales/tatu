@@ -134,6 +134,11 @@ agent-browser get text body | grep -qE 'daily 03:00|todo dia 03:00' && pass "sch
 agent-browser find text 'Turismo · Sebrae' click >/dev/null
 agent-browser wait --text "127.0.0.1:$APP_PORT" >/dev/null && pass "row opens in place" || fail "row did not open"
 agent-browser wait 400 >/dev/null; agent-browser screenshot "$ART/cron-tab.png" >/dev/null
+# The row is a role=button, so Space toggles it like Enter.
+agent-browser press Space >/dev/null; agent-browser wait 400 >/dev/null
+agent-browser get text body | grep -q "127.0.0.1:$APP_PORT" && fail "Space did not close the row" || pass "Space closes the row"
+agent-browser press Space >/dev/null
+agent-browser wait --text "127.0.0.1:$APP_PORT" >/dev/null && pass "Space opens the row" || fail "Space did not open the row"
 
 echo "== delete"
 [[ $(api DELETE /api/cron/$OK -o /dev/null -w '%{http_code}') == 204 ]] && pass "deleted" || fail "delete"
