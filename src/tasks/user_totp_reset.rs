@@ -18,6 +18,8 @@ impl Task for UserTotpReset {
             .into_active_model();
         user.totp_secret = ActiveValue::set(None);
         user.totp_last_step = ActiveValue::set(None);
+        // Sessions hold the pid: a new one ends every session, pending ones too.
+        user.pid = ActiveValue::set(uuid::Uuid::new_v4());
         // A lost authenticator may mean a stolen session, which could read the token.
         user.rotate_api_key(&ctx.db).await?;
         println!("{email}: two-factor reset, a new QR code shows on the next sign-in");
