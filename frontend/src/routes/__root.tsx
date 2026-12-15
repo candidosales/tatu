@@ -39,17 +39,12 @@ export const Route = createRootRoute({
       <ClientOnly>
         <Palette />
         <AskHost />
-        <VersionFooter />
       </ClientOnly>
     </QueryClientProvider>
   ),
 })
 
 const AskHost = lazy(() => import('../ui/kit').then((m) => ({ default: m.AskHost })))
-const VersionFooter = lazy(() =>
-  import('../ui/VersionFooter').then((m) => ({ default: m.VersionFooter })),
-)
-
 function Shell({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR">

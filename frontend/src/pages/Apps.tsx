@@ -9,6 +9,7 @@ import { LiveLog } from '../ui/LiveLog'
 import { FirstApp } from './NewApp'
 import { Button, Copy, Dot, Skeleton, Square } from '../ui/kit'
 import { DbLogo, NewDatabase } from '../ui/database'
+import { Version } from '../ui/Version'
 
 export function Apps() {
   const navigate = useNavigate()
@@ -229,11 +230,16 @@ export function ServerLine() {
     queryKey: ['server'],
     queryFn: (): Promise<Check[]> => api('/api/server').then((r) => r.json()),
   })
-  if (!checks || checks.some((c) => c.level !== 'ok')) return null
+  const ok = checks?.every((c) => c.level === 'ok')
   return (
     <div className="mt-6 text-xs text-muted flex items-center gap-2">
-      <span className="size-2 rounded-full bg-ok" />
-      {t.apps.serverOk} · {checks.map(checkTitle).join(' · ')}
+      {ok && (
+        <>
+          <span className="size-2 rounded-full bg-ok" />
+          {t.apps.serverOk} · {checks!.map(checkTitle).join(' · ')}
+        </>
+      )}
+      <Version className="ms-auto" />
     </div>
   )
 }

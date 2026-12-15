@@ -6,6 +6,7 @@ import { t } from '../i18n'
 import { githubRepo } from '../ui/github'
 import { Button, Input } from '../ui/kit'
 import { useApp } from './AppPage'
+import { Version } from '../ui/Version'
 
 export function DeleteApp() {
   const { slug, app } = useApp()
@@ -111,6 +112,7 @@ export function DeleteApp() {
           </div>
         </>
       )}
+      <Version className="mt-10 block ms-auto" />
     </div>
   )
 }

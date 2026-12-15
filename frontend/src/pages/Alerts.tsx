@@ -9,6 +9,7 @@ import { t } from '../i18n'
 import { Cloudflare, Mail, Resend, Slack, Webhook } from '../ui/brands'
 import { Button, Copy, Input, Skeleton } from '../ui/kit'
 import { Status, group, heading, small } from './Server'
+import { Version } from '../ui/Version'
 
 export const fetchAlerts = (): Promise<View> => api('/api/alerts').then((r) => r.json())
 
@@ -63,6 +64,7 @@ export function Alerts() {
           </div>
         </div>
       )}
+      <Version className="mt-10 block ms-auto" />
     </div>
   )
 }
