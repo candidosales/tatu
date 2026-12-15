@@ -4,6 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-15
+
+### Added
+
+- Variables and Domain show unsaved changes on the card, with Discard and Save next to them. Leaving the page with unsaved changes asks first.
+- Replacing a key or secret, disconnecting GitLab and removing an SSH key ask for confirmation in a dialog.
+- Lists show grey placeholder rows while they load.
+
+### Changed
+
+- The panel works on phones: larger tap areas, no sideways scrolling, app tabs scroll to the open tab, and GitHub setup rows stack so keys and URLs read in full.
+
 ## [0.13.1] - 2026-12-15
 
 ### Changed
