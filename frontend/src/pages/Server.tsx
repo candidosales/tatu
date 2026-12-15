@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { api, connectGitHub, fetchGitHub, fetchGitLab, json } from '../api'
+import { api, connectGitHub, fetchGitHub, fetchGitLab, fetchVersion, json } from '../api'
 import type { Port } from '../bindings/Port'
 import type { Security } from '../bindings/Security'
 import { t } from '../i18n'
@@ -132,6 +132,10 @@ export function Server() {
         <div className={`mt-8 ${group}`}>
           <AlertsRow />
         </div>
+        <h2 className={heading}>Tatu</h2>
+        <div className={group}>
+          <TatuRow />
+        </div>
         <h2 className={heading}>{t.server.integrations}</h2>
         <div className={group}>
           <GitHubRow />
@@ -162,6 +166,37 @@ export const GitLabLogo = () => (
     <path d="m23.6 9.6-.03-.09L20.3.98a.85.85 0 0 0-1.62.08l-2.2 6.75H7.52L5.32 1.06A.85.85 0 0 0 3.7.98L.44 9.5l-.03.09a6.06 6.06 0 0 0 2 7l.01.01.03.02 4.97 3.72 2.46 1.86 1.5 1.13a1 1 0 0 0 1.22 0l1.5-1.13 2.46-1.86 5-3.74a6.06 6.06 0 0 0 2.04-7" />
   </svg>
 )
+
+function TatuRow() {
+  const { data: v } = useQuery({ queryKey: ['version'], queryFn: fetchVersion })
+  if (!v) return null
+  const tag = 'https://github.com/candidosales/tatu/releases/tag/v' + (v.latest ?? v.current)
+  return (
+    <section className="px-5 py-3.5 flex flex-wrap items-center gap-3">
+      <Status level={v.latest ? 'warn' : 'ok'} />
+      <span className="font-medium">Tatu</span>
+      <span className="text-xs text-muted font-mono">{v.current}</span>
+      <span className="text-xs text-muted">
+        {v.latest ? t.server.tatu.available(v.latest) : t.server.tatu.upToDate}
+      </span>
+      <span className="ms-auto flex gap-4 text-xs">
+        <a href={tag} target="_blank" rel="noreferrer" className="underline">
+          {t.server.tatu.notes}
+        </a>
+        {v.latest && (
+          <a
+            href="https://candidosales.github.io/tatu/maintenance/"
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+          >
+            {t.server.tatu.upgrade}
+          </a>
+        )}
+      </span>
+    </section>
+  )
+}
 
 function GitHubRow() {
   const { data: gh } = useQuery({ queryKey: ['github'], queryFn: fetchGitHub })
@@ -272,7 +307,14 @@ function Pending({ seconds }: { seconds: number }) {
 // ---------- items: each returns its status line and the body it opens to
 
 const labels = t.server.access
-const ruleLabel = (key: string) => (labels as Record<string, string>)[key] ?? labels.unknown
+const rules: Record<string, string> = {
+  deny: labels.deny,
+  allow: labels.allow,
+  any: labels.any,
+  limited: labels.limited,
+  none: labels.none,
+}
+const ruleLabel = (key: string) => rules[key] ?? labels.unknown
 
 function firewall(s: Security): Item {
   const a = s.access
@@ -283,35 +325,87 @@ function firewall(s: Security): Item {
         a.ssh_rules.every((rule) => rule === 'limited' || rule === 'none') &&
         a.policy.every((p) => p === 'deny')))
   const wide = !limited && a.ssh_rules.includes('any')
-  const policy = a.policy.every((p) => p === 'deny')
+  // Open SSH is fine while logins can't be guessed; limiting by IP is optional and can lock you out.
+  const checks = [a.policy.every((p) => p === 'deny'), !s.ssh.password, !!s.fail2ban?.active]
+  const passed = checks.filter(Boolean).length
   return {
     key: 'firewall',
     title: labels.title,
     level:
-      wide || a.drift ? 'bad' : !policy || !limited || a.pending || !a.available ? 'warn' : 'ok',
-    state: a.drift
-      ? labels.drift
-      : [
-          'SSH · ' + (limited ? labels.limited : wide ? labels.any : labels.unknown),
-          ...a.policy.map((v, i) => 'IPv' + (i ? 6 : 4) + ' · ' + ruleLabel(v)),
-        ].join(' / '),
-    body: <Firewall key={a.pending ?? a.sources.join()} s={s} />,
+      a.drift || (wide && s.ssh.password)
+        ? 'bad'
+        : passed < checks.length || a.pending
+          ? 'warn'
+          : 'ok',
+    state: a.drift ? labels.drift : labels.protections(passed, checks.length),
+    body: (
+      <Firewall
+        key={a.pending ?? a.sources.join()}
+        s={s}
+        checks={checks}
+        limited={limited}
+        wide={wide}
+      />
+    ),
   }
 }
 
-function Firewall({ s }: { s: Security }) {
+function Firewall({
+  s,
+  checks,
+  limited,
+  wide,
+}: {
+  s: Security
+  checks: boolean[]
+  limited: boolean
+  wide: boolean
+}) {
   const a = s.access
   const act = useAct()
   const [value, setValue] = useState(a.sources.join(', '))
   const [review, setReview] = useState<'edit' | 'test' | 'remove'>('edit')
+  const [limiting, setLimiting] = useState(a.sources.length > 0)
   const sources = value.split(/[,،\s]+/).filter(Boolean)
   const removing = review === 'remove'
+  const rows: [boolean, string][] = [
+    [checks[0], checks[0] ? labels.blocked : labels.allowed],
+    [checks[1], checks[1] ? labels.keyOnly : labels.passwordOn],
+    [checks[2], checks[2] ? labels.f2bOn : labels.f2bOff],
+  ]
   return (
     <div className="space-y-4 text-sm">
+      <ul className="divide-y divide-line">
+        {rows.map(([ok, text], i) => (
+          <li key={i} className="py-3 first:pt-0 flex items-center gap-3">
+            <Status level={ok ? 'ok' : 'bad'} />
+            <span className={ok ? '' : 'font-medium'}>{text}</span>
+          </li>
+        ))}
+        <li className="py-3 flex items-center gap-3">
+          {wide && s.ssh.password ? (
+            <Status level="bad" />
+          ) : (
+            <span className="size-6 shrink-0 rounded-full ring-2 ring-line" />
+          )}
+          <span className={`flex-1 ${wide && s.ssh.password ? 'font-medium' : 'text-muted'}`}>
+            {limited
+              ? labels.trusted
+              : !wide
+                ? 'SSH · ' + labels.unknown
+                : s.ssh.password
+                  ? labels.sshPasswords
+                  : labels.sshSafe}
+          </span>
+          {!limiting && (
+            <Button ghost className={small} onClick={() => setLimiting(true)}>
+              {labels.limit}
+            </Button>
+          )}
+        </li>
+      </ul>
       <details>
-        <summary className="cursor-pointer font-medium">
-          {labels.policy} · IPv4 {ruleLabel(a.policy[0])} / IPv6 {ruleLabel(a.policy[1])}
-        </summary>
+        <summary className="cursor-pointer text-xs text-muted">{labels.rules}</summary>
         <div className="overflow-x-auto">
           <Table
             cols={['', 'IPv4', 'IPv6']}
@@ -334,7 +428,7 @@ function Firewall({ s }: { s: Security }) {
       </details>
       {a.drift ? (
         <p className="text-bad">{labels.drift}</p>
-      ) : !a.available ? (
+      ) : !limiting ? null : !a.available ? (
         <p>{labels.unavailable}</p>
       ) : (
         !a.pending &&

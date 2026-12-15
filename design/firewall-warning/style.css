@@ -1,0 +1,26 @@
+@import url('../../frontend/node_modules/@fontsource-variable/geist/index.css');
+@import url('../../frontend/node_modules/@fontsource-variable/bricolage-grotesque/index.css');
+*{box-sizing:border-box}
+body{background:#f4efe6;color:#2b2620;font:15px/1.5 'Geist Variable',sans-serif;margin:32px auto;max-width:760px;padding:0 20px}
+h1{font:700 34px 'Bricolage Grotesque Variable',sans-serif;letter-spacing:-1px;margin:6px 0 24px}h1 small{font:15px 'Geist Variable';color:#796e60;margin-left:10px;letter-spacing:0}
+nav{font-size:12px;letter-spacing:1.6px;font-weight:600;color:#796e60;text-transform:uppercase;margin-bottom:8px}
+.back{color:#796e60}
+section{background:#fff;border:1px solid #e5dccd;border-radius:18px;overflow:hidden}
+.head{display:flex;align-items:center;gap:14px;padding:16px 22px;border-bottom:1px solid #eee8df}
+.head b{font-weight:600;font-size:17px}.head span{color:#a84432;margin-left:auto}
+.dot{width:24px;height:24px;border-radius:50%;background:#c25b45;color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.dot.ok{background:#6b9a5b}.dot.off{background:#d8cdbb}
+.body{padding:22px}
+h2{font:600 19px 'Bricolage Grotesque Variable',sans-serif;margin:0 0 6px;letter-spacing:-.3px}
+p{margin:0 0 14px;color:#5a5046}
+.muted{color:#796e60;font-size:13px}
+button{font:500 14px 'Geist Variable';border:none;border-radius:30px;background:#2b2620;color:#fff;padding:11px 18px;cursor:pointer}
+button.ghost{background:none;color:#2b2620;border:1px solid #d8cdbb}
+code,.mono{font:13px Menlo,monospace}
+.ip{display:flex;align-items:center;gap:10px;border:1px solid #d8cdbb;border-radius:12px;padding:12px 14px;background:#fcfaf7;margin:8px 0 14px}
+.ip .mono{flex:1}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.callout{background:#fbeee9;border:1px solid #f0d3c9;border-radius:12px;padding:14px 16px;margin-bottom:18px}
+.callout b{color:#a84432}
+details summary{cursor:pointer;color:#796e60;font-size:13px;margin-top:18px}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}td,th{padding:8px 0;border-top:1px solid #eee8df;text-align:left}th{color:#796e60;font-weight:500}

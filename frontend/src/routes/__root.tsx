@@ -38,10 +38,15 @@ export const Route = createRootRoute({
       <Outlet />
       <ClientOnly>
         <Palette />
+        <VersionFooter />
       </ClientOnly>
     </QueryClientProvider>
   ),
 })
+
+const VersionFooter = lazy(() =>
+  import('../ui/VersionFooter').then((m) => ({ default: m.VersionFooter })),
+)
 
 function Shell({ children }: { children: ReactNode }) {
   return (

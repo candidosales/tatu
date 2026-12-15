@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="style.css"><title>2 · Doors</title>
+<style>.doors{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin:6px 0 20px}
+.door{border:1px solid #e5dccd;border-radius:14px;padding:14px;background:#fcfaf7}
+.door.bad{border-color:#e9b8aa;background:#fbeee9}
+.door .k{font-size:12px;color:#796e60;text-transform:uppercase;letter-spacing:1.2px}
+.door .v{font:600 22px 'Bricolage Grotesque Variable';margin:4px 0}
+.door.bad .v{color:#a84432}.door.good .v{color:#4f7a41}
+.flow{display:flex;align-items:center;gap:10px;font-size:13px;color:#796e60;margin-bottom:14px}.flow i{flex:1;height:1px;background:#d8cdbb}</style>
+<div class="back">← apps</div><h1>Server<small>Ubuntu 24.04.5 LTS</small></h1><nav>Security</nav>
+<section>
+<div class="head"><i class="dot">!</i><b>Firewall &amp; SSH</b><span>1 door open to everyone</span></div>
+<div class="body">
+<div class="flow">🌐 Internet<i></i>🧱 Firewall<i></i>🖥 Server</div>
+<div class="doors">
+<div class="door good"><div class="k">All other ports</div><div class="v">Closed</div><div class="muted">IPv4 and IPv6</div></div>
+<div class="door bad"><div class="k">SSH · 22</div><div class="v">Anyone</div><div class="muted">Bots can try to log in</div></div>
+<div class="door"><div class="k">Trusted IPs</div><div class="v">None</div><div class="muted">Not set yet</div></div>
+</div>
+<h2>Who can open the SSH door?</h2>
+<div class="ip"><span class="mono">203.0.113.7, 198.51.100.0/24</span></div>
+<div class="row"><button>Review →</button><span class="muted">You get 60 s to test before it saves.</span></div>
+</div></section>

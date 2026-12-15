@@ -140,3 +140,45 @@ pub fn published(ps: &str) -> Vec<(String, String, String)> {
     }
     open
 }
+
+/// The running release, and the newest one on GitHub when it is newer.
+pub async fn version(cache: &loco_rs::cache::Cache) -> crate::dtos::server::Version {
+    let current = env!("CARGO_PKG_VERSION");
+    // ponytail: a failed lookup is cached too, so GitHub is asked at most every 6 h.
+    let latest: Option<String> = cache
+        .get_or_insert_with_expiry("latest_release", Duration::from_hours(6), async {
+            Ok(latest_release().await)
+        })
+        .await
+        .ok()
+        .flatten();
+    let parts = |v: &str| -> Vec<u32> { v.split('.').map_while(|p| p.parse().ok()).collect() };
+    crate::dtos::server::Version {
+        current: current.into(),
+        build: option_env!("BUILD_SHA")
+            .or(option_env!("GITHUB_SHA"))
+            .map_or("dev", |s| &s[..s.len().min(7)])
+            .into(),
+        latest: latest.filter(|l| parts(l) > parts(current)),
+    }
+}
+
+async fn latest_release() -> Option<String> {
+    #[derive(serde::Deserialize)]
+    struct Release {
+        tag_name: String,
+    }
+    let r: Release = reqwest::Client::new()
+        .get("https://api.github.com/repos/candidosales/tatu/releases/latest")
+        .header("user-agent", "tatu")
+        .timeout(Duration::from_secs(5))
+        .send()
+        .await
+        .ok()?
+        .error_for_status()
+        .ok()?
+        .json()
+        .await
+        .ok()?;
+    Some(r.tag_name.trim_start_matches('v').into())
+}
