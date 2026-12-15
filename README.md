@@ -290,7 +290,7 @@ Adding or changing a webhook URL in the panel makes a new secret and shows it on
 | Command | What it does |
 | :--- | :--- |
 | `tatu task user:create email:… name:… <<< "$panel_password"` | Create the panel user |
-| `tatu task user:totp_reset email:…` | Lost phone: next sign-in enrolls a new authenticator; the MCP token is rotated |
+| `tatu task user:totp_reset email:… <<< "$new_password"` | Lost phone: sets a new password; the next sign-in enrolls a new authenticator; the MCP token is rotated |
 | `tatu task user:delete pid:…` | Delete a user after confirmation |
 | `tatu task app:create slug:… repo:… branch:…` | Create an app and print its deploy key and webhook details |
 | `tatu task deploy slug:…` | Deploy an app from the shell |

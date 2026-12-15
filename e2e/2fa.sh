@@ -2,7 +2,7 @@
 # End-to-end: sign-in needs a code from an authenticator app. A headless browser
 # enrolls on first sign-in (QR + secret), then curl checks that the password alone
 # opens nothing, wrong codes count down to a lockout, a used code cannot be
-# replayed and `user:totp_reset` ends sessions for good, revokes the MCP token and brings enrollment back.
+# replayed and `user:totp_reset` sets a new password, ends sessions for good, revokes the MCP token and brings enrollment back.
 # Needs agent-browser, jq, python3. Writes e2e/artifacts/2fa-<timestamp>/{run.log,*.png}.
 set -euo pipefail
 
@@ -100,9 +100,13 @@ KEY=$(curl -s -b "$A" "$URL/api/session" | jq -r .api_key)
 mcp() { curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/mcp" -H "Authorization: Bearer $1" \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{}'; }
 [[ $(mcp "$KEY") != 401 ]] && pass "MCP token works before reset" || fail "MCP token rejected before reset"
-"$BIN" task user:totp_reset email:$EMAIL >/dev/null
+"$BIN" task user:totp_reset email:$EMAIL </dev/null >/dev/null 2>&1 && fail "reset without a new password" || pass "reset needs a new password"
+OLD_PW=$PW PW=twofa-pass-456
+"$BIN" task user:totp_reset email:$EMAIL <<< "$PW" >/dev/null
 [[ $(apps "$A") == 401 ]] && pass "reset ends sessions" || fail "session survived reset"
 [[ $(mcp "$KEY") == 401 ]] && pass "reset revokes MCP token" || fail "MCP token survived reset"
+[[ $(post "$WORK/old" /api/session "{\"email\":\"$EMAIL\",\"password\":\"$OLD_PW\"}") == 401 ]] \
+  && pass "old password cannot enroll" || fail "old password after reset: $(cat "$WORK/body")"
 D="$WORK/d"
 [[ $(password "$D") == 200 && $(jq -r .step "$WORK/body") == enroll ]] && pass "reset brings enrollment back" \
   || fail "after reset: $(cat "$WORK/body")"
