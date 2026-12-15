@@ -240,13 +240,14 @@ cat "$WORK"/logs/*.log | grep '^\$ '
 
 echo "== terminal"
 COOKIE=$(awk 'NF >= 7 {printf "%s=%s; ", $6, $7}' "$JAR")
-term() { node "$ROOT/e2e/terminal.mjs" "ws://localhost:$PORT/api/apps/$SLUG/terminal?service=$1" "$2" "$3"; }
+term() { node "$ROOT/e2e/terminal.mjs" "ws://localhost:$PORT/api/apps/$SLUG/terminal?service=$1" "$2" "$3" "${4:-}"; }
 [[ $(curl -s -b "$JAR" "localhost:$PORT/api/apps/$SLUG/services" | jq -c 'map([.name, .state])') == '[["web","running"]]' ]] && pass "running services listed" || fail "services"
 OUT=$(term web "$COOKIE" 'stty size; echo TATU_$((6*7)); exit')
 grep -q '31 97' <<<"$OUT" && pass "terminal takes the browser's size" || fail "size: $OUT"
 grep -q 'TATU_42' <<<"$OUT" && pass "shell runs inside the container" || fail "shell: $OUT"
 [[ $(term nope "$COOKIE" true) == ERROR ]] && pass "unknown service refused" || fail "unknown service opened"
 [[ $(term web "" true) == ERROR ]] && pass "terminal needs sign-in" || fail "terminal open without sign-in"
+[[ $(term web "$COOKIE" true http://localhost:9999) == ERROR ]] && pass "terminal refuses another origin" || fail "cross-site terminal opened"
 
 echo "== delete apps"
 [[ $(domain "{\"domain\":\"e2e.localhost\",\"port\":$APP_PORT,\"https\":false}") == 204 ]] \

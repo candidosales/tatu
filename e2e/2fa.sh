@@ -2,7 +2,7 @@
 # End-to-end: sign-in needs a code from an authenticator app. A headless browser
 # enrolls on first sign-in (QR + secret), then curl checks that the password alone
 # opens nothing, wrong codes count down to a lockout, a used code cannot be
-# replayed and `user:totp_reset` ends sessions, revokes the MCP token and brings enrollment back.
+# replayed and `user:totp_reset` ends sessions for good, revokes the MCP token and brings enrollment back.
 # Needs agent-browser, jq, python3. Writes e2e/artifacts/2fa-<timestamp>/{run.log,*.png}.
 set -euo pipefail
 
@@ -106,6 +106,9 @@ mcp() { curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/mcp" -H "Authorizat
 D="$WORK/d"
 [[ $(password "$D") == 200 && $(jq -r .step "$WORK/body") == enroll ]] && pass "reset brings enrollment back" \
   || fail "after reset: $(cat "$WORK/body")"
+SECRET=$(jq -r .secret "$WORK/body")
+[[ $(code "$D" "$(totp)") == 204 && $(apps "$D") == 200 ]] && pass "re-enrolled" || fail "re-enroll: $(cat "$WORK/body")"
+[[ $(apps "$A") == 401 ]] && pass "old session stays dead after re-enrollment" || fail "old session came back"
 
 echo "screenshots: $ART"
 echo "ALL PASSED"

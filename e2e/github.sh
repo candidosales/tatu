@@ -111,15 +111,17 @@ echo "== create the GitHub App (manifest flow)"
 [[ $(api GET /api/github | jq -c .) == '{"connected":false,"manage_url":null,"account":null,"repos":null}' ]] && pass "not connected" || fail "connected before setup: $(api GET /api/github)"
 [[ $(code GET '/api/github/manifest?origin=javascript:alert(1)') == 400 ]] && pass "bad origin -> 400" || fail "bad origin accepted"
 M=$(api GET "/api/github/manifest?origin=http://localhost:$PORT")
-[[ $(jq -r .action <<<"$M") == "http://127.0.0.1:$GH_PORT/settings/apps/new" ]] && pass "form posts to GitHub" || fail "manifest action: $M"
+ST=$(jq -r .action <<<"$M" | sed -n 's/.*?state=//p')
+[[ $(jq -r .action <<<"$M") == "http://127.0.0.1:$GH_PORT/settings/apps/new?state=$ST" && ${#ST} == 32 ]] && pass "form posts to GitHub with a state" || fail "manifest action: $M"
 MAN=$(jq -r .manifest <<<"$M")
 [[ $(jq -r .hook_attributes.url <<<"$MAN") == http://hooks.localhost/hooks/_github ]] && pass "manifest webhook is /hooks/_github" || fail "manifest hook: $MAN"
 [[ $(jq -r .redirect_url <<<"$MAN") == "http://localhost:$PORT/api/github/created" ]] && pass "manifest returns to Tatu" || fail "manifest redirect: $MAN"
 [[ $(jq -c .default_permissions <<<"$MAN") == '{"contents":"read","metadata":"read"}' ]] && pass "manifest asks read-only" || fail "manifest permissions: $MAN"
 [[ $(jq -c .default_events <<<"$MAN") == '["push"]' ]] && pass "manifest wants push events" || fail "manifest events: $MAN"
-[[ $(code GET '/api/github/created?code=../x') == 400 ]] && pass "bad code -> 400" || fail "bad code accepted"
-[[ $(code GET '/api/github/created?code=wrong') == 400 ]] && pass "refused code -> 400" || fail "refused code accepted"
-[[ $(location '/api/github/created?code=good-code') == "http://127.0.0.1:$GH_PORT/apps/tatu-e2e/installations/new" ]] \
+[[ $(code GET '/api/github/created?code=good-code&state=forged') == 400 ]] && pass "forged state -> 400" || fail "forged state accepted"
+[[ $(code GET "/api/github/created?code=../x&state=$ST") == 400 ]] && pass "bad code -> 400" || fail "bad code accepted"
+[[ $(code GET "/api/github/created?code=wrong&state=$ST") == 400 ]] && pass "refused code -> 400" || fail "refused code accepted"
+[[ $(location "/api/github/created?code=good-code&state=$ST") == "http://127.0.0.1:$GH_PORT/apps/tatu-e2e/installations/new" ]] \
   && pass "created -> install page" || fail "created did not redirect to install"
 grep -q "BEGIN RSA PRIVATE KEY" <<<"$(api GET /api/github)$(api GET /api/apps)" && fail "app key leaked" || pass "app key not served"
 

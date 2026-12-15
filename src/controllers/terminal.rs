@@ -5,7 +5,7 @@ use axum::extract::{
     ws::{Message, WebSocket},
     Query, WebSocketUpgrade,
 };
-use loco_rs::prelude::*;
+use loco_rs::{controller::middleware::forgery_protection::is_cross_site, prelude::*};
 use serde::Deserialize;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -45,8 +45,13 @@ async fn open(
     State(ctx): State<AppContext>,
     Path(slug): Path<String>,
     Query(params): Query<Params>,
+    headers: axum::http::HeaderMap,
     ws: WebSocketUpgrade,
 ) -> Result<Response> {
+    // Forgery protection skips GET, and a WebSocket upgrade is one.
+    if is_cross_site(&headers, &[]) {
+        return Err(Error::Unauthorized("cross_site_request".into()));
+    }
     let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
     let container = runtime::services(&app.slug)
         .await

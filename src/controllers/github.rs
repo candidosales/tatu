@@ -62,6 +62,7 @@ struct ManifestQuery {
 async fn manifest(
     _: Signed,
     State(ctx): State<AppContext>,
+    session: Session,
     Query(q): Query<ManifestQuery>,
 ) -> Result<Response> {
     if !ORIGIN_RE.is_match(&q.origin) {
@@ -79,24 +80,35 @@ async fn manifest(
         "default_permissions": { "contents": "read", "metadata": "read" },
         "default_events": ["push"],
     });
-    format::json(serde_json::json!({
-        "action": format!("{}/settings/apps/new", settings.github_web.trim_end_matches('/')),
+    // GitHub hands `state` back to /created, which proves this browser started the flow.
+    let state = hash::random_string(32);
+    let body = serde_json::json!({
+        "action": format!("{}/settings/apps/new?state={state}", settings.github_web.trim_end_matches('/')),
         "manifest": manifest.to_string(),
-    }))
+    });
+    Ok((session.insert(GH_STATE, &state)?, Json(body)).into_response())
 }
 
 #[derive(Deserialize)]
 struct CreatedQuery {
     code: String,
+    state: String,
 }
+
+const GH_STATE: &str = "github_state";
 
 /// GitHub sends the browser here after "Create GitHub App".
 #[debug_handler]
 async fn created(
     _: Signed,
     State(ctx): State<AppContext>,
+    session: Session,
     Query(q): Query<CreatedQuery>,
 ) -> Result<Response> {
+    if session.get::<String>(GH_STATE).as_deref() != Some(q.state.as_str()) {
+        return Err(Error::BadRequest("bad_state".into()));
+    }
+    let session = session.remove(GH_STATE);
     if !CODE_RE.is_match(&q.code) {
         return Err(Error::BadRequest("bad_code".into()));
     }
@@ -108,7 +120,7 @@ async fn created(
         settings.github_web.trim_end_matches('/'),
         app.slug
     );
-    Ok(Redirect::to(&install).into_response())
+    Ok((session, Redirect::to(&install)).into_response())
 }
 
 #[derive(Deserialize)]
