@@ -1,6 +1,7 @@
 import type { App } from './bindings/App'
 import type { GitLab } from './bindings/GitLab'
 import type { Status } from './bindings/Status'
+import type { Version } from './bindings/Version'
 import { t, tr } from './i18n'
 
 export type { App }
@@ -75,6 +76,7 @@ export function ago(iso: string): string {
 export const fetchGitHub = (): Promise<import('./bindings/GitHub').GitHub> =>
   api('/api/github').then((r) => r.json())
 
+export const fetchVersion = (): Promise<Version> => api('/api/version').then((r) => r.json())
 export const fetchGitLab = (): Promise<GitLab> => api('/api/gitlab').then((r) => r.json())
 
 /** Creates the GitHub App: GitHub's manifest flow wants a real form POST. */

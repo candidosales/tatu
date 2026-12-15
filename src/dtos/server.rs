@@ -26,3 +26,13 @@ pub struct CloneCheck {
     /// The branch's commit, or git's error.
     pub message: String,
 }
+
+#[derive(Serialize, serde::Deserialize, TS)]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct Version {
+    pub current: String,
+    /// Short commit of this build, or `dev`.
+    pub build: String,
+    /// The newest GitHub release, only when it is newer than `current`.
+    pub latest: Option<String>,
+}

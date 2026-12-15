@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="style.css"><title>1 · Plain sentence</title>
+<div class="back">← apps</div><h1>Server<small>Ubuntu 24.04.5 LTS</small></h1><nav>Security</nav>
+<section>
+<div class="head"><i class="dot">!</i><b>Firewall &amp; SSH</b><span>SSH open to everyone</span></div>
+<div class="body">
+<div class="callout"><b>Anyone on the internet can try to log in over SSH.</b><br>
+Your firewall blocks everything else. Port 22 is the only door left open to every address. Bots will keep trying passwords and keys on it.</div>
+<h2>Only let your own computer in</h2>
+<div class="ip"><span class="mono">203.0.113.7</span><span class="muted">your IP now</span></div>
+<div class="row"><button>Allow only this IP →</button><button class="ghost">Add other IPs</button></div>
+<p class="muted" style="margin-top:12px">If your IP changes, you'll need the provider's console to get back in.</p>
+<details><summary>Firewall rules</summary>
+<table><tr><th></th><th>IPv4</th><th>IPv6</th></tr>
+<tr><td>Everything else</td><td>Blocked</td><td>Blocked</td></tr>
+<tr><td>SSH · 22 (ufw)</td><td>Open to all</td><td>Open to all</td></tr>
+<tr><td>SSH · 22 (Tatu list)</td><td>—</td><td>—</td></tr></table></details>
+</div></section>

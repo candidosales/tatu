@@ -155,6 +155,11 @@ async fn server_checks(_: Signed, State(_ctx): State<AppContext>) -> Result<Resp
 }
 
 #[debug_handler]
+async fn version(_: Signed, State(ctx): State<AppContext>) -> Result<Response> {
+    format::json(server::version(&ctx.cache).await)
+}
+
+#[debug_handler]
 async fn deploy(
     _: Signed,
     State(ctx): State<AppContext>,
@@ -347,5 +352,6 @@ pub fn routes() -> Routes {
         .add("/apps/{slug}/secret", post(secret_create))
         .add("/apps/{slug}/logs", get(app_logs))
         .add("/server", get(server_checks))
+        .add("/version", get(version))
         .add("/deployments/{id}/log", get(log))
 }
