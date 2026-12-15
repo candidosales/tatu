@@ -132,15 +132,12 @@ export function Server() {
         <div className={`mt-8 ${group}`}>
           <AlertsRow />
         </div>
-        <h2 className={heading}>Tatu</h2>
-        <div className={group}>
-          <TatuRow />
-        </div>
         <h2 className={heading}>{t.server.integrations}</h2>
         <div className={group}>
           <GitHubRow />
           <GitLabRow />
         </div>
+        <TatuRow />
       </div>
     </div>
   )
@@ -172,29 +169,34 @@ function TatuRow() {
   if (!v) return null
   const tag = 'https://github.com/candidosales/tatu/releases/tag/v' + (v.latest ?? v.current)
   return (
-    <section className="px-5 py-3.5 flex flex-wrap items-center gap-3">
-      <Status level={v.latest ? 'warn' : 'ok'} />
-      <span className="font-medium">Tatu</span>
-      <span className="text-xs text-muted font-mono">{v.current}</span>
-      <span className="text-xs text-muted">
-        {v.latest ? t.server.tatu.available(v.latest) : t.server.tatu.upToDate}
-      </span>
-      <span className="ms-auto flex gap-4 text-xs">
-        <a href={tag} target="_blank" rel="noreferrer" className="underline">
-          {t.server.tatu.notes}
-        </a>
-        {v.latest && (
-          <a
-            href="https://candidosales.github.io/tatu/maintenance/"
-            target="_blank"
-            rel="noreferrer"
-            className="underline"
-          >
-            {t.server.tatu.upgrade}
-          </a>
-        )}
-      </span>
-    </section>
+    <>
+      <h2 className={heading}>Tatu</h2>
+      <div className={group}>
+        <section className="px-5 py-3.5 flex flex-wrap items-center gap-3">
+          <Status level={v.latest ? 'warn' : 'ok'} />
+          <span className="font-medium">Tatu</span>
+          <span className="text-xs text-muted font-mono">{v.current}</span>
+          <span className="text-xs text-muted">
+            {v.latest ? t.server.tatu.available(v.latest) : t.server.tatu.upToDate}
+          </span>
+          <span className="ms-auto flex gap-4 text-xs">
+            <a href={tag} target="_blank" rel="noreferrer" className="underline">
+              {t.server.tatu.notes}
+            </a>
+            {v.latest && (
+              <a
+                href="https://candidosales.github.io/tatu/maintenance/"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                {t.server.tatu.upgrade}
+              </a>
+            )}
+          </span>
+        </section>
+      </div>
+    </>
   )
 }
 
