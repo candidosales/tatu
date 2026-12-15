@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-15
+
+### Security
+
+- `user:totp_reset` ends every session of the user for good. Before, old sessions came back once the user enrolled a new authenticator.
+- Connecting GitHub checks that the browser returning from GitHub is the one that started the connection.
+- The app terminal refuses connections opened from another site.
+
 ## [0.12.1] - 2026-12-14
 
 ### Changed
