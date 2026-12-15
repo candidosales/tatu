@@ -13,8 +13,9 @@ export function VersionFooter() {
   const [copied, setCopied] = useState(false)
   if (!shown || !v) return null
   const text = `tatu ${v.current} · ${v.build}`
+  // -mt-6 eats most of the pages' py-10 so the version sits right under the content.
   return (
-    <footer className="max-w-3xl mx-auto px-6 pb-8 flex justify-end">
+    <footer className="max-w-3xl mx-auto px-6 -mt-6 pb-8 flex justify-end">
       <button
         className="text-xs text-muted hover:text-ink font-mono cursor-pointer"
         onClick={() => {

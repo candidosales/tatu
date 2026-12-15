@@ -177,7 +177,7 @@ export function AppPage() {
       <div className="mt-6">
         <Outlet />
       </div>
-      <div className="mt-16 pt-4 border-t border-line flex">
+      <div className="mt-10 pt-4 border-t border-line flex">
         <Link
           to="/apps/$slug/delete"
           params={{ slug }}
@@ -284,38 +284,27 @@ export function Env() {
         </>
       }
     >
-      {shown ? (
-        <textarea
-          value={value}
-          onChange={(e) => setDraft(e.target.value)}
-          // A draft typed before the file loads would replace the whole file on save.
-          readOnly={data === undefined}
-          spellCheck={false}
-          rows={14}
-          placeholder={t.app.envPlaceholder}
-          autoFocus
-          className="w-full font-mono text-xs leading-7 p-4 rounded-xl bg-term text-term-text outline-none"
-        />
-      ) : (
-        <button
-          type="button"
-          onClick={() => setShown(true)}
-          className="w-full min-h-40 text-start font-mono text-xs leading-7 p-4 rounded-xl bg-term text-term-text cursor-pointer"
-        >
-          {lines.length ? (
-            lines.map((l, i) => {
-              const eq = l.indexOf('=')
-              return (
-                <div key={i} className="truncate">
-                  {l.startsWith('#') || eq < 0 ? l : `${l.slice(0, eq)}=${MASK}`}
-                </div>
-              )
-            })
-          ) : (
-            <span className="opacity-60">{t.app.envPlaceholder}</span>
-          )}
-        </button>
-      )}
+      <textarea
+        value={
+          shown
+            ? value
+            : value
+                .split('\n')
+                .map((l) => {
+                  const eq = l.indexOf('=')
+                  return l.trimStart().startsWith('#') || eq < 0 ? l : `${l.slice(0, eq)}=${MASK}`
+                })
+                .join('\n')
+        }
+        onChange={(e) => setDraft(e.target.value)}
+        onClick={() => setShown(true)}
+        // A draft typed before the file loads would replace the whole file on save.
+        readOnly={!shown || data === undefined}
+        spellCheck={false}
+        rows={14}
+        placeholder={t.app.envPlaceholder}
+        className={`w-full font-mono text-xs leading-7 p-4 rounded-xl bg-term text-term-text outline-none ${shown ? '' : 'cursor-pointer'}`}
+      />
     </SaveCard>
   )
 }
