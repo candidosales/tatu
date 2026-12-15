@@ -18,7 +18,14 @@ const es: Messages = {
     show: 'Mostrar',
     hide: 'Ocultar',
     save: 'Guardar',
-    saved: 'guardado',
+    saved: 'Guardado',
+    unsaved: 'Cambios sin guardar',
+    discard: 'Descartar',
+    deployStarted: 'Guardado · despliegue iniciado',
+    viewDeploy: 'Ver despliegue',
+    leave: '¿Salir sin guardar los cambios?',
+    cancel: 'Cancelar',
+    loading: 'Cargando',
     apply: 'Aplicar',
     none: 'ninguno',
     now: 'ahora',
@@ -128,15 +135,20 @@ const es: Messages = {
     publicRepo: 'Repositorio público',
     noKeyNeeded: 'no necesita clave.',
     generateKey: 'Generar clave',
-    confirmRotateKey: 'La clave actual dejará de funcionar. ¿Reemplazarla?',
+    confirmRotateKey: {
+      title: '¿Reemplazar la clave de despliegue?',
+      body: 'La clave actual dejará de funcionar.',
+    },
     rotateKey: 'Reemplazar clave',
     leaveUnchecked: 'déjalo sin marcar',
     lastPushAgo: (ago) => `último push ${ago}`,
     waitingPush: 'esperando el primer push',
     anyType: 'cualquiera',
     leaveDefault: 'deja el valor por defecto',
-    confirmRotateSecret:
-      'Se rechazarán los pushes firmados con el secreto actual. ¿Generar uno nuevo?',
+    confirmRotateSecret: {
+      title: '¿Reemplazar el secreto del webhook?',
+      body: 'Se rechazarán los pushes firmados con el secreto actual.',
+    },
     rotateSecret: 'Reemplazar secreto',
   },
   gitlab: {
@@ -144,8 +156,10 @@ const es: Messages = {
     paste: 'Pega los datos de la aplicación guardada',
     connect: 'Conectar GitLab',
     disconnect: 'Desconectar',
-    confirmDisconnect:
-      'Las apps de GitLab dejan de desplegarse hasta que vuelvas a conectar. ¿Desconectar?',
+    confirmDisconnect: {
+      title: '¿Desconectar GitLab?',
+      body: 'Las apps de GitLab dejan de desplegarse hasta que vuelvas a conectar.',
+    },
   },
   remove: {
     title: (slug) => `Eliminar ${slug}`,
@@ -302,7 +316,10 @@ const es: Messages = {
       revertHint: 'Si pierdes el acceso, se revierte solo en 60 s.',
       rootKeys: 'Claves que entran como root',
       cols: ['tipo', 'huella', 'nombre'],
-      confirmRemove: (key) => `¿Quitar la clave ${key}? Quien la use ya no podrá entrar.`,
+      confirmRemove: (key) => ({
+        title: `¿Quitar la clave ${key}?`,
+        body: 'Quien la use ya no podrá entrar.',
+      }),
       remove: 'Quitar',
     },
     activity: {

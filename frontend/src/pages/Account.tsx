@@ -53,7 +53,7 @@ export function Account() {
               type="button"
               onClick={() => rotate.mutate()}
               disabled={rotate.isPending}
-              className="shrink-0 px-3.5 py-1.5 rounded-full ring-1 ring-[#d8cdbb] text-xs text-bad cursor-pointer hover:bg-white"
+              className="shrink-0 px-3.5 py-1.5 rounded-full ring-1 ring-edge text-xs text-bad cursor-pointer hover:bg-white"
             >
               {t.account.rotate}
             </button>

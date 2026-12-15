@@ -14,7 +14,7 @@ import {
 import { t } from '../i18n'
 import { DeployKeyForm, githubRepo, WebhookForm } from '../ui/github'
 import { LiveLog } from '../ui/LiveLog'
-import { Button, Dot, Eye, Input, MASK } from '../ui/kit'
+import { Button, Dot, Eye, Input, MASK, SaveCard, Skeleton } from '../ui/kit'
 import { DbLogo } from '../ui/database'
 
 export function useApp() {
@@ -83,6 +83,10 @@ function Services() {
   )
 }
 
+/** On a phone the tabs scroll sideways; a deep link starts with its tab in view. */
+const reveal = (nav: HTMLElement | null) =>
+  nav?.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+
 export function AppPage() {
   const { slug, app } = useApp()
   const { service } = useSearch({ strict: false }) as { service?: string }
@@ -92,7 +96,7 @@ export function AppPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['apps'] }),
   })
   const active = app?.deployments[0] && isActive(app.deployments[0].status)
-  const tab = 'pb-3 -mb-px border-b-2 border-transparent hover:text-ink'
+  const tab = 'shrink-0 pb-3 pointer-coarse:pt-2.5 border-b-2 border-transparent hover:text-ink'
   const on = { className: 'text-ink font-medium !border-ink' }
 
   return (
@@ -117,7 +121,10 @@ export function AppPage() {
         </Button>
       </div>
       <Services />
-      <nav className="mt-6 flex gap-5 text-muted border-b border-line">
+      <nav
+        ref={reveal}
+        className="mt-6 flex gap-5 text-muted overflow-x-auto [scrollbar-width:none] shadow-[inset_0_-1px_var(--color-line)]"
+      >
         {app?.database && (
           <Link to="/apps/$slug/connection" params={{ slug }} className={tab} activeProps={on}>
             {t.db.tab}
@@ -186,7 +193,7 @@ export function AppPage() {
 export function Deploys() {
   const { app } = useApp()
   const [picked, setPicked] = useState<number>()
-  if (!app) return null
+  if (!app) return <Skeleton />
   if (app.deployments.length === 0) return <p className="text-muted">{t.app.noDeploys}</p>
   const shown = picked ?? app.deployments[0].id
 
@@ -239,16 +246,44 @@ export function Env() {
   })
 
   const [shown, setShown] = useState(false)
+  const dirty = draft !== undefined && draft !== data
   const lines = value.split('\n').filter((l) => l.trim())
 
   return (
-    <div>
-      <div className="flex items-center gap-3 mb-3">
-        <span className="text-xs text-muted">{t.app.envCount(lines.length)}</span>
-        <span className="ms-auto">
-          <Eye open={shown} onClick={() => setShown(!shown)} />
-        </span>
-      </div>
+    <SaveCard
+      dirty={dirty}
+      onDiscard={() => setDraft(undefined)}
+      error={error ?? save.error}
+      head={<span className="text-xs text-muted">{t.app.envCount(lines.length)}</span>}
+      tools={<Eye open={shown} onClick={() => setShown(!shown)} />}
+      done={
+        save.isSuccess &&
+        (save.variables ? (
+          <>
+            <span className="font-medium">{t.kit.deployStarted}</span>
+            <Link
+              to="/apps/$slug"
+              params={{ slug }}
+              className="px-4 py-1.5 rounded-full ring-1 ring-edge text-xs hover:bg-sand"
+            >
+              {t.kit.viewDeploy} →
+            </Link>
+          </>
+        ) : (
+          <span className="font-medium">{t.kit.saved}</span>
+        ))
+      }
+      actions={
+        <>
+          <Button ghost disabled={save.isPending} onClick={() => save.mutate(false)}>
+            {t.kit.save}
+          </Button>
+          <Button disabled={save.isPending} onClick={() => save.mutate(true)}>
+            {t.app.saveAndDeploy}
+          </Button>
+        </>
+      }
+    >
       {shown ? (
         <textarea
           value={value}
@@ -281,28 +316,7 @@ export function Env() {
           )}
         </button>
       )}
-      {(error ?? save.error) && (
-        <p className="text-bad text-xs mt-2">{String((error ?? save.error)!.message)}</p>
-      )}
-      <div className="mt-4 flex gap-2 justify-end items-center">
-        {save.isSuccess && draft === undefined && (
-          <span className="text-xs text-ok me-2">{t.kit.saved}</span>
-        )}
-        <Button
-          ghost
-          disabled={save.isPending || draft === undefined || data === undefined}
-          onClick={() => save.mutate(false)}
-        >
-          {t.kit.save}
-        </Button>
-        <Button
-          disabled={save.isPending || draft === undefined || data === undefined}
-          onClick={() => save.mutate(true)}
-        >
-          {t.app.saveAndDeploy}
-        </Button>
-      </div>
-    </div>
+    </SaveCard>
   )
 }
 
@@ -332,7 +346,7 @@ export function Domain() {
       void queryClient.invalidateQueries({ queryKey: ['apps'] })
     },
   })
-  if (!app) return null
+  if (!app) return <Skeleton />
   const form = draft ?? {
     domain: app.domain ?? '',
     port: app.port?.toString() ?? '',
@@ -352,61 +366,67 @@ export function Domain() {
         })
       }}
     >
-      <div className="grid grid-cols-[1fr_8rem] gap-3">
-        <label className="block text-xs text-muted">
-          {t.app.domain}
-          <Input
-            className="mt-1 font-mono text-xs text-ink"
-            placeholder={t.app.domainPlaceholder}
-            value={form.domain}
-            onChange={(e) => edit({ domain: e.target.value })}
-          />
-        </label>
-        <label className="block text-xs text-muted">
-          {t.app.localPort}
-          <Input
-            className="mt-1 font-mono text-xs text-ink"
-            inputMode="numeric"
-            placeholder="8080"
-            value={form.port}
-            onChange={(e) => edit({ port: e.target.value })}
-          />
-        </label>
-      </div>
-      <label className="mt-4 flex items-center gap-3 w-fit cursor-pointer">
-        <input
-          type="checkbox"
-          className="peer sr-only"
-          checked={form.https}
-          onChange={(e) => edit({ https: e.target.checked })}
-        />
-        <span className="w-9 h-5 rounded-full bg-line peer-checked:bg-ok peer-focus-visible:ring-2 ring-ink relative after:absolute after:top-0.5 after:inset-s-0.5 peer-checked:after:inset-s-4.5 after:size-4 after:rounded-full after:bg-white after:transition-all" />
-        {t.app.autoHttps}
-      </label>
-      {domain && form.port && (
-        <pre className="mt-6 font-mono text-xs leading-6 p-4 rounded-xl bg-term text-term-text">
-          {`${form.https ? '' : 'http://'}${domain} {\n  reverse_proxy 127.0.0.1:${form.port}\n}`}
-        </pre>
-      )}
-      {save.error && (
-        <p className="mt-3 text-bad text-xs font-mono whitespace-pre-wrap">{save.error.message}</p>
-      )}
-      <div className="mt-6 flex gap-2 justify-end items-center">
-        {save.isSuccess && !draft && <span className="text-xs text-ok me-2">{t.kit.saved}</span>}
-        {app.domain && (
-          <Button
-            ghost
-            type="button"
-            disabled={save.isPending}
-            onClick={() => save.mutate({ domain: null, port: null, https: form.https })}
-          >
-            {t.app.removeDomain}
+      <SaveCard
+        dirty={!!draft}
+        onDiscard={() => setDraft(undefined)}
+        error={save.error}
+        done={save.isSuccess && <span className="font-medium">{t.kit.saved}</span>}
+        head={<span className="font-mono text-xs">{app.domain ?? t.kit.none}</span>}
+        tools={
+          app.domain && (
+            <Button
+              ghost
+              type="button"
+              disabled={save.isPending}
+              onClick={() => save.mutate({ domain: null, port: null, https: form.https })}
+            >
+              {t.app.removeDomain}
+            </Button>
+          )
+        }
+        actions={
+          <Button type="submit" disabled={save.isPending || !domain}>
+            {t.kit.save}
           </Button>
+        }
+      >
+        <div className="grid grid-cols-[1fr_8rem] gap-3">
+          <label className="block text-xs text-muted">
+            {t.app.domain}
+            <Input
+              className="mt-1 font-mono text-xs text-ink"
+              placeholder={t.app.domainPlaceholder}
+              value={form.domain}
+              onChange={(e) => edit({ domain: e.target.value })}
+            />
+          </label>
+          <label className="block text-xs text-muted">
+            {t.app.localPort}
+            <Input
+              className="mt-1 font-mono text-xs text-ink"
+              inputMode="numeric"
+              placeholder="8080"
+              value={form.port}
+              onChange={(e) => edit({ port: e.target.value })}
+            />
+          </label>
+        </div>
+        <label className="mt-4 flex items-center gap-3 w-fit cursor-pointer">
+          <input
+            type="checkbox"
+            className="peer sr-only"
+            checked={form.https}
+            onChange={(e) => edit({ https: e.target.checked })}
+          />
+          <span className="w-9 h-5 rounded-full bg-line peer-checked:bg-ok peer-focus-visible:ring-2 ring-ink relative after:absolute after:top-0.5 after:inset-s-0.5 peer-checked:after:inset-s-4.5 after:size-4 after:rounded-full after:bg-white after:transition-all" />
+          {t.app.autoHttps}
+        </label>
+        {domain && form.port && (
+          <pre className="mt-6 font-mono text-xs leading-6 p-4 rounded-xl bg-term text-term-text">
+            {`${form.https ? '' : 'http://'}${domain} {\n  reverse_proxy 127.0.0.1:${form.port}\n}`}
+          </pre>
         )}
-        <Button type="submit" disabled={save.isPending || !domain}>
-          {t.kit.save}
-        </Button>
-      </div>
+      </SaveCard>
     </form>
   )
 }
@@ -419,7 +439,7 @@ export function GitHub() {
     mutationFn: () => api(`/api/apps/${app!.slug}/github`, { method: 'POST' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['apps'] }),
   })
-  if (!app) return null
+  if (!app) return <Skeleton />
   if (app.source.kind === 'github' || app.source.kind === 'gitlab') {
     const { repo } = app.source
     const push = app.deployments.find((d) => d.trigger === 'push')

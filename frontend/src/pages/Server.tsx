@@ -7,7 +7,7 @@ import type { Security } from '../bindings/Security'
 import { t } from '../i18n'
 import { GitLabConnect } from '../ui/gitlab'
 import { AlertsRow } from './Alerts'
-import { Button, Input } from '../ui/kit'
+import { ask, Button, Input, Skeleton } from '../ui/kit'
 
 type Level = 'ok' | 'warn' | 'bad'
 type Action = { action: string } & Record<string, unknown>
@@ -77,57 +77,55 @@ export function Server() {
       {!rebooting && error && <p className="mt-6 text-bad">{error.message}</p>}
       {s?.ssh.revert_in != null && <Pending seconds={s.ssh.revert_in} />}
       <div className={rebooting ? 'hidden' : ''}>
-        {items && (
-          <>
-            <h2 className={heading}>{t.server.security}</h2>
-            <div className={group}>
-              {items.map((it) => (
-                <section key={it.key}>
-                  <div className="px-5 py-3.5 flex items-center gap-3">
-                    <button
-                      onClick={() => toggle(it.key)}
-                      className="flex-1 min-w-0 flex items-center gap-3 text-start cursor-pointer"
-                    >
-                      <Status level={it.level} />
-                      {it.key === 'firewall' ? (
-                        <span className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-                          <span className="font-medium">{it.title}</span>
-                          <span className="text-xs text-muted">{it.state}</span>
-                        </span>
-                      ) : (
-                        <>
-                          <span className="font-medium">{it.title}</span>
-                          <span className="text-xs text-muted truncate">{it.state}</span>
-                        </>
-                      )}
-                    </button>
-                    {it.action && open !== it.key && (
-                      <Button
-                        className={small}
-                        onClick={() => {
-                          setStart(true)
-                          setOpen(it.key)
-                        }}
-                      >
-                        {it.action}
-                      </Button>
+        <h2 className={heading}>{t.server.security}</h2>
+        {items ? (
+          <div className={group}>
+            {items.map((it) => (
+              <section key={it.key}>
+                <div className="px-5 py-3.5 flex items-center gap-3">
+                  <button
+                    onClick={() => toggle(it.key)}
+                    className="flex-1 min-w-0 flex items-center gap-3 text-start cursor-pointer"
+                  >
+                    <Status level={it.level} />
+                    {it.key === 'firewall' ? (
+                      <span className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                        <span className="font-medium">{it.title}</span>
+                        <span className="text-xs text-muted">{it.state}</span>
+                      </span>
+                    ) : (
+                      <>
+                        <span className="font-medium">{it.title}</span>
+                        <span className="text-xs text-muted truncate">{it.state}</span>
+                      </>
                     )}
-                    <button
-                      tabIndex={-1}
-                      aria-hidden
-                      onClick={() => toggle(it.key)}
-                      className="text-muted cursor-pointer"
+                  </button>
+                  {it.action && open !== it.key && (
+                    <Button
+                      className={small}
+                      onClick={() => {
+                        setStart(true)
+                        setOpen(it.key)
+                      }}
                     >
-                      {open === it.key ? '▾' : '▸'}
-                    </button>
-                  </div>
-                  {open === it.key && (
-                    <div className="px-5 py-4 border-t border-line">{it.body}</div>
+                      {it.action}
+                    </Button>
                   )}
-                </section>
-              ))}
-            </div>
-          </>
+                  <button
+                    tabIndex={-1}
+                    aria-hidden
+                    onClick={() => toggle(it.key)}
+                    className="text-muted cursor-pointer"
+                  >
+                    {open === it.key ? '▾' : '▸'}
+                  </button>
+                </div>
+                {open === it.key && <div className="px-5 py-4 border-t border-line">{it.body}</div>}
+              </section>
+            ))}
+          </div>
+        ) : (
+          !error && <Skeleton rows={6} />
         )}
         <div className={`mt-8 ${group}`}>
           <AlertsRow />
@@ -253,7 +251,10 @@ function GitLabRow() {
               ghost
               className={small}
               disabled={off.isPending}
-              onClick={() => confirm(t.gitlab.confirmDisconnect) && off.mutate()}
+              onClick={async () =>
+                (await ask({ ...t.gitlab.confirmDisconnect, action: t.gitlab.disconnect })) &&
+                off.mutate()
+              }
             >
               {t.gitlab.disconnect}
             </Button>
@@ -981,9 +982,11 @@ function SshBody({ s }: { s: Security }) {
           <span className="font-mono">{k.fingerprint}</span>,
           <span className="text-muted">{k.comment}</span>,
           <Small
-            onClick={() =>
-              confirm(t.server.ssh.confirmRemove(k.comment || k.fingerprint)) &&
-              remove.mutate({ action: 'key-remove', fingerprint: k.fingerprint })
+            onClick={async () =>
+              (await ask({
+                ...t.server.ssh.confirmRemove(k.comment || k.fingerprint),
+                action: t.server.ssh.remove,
+              })) && remove.mutate({ action: 'key-remove', fingerprint: k.fingerprint })
             }
           >
             {t.server.ssh.remove}
@@ -1110,7 +1113,7 @@ function Seg<T>({
   onChange: (v: T) => void
 }) {
   return (
-    <div className="inline-flex rounded-full ring-1 ring-[#d8cdbb] p-0.5 text-xs">
+    <div className="inline-flex rounded-full ring-1 ring-edge p-0.5 text-xs">
       {options.map(([label, v]) => (
         <button
           key={label}
@@ -1163,7 +1166,7 @@ const Toggle = ({
     aria-label={label}
     disabled={disabled}
     onClick={() => onChange(!on)}
-    className={`w-9 h-5 rounded-full relative shrink-0 cursor-pointer disabled:opacity-50 ${on ? 'bg-ok' : 'bg-[#d8cdbb]'}`}
+    className={`w-9 h-5 rounded-full relative shrink-0 cursor-pointer disabled:opacity-50 ${on ? 'bg-ok' : 'bg-edge'}`}
   >
     <span
       className={`absolute top-0.5 size-4 rounded-full bg-white ${on ? 'inset-e-0.5' : 'inset-s-0.5'}`}
@@ -1183,7 +1186,7 @@ const Small = ({
   <button
     type="button"
     onClick={onClick}
-    className={`px-3.5 py-1.5 rounded-full ring-1 ring-[#d8cdbb] text-xs cursor-pointer hover:bg-sand ${bad ? 'text-bad' : ''}`}
+    className={`px-3.5 py-1.5 rounded-full ring-1 ring-edge text-xs cursor-pointer hover:bg-sand ${bad ? 'text-bad' : ''}`}
   >
     {children}
   </button>

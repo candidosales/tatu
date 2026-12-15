@@ -9,6 +9,7 @@
   --color-ink: #2b2620;
   --color-muted: #8a7f70;
   --color-line: #e5dccd;
+  --color-edge: #d8cdbb;
   --color-ok: #6b9a5b;
   --color-run: #c98a2b;
   --color-bad: #c25b45;
@@ -23,6 +24,13 @@
   --animate-hello: hello 900ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
   --animate-rise: rise 420ms var(--ease-out) both;
   --animate-unfold: unfold 220ms var(--ease-out) both;
+  --animate-wait: wait 200ms 300ms both;
+
+  @keyframes wait {
+    from {
+      opacity: 0;
+    }
+  }
 
   @keyframes land {
     from {
@@ -81,6 +89,24 @@
 
 body {
   @apply bg-sand text-ink text-sm antialiased;
+}
+
+/* Touch screens: every control gets a 44px tap area without changing how it looks,
+   and fields are 16px so iOS doesn't zoom the page on focus. */
+@media (pointer: coarse) {
+  :where(a[href], button, summary, label:has(> input)):not(.absolute, .fixed, .sticky) {
+    position: relative;
+  }
+  :where(a[href], button, summary, label:has(> input))::before {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc(50% - 22px));
+  }
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

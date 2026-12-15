@@ -7,7 +7,7 @@ import { LangMenu } from '../ui/LangMenu'
 import { mac, openPalette } from '../ui/Palette'
 import { LiveLog } from '../ui/LiveLog'
 import { FirstApp } from './NewApp'
-import { Button, Copy, Dot, Square } from '../ui/kit'
+import { Button, Copy, Dot, Skeleton, Square } from '../ui/kit'
 import { DbLogo, NewDatabase } from '../ui/database'
 
 export function Apps() {
@@ -41,7 +41,7 @@ export function Apps() {
           type="button"
           onClick={openPalette}
           aria-label={t.palette.open}
-          className="ms-4 text-muted text-xs cursor-pointer hover:text-ink"
+          className="ms-4 text-muted text-xs cursor-pointer hover:text-ink pointer-coarse:hidden"
         >
           {mac ? '⌘K' : 'Ctrl K'}
         </button>
@@ -50,11 +50,13 @@ export function Apps() {
         </span>
       </header>
       <Server />
-      {apps?.length === 0 ? (
+      {!apps ? (
+        <Skeleton />
+      ) : apps.length === 0 ? (
         <FirstApp />
       ) : (
         <div className="space-y-3">
-          {apps?.map((app) => (
+          {apps.map((app) => (
             <AppCard key={app.slug} app={app} />
           ))}
           <div className="grid grid-cols-2 gap-3">
@@ -78,7 +80,7 @@ export function Apps() {
 }
 
 const dashed =
-  'block text-center rounded-2xl border border-dashed border-[#d8cdbb] p-4 text-muted hover:text-ink'
+  'block text-center rounded-2xl border border-dashed border-edge p-4 text-muted hover:text-ink'
 
 function AppCard({ app }: { app: App }) {
   const queryClient = useQueryClient()

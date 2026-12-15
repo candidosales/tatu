@@ -16,7 +16,14 @@ const tr: Messages = {
     show: 'Göster',
     hide: 'Gizle',
     save: 'Kaydet',
-    saved: 'kaydedildi',
+    saved: 'Kaydedildi',
+    unsaved: 'Kaydedilmemiş değişiklikler',
+    discard: 'Vazgeç',
+    deployStarted: 'Kaydedildi · yayın başladı',
+    viewDeploy: 'Yayını gör',
+    leave: 'Değişiklikleri kaydetmeden çıkılsın mı?',
+    cancel: 'Vazgeç',
+    loading: 'Yükleniyor',
     apply: 'Uygula',
     none: 'yok',
     now: 'şimdi',
@@ -127,14 +134,20 @@ const tr: Messages = {
     publicRepo: 'Herkese açık depo',
     noKeyNeeded: 'anahtar gerekmez.',
     generateKey: 'Anahtar oluştur',
-    confirmRotateKey: 'Mevcut anahtar çalışmayı bırakır. Değiştirilsin mi?',
+    confirmRotateKey: {
+      title: 'Deploy anahtarı değiştirilsin mi?',
+      body: 'Mevcut anahtar çalışmayı bırakır.',
+    },
     rotateKey: 'Anahtarı değiştir',
     leaveUnchecked: 'işaretsiz bırakın',
     lastPushAgo: (ago) => `son push ${ago}`,
     waitingPush: 'ilk push bekleniyor',
     anyType: 'herhangi',
     leaveDefault: 'varsayılanı bırakın',
-    confirmRotateSecret: 'Mevcut secret ile imzalanan push’lar reddedilir. Yenisi oluşturulsun mu?',
+    confirmRotateSecret: {
+      title: 'Webhook secret’ı değiştirilsin mi?',
+      body: 'Mevcut secret ile imzalanan push’lar reddedilir.',
+    },
     rotateSecret: 'Secret’ı değiştir',
   },
   gitlab: {
@@ -142,8 +155,10 @@ const tr: Messages = {
     paste: 'Kaydedilen uygulamadan yapıştırın',
     connect: 'GitLab’ı bağla',
     disconnect: 'Bağlantıyı kes',
-    confirmDisconnect:
-      'Yeniden bağlanana kadar GitLab uygulamaları yayınlanmaz. Bağlantı kesilsin mi?',
+    confirmDisconnect: {
+      title: 'GitLab bağlantısı kesilsin mi?',
+      body: 'Yeniden bağlanana kadar GitLab uygulamaları yayınlanmaz.',
+    },
   },
   remove: {
     title: (slug) => `${slug} silinsin`,
@@ -299,7 +314,10 @@ const tr: Messages = {
       revertHint: 'Erişimi kaybederseniz 60 sn içinde kendiliğinden geri alınır.',
       rootKeys: 'Root olarak giren anahtarlar',
       cols: ['tür', 'parmak izi', 'ad'],
-      confirmRemove: (key) => `${key} anahtarı kaldırılsın mı? Kullanan kişi artık giremez.`,
+      confirmRemove: (key) => ({
+        title: `${key} anahtarı kaldırılsın mı?`,
+        body: 'Kullanan kişi artık giremez.',
+      }),
       remove: 'Kaldır',
     },
     activity: {

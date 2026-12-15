@@ -13,6 +13,7 @@ signin() {
 # browser_signin <base-url> <email> <password>: signs agent-browser in, enrolling from the secret on the page.
 browser_signin() {
   agent-browser open "$1/login" >/dev/null
+  agent-browser wait 'input[type=email]' >/dev/null
   agent-browser fill 'input[type=email]' "$2" >/dev/null
   agent-browser fill 'input[type=password]' "$3" >/dev/null
   agent-browser press Enter >/dev/null

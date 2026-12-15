@@ -1,0 +1,33 @@
+@import url('../../frontend/node_modules/@fontsource-variable/geist/index.css');
+@import url('../../frontend/node_modules/@fontsource-variable/bricolage-grotesque/index.css');
+@import url('../../frontend/node_modules/@fontsource-variable/geist-mono/index.css');
+*{box-sizing:border-box}
+body{background:#e9e2d5;color:#2b2620;font:14px 'Geist Variable',sans-serif;margin:0;padding:24px}
+.frame{position:relative;background:#f4efe6;max-width:768px;margin:0 auto 28px;border-radius:14px;overflow:hidden;box-shadow:0 1px 0 #d8cdbb}
+.cap{max-width:768px;margin:0 auto 8px;font:600 11px 'Geist Variable';letter-spacing:1.6px;text-transform:uppercase;color:#8a7f70}
+.page{padding:36px 40px 40px}
+.back{font-size:12px;color:#8a7f70}
+.head{display:flex;align-items:center;gap:16px;margin-top:12px}
+h1{font:700 30px 'Bricolage Grotesque Variable';letter-spacing:-1px;margin:0}
+.muted{color:#8a7f70;font-size:12px}
+.btn{font:500 14px 'Geist Variable';border:none;border-radius:99px;background:#2b2620;color:#f4efe6;padding:10px 20px;cursor:pointer;white-space:nowrap}
+.ghost{background:none;color:#2b2620;box-shadow:inset 0 0 0 1px #d8cdbb}
+.sm{padding:7px 14px;font-size:13px}
+.ml{margin-left:auto}
+nav{display:flex;gap:20px;margin-top:24px;border-bottom:1px solid #e5dccd;color:#8a7f70}
+nav a{padding-bottom:10px;border-bottom:2px solid transparent}
+nav a.on{color:#2b2620;font-weight:500;border-color:#2b2620}
+.row{display:flex;align-items:center;gap:12px}
+.term{font:12px/28px 'Geist Mono Variable',monospace;background:#1f1b16;color:#d9cfbf;border-radius:12px;padding:16px;min-height:170px}
+.term .add{color:#e6b56a}
+.eye{width:32px;height:32px;border-radius:99px;box-shadow:inset 0 0 0 1px #d8cdbb;display:grid;place-items:center}
+/* feedback primitives */
+.banner{display:flex;gap:12px;align-items:flex-start;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.banner.bad{background:#f7e4de;box-shadow:inset 0 0 0 1px #efc9bd}
+.banner .ico{flex:none;width:20px;height:20px;border-radius:99px;background:#c25b45;color:#fff;font:700 12px/20px sans-serif;text-align:center}
+.banner b{display:block;font-weight:600}
+.banner p{margin:2px 0 0;color:#6e5a50;font-size:13px}
+.banner .x{margin-left:auto;color:#8a7f70}
+.toast{position:absolute;left:50%;transform:translateX(-50%);background:#2b2620;color:#f4efe6;border-radius:99px;padding:9px 16px;font-size:13px;display:flex;gap:8px;align-items:center;box-shadow:0 8px 24px #2b262033}
+.toast .ok{color:#9fc38f}
+.dot{width:8px;height:8px;border-radius:99px;background:#c98a2b;flex:none}

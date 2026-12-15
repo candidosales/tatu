@@ -16,7 +16,7 @@ import hi from '../assets/tatu-hi.webp'
 import { t } from '../i18n'
 import { DeployKeyForm, WebhookForm } from '../ui/github'
 import { GitLabConnect } from '../ui/gitlab'
-import { Button, Input } from '../ui/kit'
+import { Button, Input, Skeleton } from '../ui/kit'
 import { DbLogo, NewDatabase } from '../ui/database'
 import { GitHubLogo, GitLabLogo } from './Server'
 
@@ -33,7 +33,7 @@ export function FirstApp() {
   const [pick, setPick] = useState<Forge | 'url' | 'db' | undefined>(() =>
     gitParam() === 'gitlab' ? 'gitlab' : undefined,
   )
-  if (!gh.data || !gl.data) return null
+  if (!gh.data || !gl.data) return <Skeleton rows={2} />
   const choice = pick ?? (gh.data.connected ? 'github' : gl.data.connected ? 'gitlab' : undefined)
   const change = (
     <button

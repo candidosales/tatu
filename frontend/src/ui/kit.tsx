@@ -4,24 +4,45 @@ import {
   useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
+  type ReactNode,
 } from 'react'
+import { useBlocker } from '@tanstack/react-router'
 import { ago, isActive } from '../api'
 import type { Deployment } from '../bindings/Deployment'
 import type { Status } from '../bindings/Status'
-import { t } from '../i18n'
+import { t, tr } from '../i18n'
 
 /** For motion run from script; CSS animations follow the media query in index.css. */
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export const Button = ({
   ghost,
+  danger,
   className = '',
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { ghost?: boolean }) => (
+}: ButtonHTMLAttributes<HTMLButtonElement> & { ghost?: boolean; danger?: boolean }) => (
   <button
     {...props}
-    className={`px-5 py-2.5 rounded-full disabled:opacity-50 cursor-pointer transition-[transform,background-color] duration-150 ease-(--ease-out) active:enabled:scale-97 ${ghost ? 'ring-1 ring-[#d8cdbb] hover:bg-white' : 'bg-ink text-sand hover:bg-black'} ${className}`}
+    className={`px-5 py-2.5 rounded-full disabled:opacity-50 cursor-pointer transition-[transform,background-color] duration-150 ease-(--ease-out) active:enabled:scale-97 ${ghost ? 'ring-1 ring-edge hover:bg-white' : danger ? 'bg-bad text-white hover:bg-[#a84432]' : 'bg-ink text-sand hover:bg-black'} ${className}`}
   />
+)
+
+/** Grey rows that hold a list's place while it loads, so nothing jumps when it lands.
+ * Fades in after 300 ms: fast loads show nothing at all. */
+export const Skeleton = ({ rows = 3 }: { rows?: number }) => (
+  <div
+    aria-busy
+    aria-label={t.kit.loading}
+    className="rounded-2xl bg-white ring-1 ring-line divide-y divide-line animate-wait"
+  >
+    {Array.from({ length: rows }, (_, i) => (
+      <div key={i} className="h-13 px-5 flex items-center gap-3 *:animate-pulse *:rounded-full">
+        <span className="size-3.5 bg-[#ece5d8]" />
+        <span className="h-2.5 bg-[#ece5d8]" style={{ width: 70 + ((i * 37) % 50) }} />
+        <span className="h-2.5 bg-[#f3eee6]" style={{ width: 110 + ((i * 53) % 70) }} />
+      </div>
+    ))}
+  </div>
 )
 
 export const Input = ({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) => (
@@ -120,7 +141,7 @@ export function Copy({ text }: { text: string | (() => Promise<string>) }) {
           setFailed(true)
         }
       }}
-      className="shrink-0 inline-grid justify-items-center px-3.5 py-1.5 rounded-full ring-1 ring-[#d8cdbb] text-xs cursor-pointer hover:bg-white transition-transform duration-150 ease-(--ease-out) active:scale-97"
+      className="shrink-0 inline-grid justify-items-center px-3.5 py-1.5 rounded-full ring-1 ring-edge text-xs cursor-pointer hover:bg-white transition-transform duration-150 ease-(--ease-out) active:scale-97"
     >
       <span aria-hidden={done} className={`${face} ${done ? off : ''} ${failed ? 'text-bad' : ''}`}>
         {failed ? t.apps.failed : t.kit.copy}
@@ -148,7 +169,7 @@ export const Eye = ({ open, onClick }: { open: boolean; onClick: () => void }) =
     type="button"
     onClick={onClick}
     aria-label={open ? t.kit.hide : t.kit.show}
-    className="shrink-0 grid place-items-center size-8 rounded-full ring-1 ring-[#d8cdbb] cursor-pointer hover:bg-white"
+    className="shrink-0 grid place-items-center size-8 rounded-full ring-1 ring-edge cursor-pointer hover:bg-white"
   >
     <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8">
       <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
@@ -159,3 +180,126 @@ export const Eye = ({ open, onClick }: { open: boolean; onClick: () => void }) =
 )
 
 export const MASK = '••••••••••••••••'
+
+/** A card that saves on its own. Its top row shows the card's state: unsaved
+ * edits with the save buttons, else what the last save did (or `head`) beside
+ * `tools`. Leaving the page with unsaved edits asks first. */
+export function SaveCard({
+  head,
+  tools,
+  dirty,
+  onDiscard,
+  actions,
+  done,
+  error,
+  children,
+}: {
+  head?: ReactNode
+  tools?: ReactNode
+  dirty: boolean
+  onDiscard: () => void
+  actions: ReactNode
+  done?: ReactNode
+  error?: Error | null
+  children: ReactNode
+}) {
+  useBlocker({
+    shouldBlockFn: () => !window.confirm(t.kit.leave),
+    disabled: !dirty,
+    enableBeforeUnload: dirty,
+  })
+  return (
+    <section className="rounded-2xl bg-white ring-1 ring-line overflow-hidden">
+      <div
+        aria-live="polite"
+        className={`min-h-16 px-5 py-3 flex flex-wrap items-center gap-3 border-b transition-colors duration-200 ${dirty ? 'bg-[#fbf3e4] border-[#f0e1c4]' : 'border-line'}`}
+      >
+        {dirty ? (
+          <>
+            <span className="size-2 rounded-full bg-run" />
+            <span className="font-medium">{t.kit.unsaved}</span>
+            <span className="ms-auto flex gap-2">
+              <Button ghost type="button" onClick={onDiscard}>
+                {t.kit.discard}
+              </Button>
+              {actions}
+            </span>
+          </>
+        ) : (
+          <>
+            {done ? (
+              <>
+                <span className="text-ok">✓</span>
+                {done}
+              </>
+            ) : (
+              head
+            )}
+            <span className="ms-auto flex items-center gap-2">{tools}</span>
+          </>
+        )}
+      </div>
+      <div className="p-5">
+        {children}
+        {error && (
+          <p role="alert" className="mt-3 flex items-start gap-2 text-xs text-bad">
+            <span
+              aria-hidden
+              className="shrink-0 size-4 rounded-full bg-bad text-white font-bold text-[10px] leading-4 text-center"
+            >
+              !
+            </span>
+            <span className="font-mono whitespace-pre-wrap">{tr(error.message)}</span>
+          </p>
+        )}
+      </div>
+    </section>
+  )
+}
+
+type Ask = { title: string; body: string; action: string }
+type Req = Ask & { done: (ok: boolean) => void }
+let show: (r: Req) => void
+
+/** Asks before an action that can't be undone; resolves true when confirmed.
+ * Needs <AskHost /> mounted once (the root route does it). */
+export const ask = (a: Ask) => new Promise<boolean>((done) => show({ ...a, done }))
+
+/** One native <dialog> for every `ask`: it traps focus, Esc cancels, and focus
+ * starts on Cancel so Enter or a stray double-click never confirms. */
+export function AskHost() {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [req, setReq] = useState<Req>()
+  useEffect(() => {
+    show = setReq
+  }, [])
+  useEffect(() => {
+    if (req && !dialog.current!.open) dialog.current!.showModal()
+  }, [req])
+  const answer = (ok: boolean) => {
+    req?.done(ok)
+    dialog.current!.close()
+  }
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="ask-title"
+      onClose={() => req?.done(false)}
+      onClick={(e) => e.target === dialog.current && answer(false)}
+      className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-2xl bg-white p-6 text-ink shadow-2xl backdrop:bg-ink/30 open:animate-rise"
+    >
+      <h2 id="ask-title" className="font-display text-xl font-bold tracking-tight">
+        {req?.title}
+      </h2>
+      <p className="mt-2 text-[#5a5045] leading-relaxed">{req?.body}</p>
+      <div className="mt-6 flex justify-end gap-2">
+        <Button ghost type="button" onClick={() => answer(false)}>
+          {t.kit.cancel}
+        </Button>
+        <Button danger type="button" onClick={() => answer(true)}>
+          {req?.action}
+        </Button>
+      </div>
+    </dialog>
+  )
+}

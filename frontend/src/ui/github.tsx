@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ago, api, type App, type CloneCheck, type Key } from '../api'
 import { t, tr } from '../i18n'
-import { Button, Copy, Eye, MASK } from './kit'
+import { ask, Button, Copy, Eye, MASK } from './kit'
 
 /** `https://github.com/owner/repo` for a GitHub remote, else null. */
 export function githubRepo(url: string): string | null {
@@ -94,7 +94,7 @@ export function useRotate<T>(path: string, invalidate: string[]) {
 
 /** One field of a GitHub form, under the label GitHub prints next to it. */
 export const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div className="grid grid-cols-[8.5rem_1fr] gap-4 items-center py-3">
+  <div className="grid gap-1.5 sm:grid-cols-[8.5rem_1fr] sm:gap-4 items-center py-3">
     <span className="text-xs font-medium">{label}</span>
     <div className="flex items-center gap-2 min-w-0">{children}</div>
   </div>
@@ -180,8 +180,11 @@ export function DeployKeyForm({ app }: { app: App }) {
         <button
           type="button"
           disabled={newKey.isPending}
-          onClick={() => window.confirm(t.github.confirmRotateKey) && newKey.mutate()}
-          className="text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
+          onClick={async () =>
+            (await ask({ ...t.github.confirmRotateKey, action: t.github.rotateKey })) &&
+            newKey.mutate()
+          }
+          className="text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink whitespace-nowrap"
         >
           {t.github.rotateKey}
         </button>
@@ -249,8 +252,8 @@ export function WebhookForm({ app, secret: given }: { app: App; secret?: string 
         <button
           type="button"
           disabled={rotate.isPending}
-          onClick={() =>
-            window.confirm(t.github.confirmRotateSecret) &&
+          onClick={async () =>
+            (await ask({ ...t.github.confirmRotateSecret, action: t.github.rotateSecret })) &&
             rotate.mutate(undefined, {
               onSuccess: (b) => (setSecret(b.webhook_secret), setShown(true)),
             })

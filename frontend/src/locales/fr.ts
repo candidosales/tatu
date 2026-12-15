@@ -18,7 +18,14 @@ const fr: Messages = {
     show: 'Afficher',
     hide: 'Masquer',
     save: 'Enregistrer',
-    saved: 'enregistré',
+    saved: 'Enregistré',
+    unsaved: 'Modifications non enregistrées',
+    discard: 'Annuler',
+    deployStarted: 'Enregistré · déploiement lancé',
+    viewDeploy: 'Voir le déploiement',
+    leave: 'Quitter sans enregistrer les modifications ?',
+    cancel: 'Annuler',
+    loading: 'Chargement',
     apply: 'Appliquer',
     none: 'aucun',
     now: 'maintenant',
@@ -128,15 +135,20 @@ const fr: Messages = {
     publicRepo: 'Dépôt public',
     noKeyNeeded: 'aucune clé requise.',
     generateKey: 'Générer une clé',
-    confirmRotateKey: 'La clé actuelle cessera de fonctionner. La remplacer ?',
+    confirmRotateKey: {
+      title: 'Remplacer la clé de déploiement ?',
+      body: 'La clé actuelle cessera de fonctionner.',
+    },
     rotateKey: 'Remplacer la clé',
     leaveUnchecked: 'laisser décoché',
     lastPushAgo: (ago) => `dernier push ${ago}`,
     waitingPush: 'en attente du premier push',
     anyType: 'n’importe lequel',
     leaveDefault: 'laisser la valeur par défaut',
-    confirmRotateSecret:
-      'Les pushes signés avec le secret actuel seront refusés. En générer un nouveau ?',
+    confirmRotateSecret: {
+      title: 'Remplacer le secret du webhook ?',
+      body: 'Les pushes signés avec le secret actuel seront refusés.',
+    },
     rotateSecret: 'Remplacer le secret',
   },
   gitlab: {
@@ -144,8 +156,10 @@ const fr: Messages = {
     paste: 'Collez depuis l’application enregistrée',
     connect: 'Connecter GitLab',
     disconnect: 'Déconnecter',
-    confirmDisconnect:
-      'Les apps GitLab ne se déploient plus tant que vous ne reconnectez pas. Déconnecter ?',
+    confirmDisconnect: {
+      title: 'Déconnecter GitLab ?',
+      body: 'Les apps GitLab ne se déploient plus tant que vous ne reconnectez pas.',
+    },
   },
   remove: {
     title: (slug) => `Supprimer ${slug}`,
@@ -302,8 +316,10 @@ const fr: Messages = {
       revertHint: 'Si vous perdez l’accès, tout revient en 60 s.',
       rootKeys: 'Clés qui se connectent en root',
       cols: ['type', 'empreinte', 'nom'],
-      confirmRemove: (key) =>
-        `Retirer la clé ${key} ? Son utilisateur ne pourra plus se connecter.`,
+      confirmRemove: (key) => ({
+        title: `Retirer la clé ${key} ?`,
+        body: 'Son utilisateur ne pourra plus se connecter.',
+      }),
       remove: 'Retirer',
     },
     activity: {

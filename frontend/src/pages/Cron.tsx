@@ -6,7 +6,7 @@ import type { CronJobs } from '../bindings/CronJobs'
 import type { CronParams } from '../bindings/CronParams'
 import type { CronPreview } from '../bindings/CronPreview'
 import { t } from '../i18n'
-import { Button, Input } from '../ui/kit'
+import { Button, Input, Skeleton } from '../ui/kit'
 import { useApp } from './AppPage'
 
 // Chrome leaves UTC out of the list.
@@ -79,7 +79,7 @@ export function Cron() {
       api(`/api/cron/${j.id}`, { method: 'PUT', ...json({ ...params(j), enabled: !j.enabled }) }),
     onSuccess: refresh,
   })
-  if (!data) return null
+  if (!data) return <Skeleton />
   // Runs from the first load don't animate in; later ones land once, on mount.
   seen.current ??= new Set(data.jobs.flatMap((j) => j.runs.map((r) => r.id)))
 

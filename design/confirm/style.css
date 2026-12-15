@@ -1,0 +1,11 @@
+@import url('../feedback/style.css');
+.card{background:#fff;border-radius:16px;box-shadow:inset 0 0 0 1px #e5dccd;overflow:hidden;margin-top:8px}
+.r{display:flex;align-items:center;gap:12px;padding:13px 20px;border-top:1px solid #eee8df}.r:first-child{border-top:none}
+.ok{width:18px;height:18px;border-radius:99px;background:#6b9a5b;color:#fff;font:700 11px/18px sans-serif;text-align:center}
+.h3{font-size:12px;font-weight:500;margin:4px 0 8px}
+table{width:100%;border-collapse:collapse;font-size:13px}td{padding:10px 0;border-top:1px solid #eee8df}
+.mono{font:12px 'Geist Mono Variable',monospace}
+.small{border:none;font:500 12px 'Geist Variable';border-radius:99px;padding:6px 13px;box-shadow:inset 0 0 0 1px #d8cdbb;background:none;color:#2b2620;white-space:nowrap}
+.danger{background:#c25b45;color:#fff}
+.heading{font:500 11px 'Geist Variable';letter-spacing:1.4px;text-transform:uppercase;color:#8a7f70;margin:28px 0 8px}
+.scrim{position:absolute;inset:0;background:#2b262055}
