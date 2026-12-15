@@ -94,7 +94,7 @@ export function useRotate<T>(path: string, invalidate: string[]) {
 
 /** One field of a GitHub form, under the label GitHub prints next to it. */
 export const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div className="grid grid-cols-[8.5rem_1fr] gap-4 items-center py-3">
+  <div className="grid gap-1.5 sm:grid-cols-[8.5rem_1fr] sm:gap-4 items-center py-3">
     <span className="text-xs font-medium">{label}</span>
     <div className="flex items-center gap-2 min-w-0">{children}</div>
   </div>
@@ -184,7 +184,7 @@ export function DeployKeyForm({ app }: { app: App }) {
             (await ask({ ...t.github.confirmRotateKey, action: t.github.rotateKey })) &&
             newKey.mutate()
           }
-          className="text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink"
+          className="text-xs text-muted underline underline-offset-4 cursor-pointer hover:text-ink whitespace-nowrap"
         >
           {t.github.rotateKey}
         </button>
