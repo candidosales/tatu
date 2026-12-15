@@ -7,7 +7,7 @@ import type { AlertsPatch } from '../bindings/AlertsPatch'
 import type { Rule } from '../bindings/Rule'
 import { t } from '../i18n'
 import { Cloudflare, Mail, Resend, Slack, Webhook } from '../ui/brands'
-import { Button, Copy, Input } from '../ui/kit'
+import { Button, Copy, Input, Skeleton } from '../ui/kit'
 import { Status, group, heading, small } from './Server'
 
 export const fetchAlerts = (): Promise<View> => api('/api/alerts').then((r) => r.json())
@@ -35,6 +35,11 @@ export function Alerts() {
         {a && <span className="text-xs text-muted">{t.alerts.every(a.every_secs)}</span>}
       </div>
       {error && <p className="mt-6 text-bad">{error.message}</p>}
+      {!a && !error && (
+        <div className="mt-10">
+          <Skeleton rows={4} />
+        </div>
+      )}
       {a && (
         <div className="mt-2 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-6 items-start">
           <div>

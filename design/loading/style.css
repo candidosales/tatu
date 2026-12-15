@@ -1,0 +1,8 @@
+@import url('../confirm/style.css');
+.card{background:#fff;border-radius:16px;box-shadow:inset 0 0 0 1px #e5dccd;margin-top:16px;overflow:hidden}
+.r{display:flex;align-items:center;gap:12px;padding:14px 20px;border-top:1px solid #eee8df;min-height:52px}
+.r:first-child{border-top:none}
+.bar{height:10px;border-radius:99px;background:#ece5d8;animation:pulse 1.4s ease-in-out infinite}
+.circ{width:14px;height:14px;border-radius:99px;background:#ece5d8;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+.spin{width:14px;height:14px;border-radius:99px;border:2px solid #e5dccd;border-top-color:#8a7f70}
