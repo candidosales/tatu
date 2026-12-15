@@ -8,6 +8,7 @@ import { t } from '../i18n'
 import { GitLabConnect } from '../ui/gitlab'
 import { AlertsRow } from './Alerts'
 import { ask, Button, Input, Skeleton } from '../ui/kit'
+import { Version } from '../ui/Version'
 
 type Level = 'ok' | 'warn' | 'bad'
 type Action = { action: string } & Record<string, unknown>
@@ -137,6 +138,7 @@ export function Server() {
         </div>
         <TatuRow />
       </div>
+      <Version className="mt-10 block ms-auto" />
     </div>
   )
 }

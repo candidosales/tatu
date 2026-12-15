@@ -19,6 +19,7 @@ import { GitLabConnect } from '../ui/gitlab'
 import { Button, Input, Skeleton } from '../ui/kit'
 import { DbLogo, NewDatabase } from '../ui/database'
 import { GitHubLogo, GitLabLogo } from './Server'
+import { Version } from '../ui/Version'
 
 const label = 'block text-xs text-muted'
 
@@ -171,6 +172,7 @@ export function NewApp() {
           {other}
         </>
       )}
+      <Version className="mt-10 block ms-auto" />
     </div>
   )
 }

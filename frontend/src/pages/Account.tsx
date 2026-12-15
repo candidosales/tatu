@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { api } from '../api'
 import { t } from '../i18n'
 import { Copy } from '../ui/kit'
+import { Version } from '../ui/Version'
 
 type Session = { email: string; api_key: string }
 
@@ -68,6 +69,7 @@ export function Account() {
           </div>
         </section>
       )}
+      <Version className="mt-10 block ms-auto" />
     </div>
   )
 }

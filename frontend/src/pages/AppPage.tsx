@@ -16,6 +16,7 @@ import { DeployKeyForm, githubRepo, WebhookForm } from '../ui/github'
 import { LiveLog } from '../ui/LiveLog'
 import { Button, Dot, Eye, Input, MASK, SaveCard, Skeleton } from '../ui/kit'
 import { DbLogo } from '../ui/database'
+import { Version } from '../ui/Version'
 
 export function useApp() {
   const { slug } = useParams({ strict: false }) as { slug: string }
@@ -181,10 +182,11 @@ export function AppPage() {
         <Link
           to="/apps/$slug/delete"
           params={{ slug }}
-          className="ms-auto text-xs text-bad underline underline-offset-4"
+          className="text-xs text-bad underline underline-offset-4"
         >
           {t.app.deleteApp}
         </Link>
+        <Version className="ms-auto" />
       </div>
     </div>
   )
