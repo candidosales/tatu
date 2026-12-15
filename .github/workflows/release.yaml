@@ -4,8 +4,9 @@ on:
   push:
     tags: ["v*"]
 
+# Only publish writes: build runs dependency code (build.rs, pnpm), which could read the token.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -14,6 +15,8 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       # Tags can't read each other's caches, only main's: CI's warm-release fills it.
       - uses: Swatinem/rust-cache@v2
@@ -52,6 +55,8 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:

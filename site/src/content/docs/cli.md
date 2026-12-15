@@ -10,7 +10,7 @@ Run these commands as root on the installed server. The `tatu` wrapper reads `/s
 | Task | Effect |
 |---|---|
 | `tatu task user:create email:you@example.com name:"Your Name" <<< "$panel_password"` | Creates a user and prints the email, name and PID. [Set the password variable first](/tatu/install/#create-your-user). |
-| `tatu task user:totp_reset email:you@example.com` | Clears authenticator enrollment. The user still needs their password and must scan a new QR code at next sign-in. Also rotates the MCP token. |
+| `tatu task user:totp_reset email:you@example.com <<< "$new_password"` | Clears authenticator enrollment and sets the new password read from stdin. The user signs in with it and scans a new QR code. Also rotates the MCP token. |
 | `tatu task user:delete pid:USER_PID` | Prints the selected account and prompts for `yes`. Use the PID from creation. |
 
 Confirm you have another working login before deleting your only account. The optional `force:true` skips confirmation.

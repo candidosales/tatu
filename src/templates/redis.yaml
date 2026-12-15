@@ -12,7 +12,11 @@ services:
   db:
     image: redis:7
     restart: unless-stopped
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?}", "--appendonly", "yes"]
+    # Config on stdin, not argv: other local users can read a process's arguments.
+    command:
+      - sh
+      - -c
+      - printf 'requirepass %s\nappendonly yes\n' "$$REDISCLI_AUTH" | exec docker-entrypoint.sh redis-server -
     environment:
       REDISCLI_AUTH: ${REDIS_PASSWORD:?}
     volumes: [data:/data]

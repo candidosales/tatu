@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate, useParams, type NavigateOptions } from '@tanstack/react-router'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { api, deploy, fetchApps, json, type App } from '../api'
+import { isSlug } from '../slug'
 import type { CronJobs } from '../bindings/CronJobs'
 import { LANGS, lang, setLang, t, type Lang } from '../i18n'
 import { Dot } from './kit'
@@ -44,7 +45,8 @@ export function Palette() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const path = useLocation({ select: (l) => l.pathname })
-  const { slug: here } = useParams({ strict: false }) as { slug?: string }
+  const { slug } = useParams({ strict: false }) as { slug?: string }
+  const here = isSlug(slug) ? slug : undefined
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLUListElement>(null)

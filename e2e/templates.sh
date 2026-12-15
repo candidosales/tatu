@@ -95,6 +95,14 @@ for pair in ${DBS#e2e-pg:postgres }; do
 done
 for pair in $DBS; do wait_ok "${pair%%:*}" && pass "${pair##*:} healthy"; done
 
+echo "== redis password stays out of argv"
+rd() { docker compose -p e2e-rd exec -T "$@"; }
+RD_PW=$(rd db printenv REDISCLI_AUTH)
+docker inspect -f '{{json .Config.Cmd}}' "$(docker compose -p e2e-rd ps -q db)" | grep -qF "$RD_PW" \
+  && fail "redis password in argv" || pass "redis password not in argv"
+[[ $(rd -e REDISCLI_AUTH= db redis-cli ping 2>&1) == *NOAUTH* ]] && pass "redis needs its password" || fail "redis open without password"
+[[ $(rd db redis-cli config get appendonly | tail -1) == yes ]] && pass "redis appendonly on" || fail "redis appendonly off"
+
 echo "== connection tab"
 agent-browser open "$URL/apps/e2e-pg/connection" >/dev/null
 agent-browser wait 'pre' >/dev/null
@@ -110,6 +118,17 @@ agent-browser press Control+k >/dev/null
 sleep 0.4
 P=$(agent-browser get text dialog)
 grep -q Connection <<<"$P" && ! grep -q Domain <<<"$P" && pass "palette offers connection, not domain" || fail "palette: $P"
+agent-browser press Escape >/dev/null
+
+echo "== crafted slug link"
+[[ $(curl -s -o /dev/null -w '%{http_code}' "$URL/apps/x%2F..%2F..%2Fsession%2Fkey%3F") == 404 ]] \
+  && pass "server refuses a slug with ../" || fail "server served a slug with ../"
+agent-browser open "$URL/apps/x%3Fy" >/dev/null
+agent-browser wait --text 'Not Found' >/dev/null && pass "slug with ? shows not found" || fail "crafted slug rendered the app page"
+agent-browser press Control+Shift+d >/dev/null
+sleep 0.4
+[[ $(agent-browser eval "document.querySelector('dialog').open") == true ]] \
+  && pass "deploy shortcut asks for an app instead of using the crafted slug" || fail "deploy shortcut used the crafted slug"
 agent-browser press Escape >/dev/null
 
 echo "== tunnel port: 127.0.0.1 only"
