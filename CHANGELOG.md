@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-15
+
+### Changed
+
+- The Tatu version sits on the last line of each page: next to the server status on the home page, next to Delete app on an app.
+- Variables keep the same box hidden and shown; hidden values stay on their lines.
+
 ## [0.14.0] - 2026-12-15
 
 ### Added
