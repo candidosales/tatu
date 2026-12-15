@@ -4,6 +4,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-15
+
+### Added
+
+- Server shows a Tatu row with the running version, whether a newer release exists, release notes, and a link to the upgrade guide.
+- Every signed-in page shows the Tatu version and build at the bottom. Clicking it copies them.
+
+### Changed
+
+- Server → Firewall & SSH lists three protections: unknown traffic blocked, SSH key-only, fail2ban on. SSH open to the internet is marked safe while login needs a key, and red when it accepts passwords. Limiting SSH to trusted IPs sits behind "Limit to my IPs".
+
+### Security
+
+- `user:totp_reset` also sets a new password, read from stdin, so the old password cannot enroll a new authenticator.
+- MySQL and Redis apps no longer pass their passwords as command-line arguments.
+- App pages and the command palette refuse addresses whose app name is not a valid slug.
+
 ## [0.12.2] - 2026-12-15
 
 ### Security
