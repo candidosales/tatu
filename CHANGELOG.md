@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-15
+
+### Changed
+
+- Server shows the Tatu section below Integrations, and only once the version has loaded.
+
 ## [0.13.0] - 2026-12-15
 
 ### Added
