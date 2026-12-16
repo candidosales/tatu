@@ -38,3 +38,7 @@ h1, h2, h3, .site-title {
 }
 .site-title { font-size: 1.35rem; font-weight: 700; }
 .sl-markdown-content img { border-radius: 0.75rem; box-shadow: 0 0 0 1px var(--sl-color-hairline); }
+
+/* Starlight sizes these for English; "Português" and "Automático" need more. */
+starlight-theme-select label { --sl-select-width: 8.5em !important; }
+starlight-lang-select label { --sl-select-width: 8em !important; }
