@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate, useParams, type NavigateOptions } from '@tanstack/react-router'
 import { Fragment, useEffect, useRef, useState } from 'react'
+import { tinykeys } from 'tinykeys'
 import { api, deploy, fetchApps, json, type App } from '../api'
 import { isSlug } from '../slug'
 import type { CronJobs } from '../bindings/CronJobs'
@@ -114,25 +115,34 @@ export function Palette() {
   useEffect(() => {
     if (path === '/login') return
     const start = (): Page[] => (here ? [{ k: 'root' }, { k: 'app', slug: here }] : [{ k: 'root' }])
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey) return
-      const key = e.key.toLowerCase()
-      if (key === 'k' && !e.shiftKey) {
-        e.preventDefault()
-        if (dialog.current!.open) close()
-        else show(start())
-      } else if (e.shiftKey && (key === 'd' || key === 'l')) {
-        e.preventDefault()
-        const verb = key === 'd' ? 'deploy' : 'logs'
-        if (here) verbs[verb][1](here)
-        else show([{ k: 'root' }, { k: 'pick', verb }])
-      }
+    const toggle = (e: KeyboardEvent) => {
+      e.preventDefault()
+      if (dialog.current!.open) close()
+      else show(start())
     }
+    const verb = (v: 'deploy' | 'logs') => (e: KeyboardEvent) => {
+      e.preventDefault()
+      if (here) verbs[v][1](here)
+      else show([{ k: 'root' }, { k: 'pick', verb: v }])
+    }
+    // Key* bindings catch non-Latin layouts, where e.key is not a Latin letter.
+    const unbind = tinykeys(
+      window,
+      {
+        '$mod+k': toggle,
+        '$mod+KeyK': toggle,
+        '$mod+Shift+d': verb('deploy'),
+        '$mod+Shift+KeyD': verb('deploy'),
+        '$mod+Shift+l': verb('logs'),
+        '$mod+Shift+KeyL': verb('logs'),
+      },
+      // The palette's own input must still see ⌘K to close it.
+      { ignore: () => false },
+    )
     const onOpen = () => show(start())
-    window.addEventListener('keydown', onKey)
     window.addEventListener('palette', onOpen)
     return () => {
-      window.removeEventListener('keydown', onKey)
+      unbind()
       window.removeEventListener('palette', onOpen)
     }
   })

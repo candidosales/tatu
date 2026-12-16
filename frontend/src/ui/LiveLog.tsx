@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { tinykeys } from 'tinykeys'
 import { t } from '../i18n'
 import { calm } from './kit'
 
@@ -219,9 +220,12 @@ export function LiveLog({
 
   useEffect(() => {
     if (!full) return
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && shrink()
-    window.addEventListener('keydown', esc)
-    return () => window.removeEventListener('keydown', esc)
+    // An open <dialog> (palette, confirm) owns Escape.
+    return tinykeys(
+      window,
+      { Escape: () => !document.querySelector('dialog[open]') && shrink() },
+      { ignore: () => false },
+    )
   }, [full])
 
   useEffect(() => {
