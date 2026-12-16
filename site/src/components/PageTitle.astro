@@ -3,18 +3,19 @@ import Default from '@astrojs/starlight/components/PageTitle.astro';
 const { entry } = Astro.locals.starlightRoute;
 const path = Astro.url.pathname.replace(/\/$/, '') + '.md';
 const url = new URL(path, Astro.site);
-const prompt = encodeURIComponent(`Read ${url} and help me with this Tatu documentation page.`);
+const { t } = Astro.locals;
+const prompt = encodeURIComponent(t('tatu.prompt', { url: url.href, interpolation: { escapeValue: false } }));
 ---
 
 <Default />
 {entry.id !== '404' && (
-	<nav class="page-tools" aria-label="Page tools" data-pagefind-ignore>
-		<button type="button" hidden>
+	<nav class="page-tools" aria-label={t('tatu.pageTools')} data-pagefind-ignore>
+		<button type="button" data-copied={t('tatu.copied')} data-failed={t('tatu.useMarkdown')} hidden>
 			<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
 				<rect x="8" y="8" width="13" height="13" rx="2" />
 				<path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2" />
 			</svg>
-			<span aria-live="polite">Copy page</span>
+			<span aria-live="polite">{t('tatu.copyPage')}</span>
 		</button>
 		<a data-markdown href={path}>Markdown</a>
 		<a href={`https://chatgpt.com/?q=${prompt}`} target="_blank" rel="noopener noreferrer">ChatGPT ↗</a>
@@ -28,18 +29,19 @@ const prompt = encodeURIComponent(`Read ${url} and help me with this Tatu docume
 	if (button && link && navigator.clipboard) {
 		button.hidden = false;
 		const label = button.querySelector('span')!;
+		const idle = label.textContent;
 		button.addEventListener('click', async () => {
 			button.disabled = true;
 			try {
 				const response = await fetch(link.href);
 				if (!response.ok || response.headers.get('content-type')?.includes('text/html')) throw new Error();
 				await navigator.clipboard.writeText(await response.text());
-				label.textContent = 'Copied!';
+				label.textContent = button.dataset.copied!;
 			} catch {
-				label.textContent = 'Use Markdown';
+				label.textContent = button.dataset.failed!;
 			}
 			setTimeout(() => {
-				label.textContent = 'Copy page';
+				label.textContent = idle;
 				button.disabled = false;
 			}, 2000);
 		});

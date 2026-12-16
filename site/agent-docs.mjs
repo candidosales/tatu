@@ -22,9 +22,9 @@ export const agentDocs = {
 			// The production Markdown comes from rendered HTML. Preview source in dev.
 			server.middlewares.use((req, res, next) => {
 				const path = req.url?.split('?')[0].replace(/^\/+/, '');
-				const slug = path?.match(/^(?:tatu\/)?([a-z0-9-]+)\.md$/)?.[1];
-				if (!slug) return next();
-				readFile(new URL(`./src/content/docs/${slug}.md`, config.root), 'utf8').then((text) => {
+				const file = path?.match(/^(?:tatu\/)?((?:pt-br|es)\/)?[a-z0-9-]+\.md$/)?.[0].replace(/^tatu\//, '');
+				if (!file) return next();
+				readFile(new URL(`./src/content/docs/${file}`, config.root), 'utf8').then((text) => {
 					res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
 					res.end(text);
 				}, () => next());
@@ -35,6 +35,7 @@ export const agentDocs = {
 			const out = fileURLToPath(dir);
 			const documents = [];
 			const copies = [];
+			const translated = [];
 			for (const { pathname } of pages) {
 				const path = pathname.replace(/^\/|\/$/g, '');
 				if (!path || path === '404') continue;
@@ -46,6 +47,8 @@ export const agentDocs = {
 					markdown: true,
 				});
 				if (!page || !page.page) continue;
+				// Agents read English; translations get only their own .md copy.
+				if (/^(pt-br|es)\//.test(path)) { translated.push(page.page); continue; }
 				documents.push(page.document);
 				copies.push(page.page);
 			}
@@ -59,6 +62,11 @@ export const agentDocs = {
 				pages: copies, dir: out, label: 'dist', log: logger,
 				site: { title: 'Tatu', description: 'Deploy and manage Docker Compose apps on one server.', url: config.site, base, mcp },
 				outputs: llmsOutputs(true), linkPages: 'directory',
+			});
+			await writeLlmsFiles({
+				pages: translated, dir: out, label: 'dist', log: logger,
+				site: { title: 'Tatu', url: config.site, base, mcp },
+				outputs: { index: false, full: false, markdown: true }, linkPages: 'directory',
 			});
 		},
 	},

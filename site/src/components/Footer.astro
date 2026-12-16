@@ -3,7 +3,7 @@ import Default from '@astrojs/starlight/components/Footer.astro';
 ---
 
 <Default><slot /></Default>
-<p class="credit">Made with <span aria-label="love">♥</span> by <a href="https://candidosales.me/">@candidosales</a></p>
+<p class="credit">{Astro.locals.t('tatu.madeWith')} <span aria-label="love">♥</span> {Astro.locals.t('tatu.by')} <a href="https://candidosales.me/">@candidosales</a></p>
 
 <style>
 	.credit { margin-top: 2rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
