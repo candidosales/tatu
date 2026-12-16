@@ -3,7 +3,7 @@
 # palette from the apps list, drills into an app with → and deploys it; on an
 # app page the palette starts inside that app and ⌫ goes back to everything;
 # a failing action (a domain for an app with no port) keeps the palette open
-# with the error; Ctrl+Shift+L asks for an app and opens its logs; the sign-in
+# with the error; ⌘/Ctrl+Shift+L asks for an app and opens its logs; the sign-in
 # screen ignores the shortcut.
 # Needs agent-browser. Writes e2e/artifacts/palette-<timestamp>/{run.log,*.png}.
 set -euo pipefail
@@ -46,7 +46,9 @@ agent-browser set viewport 1280 900 >/dev/null
 browser_signin "$URL" e2e@tatu.test palette-pass-123
 agent-browser eval "localStorage.setItem('lang', 'en')" >/dev/null
 
-palette() { agent-browser press Control+k >/dev/null; sleep 0.4; }
+# tinykeys' $mod: ⌘ on macOS, Ctrl elsewhere.
+MOD=$([[ $(uname) == Darwin ]] && echo Meta || echo Control)
+palette() { agent-browser press "$MOD+k" >/dev/null; sleep 0.4; }
 key() { agent-browser press "$1" >/dev/null; sleep 0.3; }
 typ() { agent-browser keyboard type "$1" >/dev/null; sleep 0.3; }
 shot() { agent-browser screenshot "$ART/$1.png" >/dev/null; }
@@ -61,7 +63,7 @@ echo "== apps list: find the app, → into it, deploy"
 agent-browser open "$URL/" >/dev/null
 sleep 1
 palette
-[[ $(is_open) == true ]] && pass "Ctrl+K opens the palette" || fail "palette did not open"
+[[ $(is_open) == true ]] && pass "$MOD+K opens the palette" || fail "palette did not open"
 shows "Deploy…" && shows "Server" && pass "root lists apps and actions" || fail "root list"
 shot 1-root
 typ dem
@@ -102,7 +104,7 @@ key Escape
 echo "== Ctrl+Shift+L from the apps list asks for the app"
 agent-browser open "$URL/" >/dev/null
 sleep 1
-key Control+Shift+l
+key "$MOD+Shift+l"
 shows "Logs" && [[ $(is_open) == true ]] && pass "shortcut opens the app picker" || fail "no picker"
 key Enter
 sleep 1

@@ -4,6 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-16
+
+### Added
+
+- The docs are available in Portuguese and Spanish.
+
+### Changed
+
+- ⌘K, ⌘⇧D and ⌘⇧L work on non-Latin keyboard layouts. On a Mac they use ⌘ only; Ctrl elsewhere.
+- Esc on a full-screen log closes an open palette or dialog first; the next Esc shrinks the log.
+
 ## [0.14.1] - 2026-12-15
 
 ### Changed
