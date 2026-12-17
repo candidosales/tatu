@@ -24,6 +24,7 @@ import { Route as AppsSlugGithubRouteImport } from './routes/apps.$slug.github'
 import { Route as AppsSlugLogsRouteImport } from './routes/apps.$slug.logs'
 import { Route as AppsSlugTerminalRouteImport } from './routes/apps.$slug.terminal'
 import { Route as AppsSlugVariablesRouteImport } from './routes/apps.$slug.variables'
+import { Route as AppsSlugVolumesRouteImport } from './routes/apps.$slug.volumes'
 import { Route as AppsSlugDeleteRouteImport } from './routes/apps.$slug_.delete'
 
 const IndexRoute = IndexRouteImport.update({
@@ -101,6 +102,11 @@ const AppsSlugVariablesRoute = AppsSlugVariablesRouteImport.update({
   path: '/variables',
   getParentRoute: () => AppsSlugRoute,
 } as any)
+const AppsSlugVolumesRoute = AppsSlugVolumesRouteImport.update({
+  id: '/volumes',
+  path: '/volumes',
+  getParentRoute: () => AppsSlugRoute,
+} as any)
 const AppsSlugDeleteRoute = AppsSlugDeleteRouteImport.update({
   id: '/apps/$slug_/delete',
   path: '/apps/$slug/delete',
@@ -122,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/apps/$slug/logs': typeof AppsSlugLogsRoute
   '/apps/$slug/terminal': typeof AppsSlugTerminalRoute
   '/apps/$slug/variables': typeof AppsSlugVariablesRoute
+  '/apps/$slug/volumes': typeof AppsSlugVolumesRoute
   '/apps/$slug/delete': typeof AppsSlugDeleteRoute
   '/apps/$slug/': typeof AppsSlugIndexRoute
 }
@@ -139,6 +146,7 @@ export interface FileRoutesByTo {
   '/apps/$slug/logs': typeof AppsSlugLogsRoute
   '/apps/$slug/terminal': typeof AppsSlugTerminalRoute
   '/apps/$slug/variables': typeof AppsSlugVariablesRoute
+  '/apps/$slug/volumes': typeof AppsSlugVolumesRoute
   '/apps/$slug/delete': typeof AppsSlugDeleteRoute
   '/apps/$slug': typeof AppsSlugIndexRoute
 }
@@ -158,6 +166,7 @@ export interface FileRoutesById {
   '/apps/$slug/logs': typeof AppsSlugLogsRoute
   '/apps/$slug/terminal': typeof AppsSlugTerminalRoute
   '/apps/$slug/variables': typeof AppsSlugVariablesRoute
+  '/apps/$slug/volumes': typeof AppsSlugVolumesRoute
   '/apps/$slug_/delete': typeof AppsSlugDeleteRoute
   '/apps/$slug/': typeof AppsSlugIndexRoute
 }
@@ -178,6 +187,7 @@ export interface FileRouteTypes {
     | '/apps/$slug/logs'
     | '/apps/$slug/terminal'
     | '/apps/$slug/variables'
+    | '/apps/$slug/volumes'
     | '/apps/$slug/delete'
     | '/apps/$slug/'
   fileRoutesByTo: FileRoutesByTo
@@ -195,6 +205,7 @@ export interface FileRouteTypes {
     | '/apps/$slug/logs'
     | '/apps/$slug/terminal'
     | '/apps/$slug/variables'
+    | '/apps/$slug/volumes'
     | '/apps/$slug/delete'
     | '/apps/$slug'
   id:
@@ -213,6 +224,7 @@ export interface FileRouteTypes {
     | '/apps/$slug/logs'
     | '/apps/$slug/terminal'
     | '/apps/$slug/variables'
+    | '/apps/$slug/volumes'
     | '/apps/$slug_/delete'
     | '/apps/$slug/'
   fileRoutesById: FileRoutesById
@@ -335,6 +347,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppsSlugVariablesRouteImport
       parentRoute: typeof AppsSlugRoute
     }
+    '/apps/$slug/volumes': {
+      id: '/apps/$slug/volumes'
+      path: '/volumes'
+      fullPath: '/apps/$slug/volumes'
+      preLoaderRoute: typeof AppsSlugVolumesRouteImport
+      parentRoute: typeof AppsSlugRoute
+    }
     '/apps/$slug_/delete': {
       id: '/apps/$slug_/delete'
       path: '/apps/$slug/delete'
@@ -353,6 +372,7 @@ interface AppsSlugRouteChildren {
   AppsSlugLogsRoute: typeof AppsSlugLogsRoute
   AppsSlugTerminalRoute: typeof AppsSlugTerminalRoute
   AppsSlugVariablesRoute: typeof AppsSlugVariablesRoute
+  AppsSlugVolumesRoute: typeof AppsSlugVolumesRoute
   AppsSlugIndexRoute: typeof AppsSlugIndexRoute
 }
 
@@ -364,6 +384,7 @@ const AppsSlugRouteChildren: AppsSlugRouteChildren = {
   AppsSlugLogsRoute: AppsSlugLogsRoute,
   AppsSlugTerminalRoute: AppsSlugTerminalRoute,
   AppsSlugVariablesRoute: AppsSlugVariablesRoute,
+  AppsSlugVolumesRoute: AppsSlugVolumesRoute,
   AppsSlugIndexRoute: AppsSlugIndexRoute,
 }
 

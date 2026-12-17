@@ -11,7 +11,7 @@ use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use crate::{
     data::{caddy, keys, runtime, server, settings::Settings},
     dtos::{
-        apps::{App, Deployment, Template},
+        apps::{App, Deployment, Template, Volume, VolumeMount},
         server::{CloneCheck, Key},
     },
     models::{apps, deployments, users},
@@ -334,6 +334,74 @@ async fn remove(
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
+#[derive(serde::Deserialize)]
+struct VolumesParams {
+    /// Also measure each volume: docker walks every volume, which takes seconds.
+    #[serde(default)]
+    size: bool,
+}
+
+/// The app's volumes and server folders, each with the services that mount it.
+#[debug_handler]
+async fn volumes(
+    _: Signed,
+    State(ctx): State<AppContext>,
+    Path(slug): Path<String>,
+    Query(params): Query<VolumesParams>,
+) -> Result<Response> {
+    let app = apps::Model::find_by_slug(&ctx.db, &slug).await?;
+    let checkout = Settings::from_ctx(&ctx)?.apps_dir.join(&app.slug);
+    let sizes = if params.size {
+        runtime::volume_sizes().await
+    } else {
+        std::collections::HashMap::new()
+    };
+    let prefix = format!("{}_", app.slug);
+    let mut all: Vec<Volume> = Vec::new();
+    for c in runtime::services(&app.slug).await {
+        for m in c.mounts {
+            let (name, bind, size) = match m.kind.as_str() {
+                "volume" => {
+                    let full = m.name.unwrap_or_default();
+                    let size = sizes.get(&full).cloned();
+                    let name = match full.strip_prefix(&prefix) {
+                        Some(short) => short.to_string(),
+                        // An anonymous volume is named by a 64-hex id.
+                        None if full.len() == 64 => full[..12].to_string(),
+                        None => full,
+                    };
+                    (name, false, size)
+                }
+                "bind" => {
+                    let name = std::path::Path::new(&m.source)
+                        .strip_prefix(&checkout)
+                        .map_or(m.source.clone(), |p| format!("./{}", p.display()));
+                    (name, true, None)
+                }
+                _ => continue,
+            };
+            let mount = VolumeMount {
+                service: c.service.clone(),
+                path: m.destination,
+                read_only: !m.rw,
+            };
+            match all.iter_mut().find(|v| v.name == name && v.bind == bind) {
+                // An old container of the same service mounts the same path.
+                Some(v) if v.mounts.contains(&mount) => {}
+                Some(v) => v.mounts.push(mount),
+                None => all.push(Volume {
+                    name,
+                    bind,
+                    size,
+                    mounts: vec![mount],
+                }),
+            }
+        }
+    }
+    all.sort_by(|a, b| (a.bind, &a.name).cmp(&(b.bind, &b.name)));
+    format::json(all)
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api")
@@ -351,6 +419,7 @@ pub fn routes() -> Routes {
         .add("/apps/{slug}/secret", get(secret_show))
         .add("/apps/{slug}/secret", post(secret_create))
         .add("/apps/{slug}/logs", get(app_logs))
+        .add("/apps/{slug}/volumes", get(volumes))
         .add("/server", get(server_checks))
         .add("/version", get(version))
         .add("/deployments/{id}/log", get(log))

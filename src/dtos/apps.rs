@@ -162,3 +162,26 @@ impl From<crate::data::runtime::Container> for Service {
         }
     }
 }
+
+/// Where an app keeps data: a docker volume, or a folder of the server
+/// (`bind`), with every service that mounts it.
+#[derive(Serialize, TS)]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct Volume {
+    /// The volume's name without the `<slug>_` compose adds, or the folder,
+    /// as `./dir` when it sits in the app's checkout.
+    pub name: String,
+    pub bind: bool,
+    /// Disk use as docker prints it (`24.1MB`), when asked for; never on a bind.
+    pub size: Option<String>,
+    pub mounts: Vec<VolumeMount>,
+}
+
+#[derive(Serialize, TS, PartialEq)]
+#[ts(export, export_to = "../frontend/src/bindings/")]
+pub struct VolumeMount {
+    pub service: String,
+    /// The path inside the container.
+    pub path: String,
+    pub read_only: bool,
+}
