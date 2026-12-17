@@ -123,6 +123,8 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
   <img src="docs/terminal.webp" width="49%" alt="Terminal inside the web container">
   </p>
 
+- **Volumes** tab: each named volume and server folder, its size, and the services that mount it at which path.
+
 - **Cron jobs** per app: a path, a crontab and a timezone. Tatu calls the path on the app's local port, keeps each job's last 50 runs with status, time and the start of the response, and alerts when a run fails. Run now from the tab or over MCP.
 
   <img src="docs/cron.webp" width="640" alt="Cron tab with a job open: path, crontab, timezone, next runs and the last responses">
