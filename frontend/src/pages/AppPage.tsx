@@ -161,6 +161,9 @@ export function AppPage() {
         <Link to="/apps/$slug/variables" params={{ slug }} className={tab} activeProps={on}>
           {t.app.tabs.env}
         </Link>
+        <Link to="/apps/$slug/volumes" params={{ slug }} className={tab} activeProps={on}>
+          {t.app.tabs.volumes}
+        </Link>
         {!app?.database && (
           <>
             <Link to="/apps/$slug/domain" params={{ slug }} className={tab} activeProps={on}>

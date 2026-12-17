@@ -78,6 +78,10 @@ Use o log do deploy para erros de clone, build e inicialização. Use **Logs** p
 
 ![Terminal dentro do container web](../../../../../docs/terminal.webp)
 
+## Volumes
+
+**Volumes** lista os volumes nomeados e as pastas do servidor (bind mounts) do app, com o tamanho e os serviços que montam cada um e em qual caminho. `ro` marca uma montagem só de leitura. O Docker nomeia um volume como `<slug>_<nome>`; a aba mostra `<nome>`. Só os dados nesses caminhos sobrevivem a um redeploy.
+
 ## Cron jobs
 
 [Agende uma requisição HTTP](/tatu/pt-br/cron/) para a porta local do app, veja os resultados recentes ou rode um job manualmente.
@@ -90,4 +94,4 @@ Abra com **⌘K** ou **Ctrl+K**. Encontre um app, aperte → para ver ações e 
 
 ## Remova um app
 
-Espere os deploys ativos terminarem e [faça backup dos dados](/tatu/pt-br/backups/). Apagar um app para os containers dele e remove o site no Caddy, o checkout, as variáveis, a deploy key, os logs e os registros. Volumes nomeados ficam, a menos que você escolha apagar os volumes. Volumes externos ficam de qualquer jeito. Anote os nomes dos volumes e as configurações de conexão antes de apagar o app. Remova os webhooks manuais e registros DNS de que não precisa mais.
+Espere os deploys ativos terminarem e [faça backup dos dados](/tatu/pt-br/backups/). Apagar um app para os containers dele e remove o site no Caddy, o checkout, as variáveis, a deploy key, os logs e os registros. Volumes nomeados ficam, a menos que você escolha apagar os volumes. Volumes externos ficam de qualquer jeito. Anote os nomes dos volumes listados em **Volumes** e as configurações de conexão antes de apagar o app. Remova os webhooks manuais e registros DNS de que não precisa mais.

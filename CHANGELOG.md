@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+
+- A Volumes tab on each app lists its named volumes and server folders, their size, and the services that mount them at which path.
+
 ## [0.14.2] - 2026-12-16
 
 ### Added

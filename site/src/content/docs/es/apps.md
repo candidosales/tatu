@@ -78,6 +78,10 @@ Usa el log del despliegue para errores de clone, build y arranque. Usa **Logs** 
 
 ![Terminal dentro del contenedor web](../../../../../docs/terminal.webp)
 
+## Volúmenes
+
+**Volúmenes** lista los volúmenes con nombre y las carpetas del servidor (bind mounts) de la app, con su tamaño y los servicios que montan cada uno y en qué ruta. `ro` marca un montaje de solo lectura. Docker nombra un volumen `<slug>_<nombre>`; la pestaña muestra `<nombre>`. Solo los datos en esas rutas sobreviven a un redeploy.
+
 ## Cron jobs
 
 [Programa una petición HTTP](/tatu/es/cron/) al puerto local de la app, revisa los resultados recientes o ejecuta un job manualmente.
@@ -90,4 +94,4 @@ Usa el log del despliegue para errores de clone, build y arranque. Usa **Logs** 
 
 ## Elimina una app
 
-Espera a que terminen los despliegues activos y [haz backup de los datos](/tatu/es/backups/). Eliminar una app detiene sus contenedores y elimina su sitio en Caddy, el checkout, las variables, la deploy key, los logs y los registros. Los volúmenes con nombre se conservan salvo que elijas eliminar los volúmenes. Los volúmenes externos se conservan en cualquier caso. Anota los nombres de los volúmenes y la configuración de conexión antes de eliminar la app. Elimina los webhooks manuales y registros DNS que ya no necesites.
+Espera a que terminen los despliegues activos y [haz backup de los datos](/tatu/es/backups/). Eliminar una app detiene sus contenedores y elimina su sitio en Caddy, el checkout, las variables, la deploy key, los logs y los registros. Los volúmenes con nombre se conservan salvo que elijas eliminar los volúmenes. Los volúmenes externos se conservan en cualquier caso. Anota los nombres de los volúmenes listados en **Volúmenes** y la configuración de conexión antes de eliminar la app. Elimina los webhooks manuales y registros DNS que ya no necesites.

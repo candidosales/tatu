@@ -19,6 +19,23 @@ pub struct Container {
     pub restarts: u64,
     /// The first port published on the host.
     pub port: Option<u16>,
+    pub mounts: Vec<Mount>,
+}
+
+/// One mount of a container: a volume (`Name` set) or a host path (`bind`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct Mount {
+    /// `volume`, `bind`, `tmpfs`, …
+    #[serde(rename = "Type")]
+    pub kind: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub source: String,
+    pub destination: String,
+    #[serde(rename = "RW")]
+    pub rw: bool,
 }
 
 #[derive(Deserialize)]
@@ -29,6 +46,9 @@ struct Inspect {
     state: InspectState,
     config: InspectConfig,
     network_settings: InspectNetwork,
+    // Docker writes `null` for a container without mounts.
+    #[serde(default)]
+    mounts: Option<Vec<Mount>>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
@@ -122,10 +142,39 @@ pub async fn services(slug: &str) -> Vec<Container> {
                 })
                 .min()
                 .map(|(_, host)| host),
+            mounts: i.mounts.unwrap_or_default(),
         })
         .collect();
     all.sort_by(|a, b| (&a.service, &a.name).cmp(&(&b.service, &b.name)));
     all
+}
+
+/// Each docker volume's disk use as docker prints it (`24.1MB`), by full
+/// name. Slow: docker walks every volume on the host. Empty when docker fails.
+pub async fn volume_sizes() -> std::collections::HashMap<String, String> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "PascalCase")]
+    struct Row {
+        name: String,
+        size: String,
+    }
+    let out = tokio::process::Command::new("docker")
+        .args(["system", "df", "-v", "--format", "{{json .Volumes}}"])
+        .output()
+        .await;
+    let rows: Vec<Row> = match out {
+        Ok(o) if o.status.success() => serde_json::from_slice(&o.stdout).unwrap_or_default(),
+        Ok(o) => {
+            let err = String::from_utf8_lossy(&o.stderr);
+            tracing::warn!(error = %err.trim(), "docker system df failed");
+            vec![]
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "docker system df failed");
+            vec![]
+        }
+    };
+    rows.into_iter().map(|r| (r.name, r.size)).collect()
 }
 
 /// The app's container output, or one service's: the last `tail` lines, then

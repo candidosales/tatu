@@ -78,6 +78,10 @@ Use the deployment log for clone, build and startup errors. Use **Logs** for out
 
 ![Terminal inside the web container](../../../../docs/terminal.webp)
 
+## Volumes
+
+**Volumes** lists the app's named volumes and server folders (bind mounts), each with its size and the services that mount it at which path. `ro` marks a read-only mount. Docker names a volume `<slug>_<name>`; the tab shows `<name>`. Only data under these paths survives a redeploy.
+
 ## Cron jobs
 
 [Schedule an HTTP request](/tatu/cron/) to the app's local port, inspect recent results or run a job manually.
@@ -90,4 +94,4 @@ Open **⌘K** or **Ctrl+K**. Find an app, press → for actions and ⌫ to go ba
 
 ## Remove an app
 
-Wait for active deployments to finish and [back up the data](/tatu/backups/). Deleting an app stops its containers and removes its Caddy site, checkout, variables, deploy key, logs and records. Named volumes remain unless you choose to delete volumes. External volumes remain either way. Keep a record of the volume names and connection settings before deleting the app. Remove any manual webhooks and DNS records you no longer need.
+Wait for active deployments to finish and [back up the data](/tatu/backups/). Deleting an app stops its containers and removes its Caddy site, checkout, variables, deploy key, logs and records. Named volumes remain unless you choose to delete volumes. External volumes remain either way. Keep a record of the volume names listed under **Volumes** and connection settings before deleting the app. Remove any manual webhooks and DNS records you no longer need.
