@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-18
+
 ### Changed
 
 - Alert subjects start with an emoji that says how bad it is: 🔴 down, ❌ a deploy or cron run failed, ⚠️ near a limit, 🔓 a port is exposed, ✅ resolved. Subjects drop the server name; a resolved subject ends with how long it lasted.
