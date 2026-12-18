@@ -107,16 +107,16 @@ until_ok 10 runs "$BAD" '.status == 500 and (.ok | not) and (.body | contains("b
   && pass "failing run keeps status and body" || fail "no failing run"
 
 echo "== alert"
-until_ok 30 mail_with ".body.subject == \"$SLUG: Turismo · Sebrae failed\" and (.body.text | contains(\"boom upstream 403\")) and (.body.html | contains(\"/apps/$SLUG/cron\"))" \
+until_ok 30 mail_with ".body.subject == \"❌ $SLUG: Turismo · Sebrae failed\" and (.body.text | contains(\"boom upstream 403\")) and (.body.html | contains(\"/apps/$SLUG/cron\"))" \
   && pass "cron alert mailed with the response" || fail "no cron alert: $(cat "$MAILS" 2>/dev/null)"
-mail_with ".body.subject == \"$SLUG: Sertão · G1 failed\"" && fail "alert for a passing job" || pass "no alert for the passing job"
+mail_with ".body.subject == \"❌ $SLUG: Sertão · G1 failed\"" && fail "alert for a passing job" || pass "no alert for the passing job"
 
 echo "== fix it, run now -> resolved"
 api PUT /api/cron/$BAD -d "$(job 'Turismo · Sebrae' /ok/sebrae '0 3 * * *' UTC true)" | jq -e '.schedule == "0 3 * * *"' >/dev/null \
   && pass "updated" || fail "update"
 [[ $(api POST /api/cron/$BAD/run -o /dev/null -w '%{http_code}') == 202 ]] && pass "run now: 202" || fail "run now"
 until_ok 10 runs "$BAD" '.ok and .trigger == "manual"' && pass "manual run recorded" || fail "no manual run"
-until_ok 30 mail_with ".body.subject == \"Resolved: $SLUG: Turismo · Sebrae works again\"" && pass "resolved mailed" || fail "no resolved"
+until_ok 30 mail_with "(.body.subject // \"\" | startswith(\"✅ $SLUG: Turismo · Sebrae works again · \"))" && pass "resolved mailed" || fail "no resolved"
 
 echo "== toggle off stops runs"
 api PUT /api/cron/$OK -d "$(job 'Sertão · G1' '/ok?source=g1&status=publish' '* * * * *' America/Toronto false)" >/dev/null

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Assuntos dos alertas — opções</title>
+<style>
+body{margin:0;background:#0b0b0c;font-family:-apple-system,Roboto,Helvetica,sans-serif;color:#e8e8e8;padding:32px}
+h1{font-size:20px;margin:0 0 24px}
+.grid{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:390px;background:#1b1b1d;border-radius:36px;padding:14px 10px 20px;box-shadow:0 0 0 2px #333}
+.phone h2{font-size:15px;margin:6px 14px 12px;color:#9ad}
+.phone h2 small{display:block;color:#888;font-weight:400;margin-top:2px}
+.row{display:flex;gap:14px;background:#202124;border-radius:14px;padding:12px 14px;margin:6px 0;align-items:flex-start}
+.av{flex:none;width:40px;height:40px;border-radius:50%;background:#1a73e8;color:#fff;display:grid;place-items:center;font-size:20px}
+.body{flex:1;min-width:0}
+.top{display:flex;justify-content:space-between;font-size:16px}
+.top b{font-weight:500}
+.top span{font-size:13px;color:#aaa}
+.subj,.pre{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subj{font-size:15px;color:#ddd;margin-top:3px}
+.pre{font-size:14px;color:#9a9a9a;margin-top:3px}
+.unread .top b,.unread .subj{color:#fff;font-weight:600}
+</style></head><body>
+<h1>Assuntos dos alertas: atual × A × B × C</h1>
+<div class="grid" id="g"></div>
+<script>
+const host="general-projects-synteq";
+const sets={
+ "Atual":["",[
+  ["2:36 PM","Resolved: phoenix is back","lasted 1 min, 19:35 to 19:36 UTC, 18 Dec 2026"],
+  ["2:35 PM","phoenix is down","phoenix · restarting · 19:35 UTC, 18 Dec 2026 · "+host],
+  ["2:35 PM","Deploy failed: phoenix","deployment #27 · "+host],
+  ["2:10 PM","phoenix: backup failed","500 · /api/cron/backup · 14:10 UTC · "+host],
+  ["1:52 PM","Disk at 92% on "+host,"184 GB of 200 GB · 18:52 UTC · "+host],
+  ["1:40 PM","CPU at 94% on "+host,"94% · 90% for 3 checks · 18:40 UTC"],
+  ["1:12 PM","Port 5432 is open on "+host,"postgres · 18:12 UTC · "+host],
+  ["1:00 PM","Tatu alerts reach this inbox","test from "+host]]],
+ "A · semáforo de formas":["recomendada",[
+  ["2:36 PM","✅ phoenix back · 1 min","down 19:35–19:36 UTC · web"],
+  ["2:35 PM","🔴 phoenix down","web restarting · exit 137 · "+host],
+  ["2:35 PM","❌ phoenix deploy failed","#27 · npm ERR! missing script: build"],
+  ["2:10 PM","❌ phoenix: backup failed","500 · /api/cron/backup"],
+  ["1:52 PM","⚠️ Disk 92% full","184 GB of 200 GB · "+host],
+  ["1:40 PM","⚠️ CPU 94%","limit 90% for 3 checks · "+host],
+  ["1:12 PM","🔓 Port 5432 open","postgres · "+host],
+  ["1:00 PM","📬 Tatu alerts work","test from "+host]]],
+ "B · emoji por categoria":["",[
+  ["2:36 PM","📦 phoenix back · 1 min","down 19:35–19:36 UTC · web"],
+  ["2:35 PM","💥 phoenix down","web restarting · exit 137 · "+host],
+  ["2:35 PM","🛠️ phoenix deploy failed","#27 · npm ERR! missing script: build"],
+  ["2:10 PM","⏱️ phoenix: backup failed","500 · /api/cron/backup"],
+  ["1:52 PM","💾 Disk 92% full","184 GB of 200 GB · "+host],
+  ["1:40 PM","🖥️ CPU 94%","limit 90% for 3 checks · "+host],
+  ["1:12 PM","🔓 Port 5432 open","postgres · "+host],
+  ["1:00 PM","📬 Tatu alerts work","test from "+host]]],
+ "C · estado + categoria":["",[
+  ["2:36 PM","✅📦 phoenix back · 1 min","down 19:35–19:36 UTC · web"],
+  ["2:35 PM","🔴📦 phoenix down","web restarting · exit 137 · "+host],
+  ["2:35 PM","❌🛠️ phoenix deploy failed","#27 · npm ERR! missing script: build"],
+  ["2:10 PM","❌⏱️ phoenix: backup failed","500 · /api/cron/backup"],
+  ["1:52 PM","⚠️💾 Disk 92% full","184 GB of 200 GB · "+host],
+  ["1:40 PM","⚠️🖥️ CPU 94%","limit 90% for 3 checks · "+host],
+  ["1:12 PM","🔓🔌 Port 5432 open","postgres · "+host],
+  ["1:00 PM","📬 Tatu alerts work","test from "+host]]]};
+const g=document.getElementById("g");
+for(const [name,[tag,rows]] of Object.entries(sets)){
+ const p=document.createElement("div");p.className="phone";
+ p.innerHTML=`<h2>${name}${tag?`<small>${tag}</small>`:""}</h2>`+rows.map(([t,s,pre],i)=>
+  `<div class="row ${i<3?"unread":""}"><div class="av">T</div><div class="body"><div class="top"><b>» Tatu</b><span>${t}</span></div><div class="subj">${s}</div><div class="pre">${pre}</div></div></div>`).join("");
+ g.append(p);
+}
+</script></body></html>

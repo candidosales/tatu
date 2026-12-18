@@ -71,7 +71,7 @@ Tatu envía un `POST` con `Content-Type: application/json`. El header `X-Tatu-Ev
   "rule": "apps",
   "key": "app shop",
   "ok": false,
-  "title": "shop is down",
+  "title": "shop down",
   "at": "2026-12-12T11:51:24Z",
   "rows": { "Service": "web · exited", "Server": "vps-1" },
   "log": ["…last log lines…"],

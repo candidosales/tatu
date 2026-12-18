@@ -38,9 +38,9 @@ pub struct Firing {
     pub what: String,
     /// Stable id across checks.
     pub key: String,
-    /// "loja is down"
+    /// "loja down"
     pub title: String,
-    /// "loja is back"
+    /// "loja back"
     pub back: String,
     pub rows: Vec<(&'static str, String)>,
     pub fix: Option<String>,
@@ -110,16 +110,20 @@ impl Place {
 
     fn alert(&self, f: &Firing, since: DateTime<Utc>, log: Vec<String>) -> Letter {
         let mut rows = f.rows.clone();
-        rows.push(("Since", when(since)));
         rows.push(("Server", self.host.clone()));
+        // The inbox shows the time; the gray line says what the subject does not.
+        let preheader = f
+            .fix
+            .iter()
+            .map(String::as_str)
+            .chain(rows.iter().map(|r| r.1.as_str()))
+            .collect::<Vec<_>>()
+            .join(" · ");
+        rows.insert(rows.len() - 1, ("Since", when(since)));
         Letter {
             key: f.key.clone(),
-            subject: f.title.clone(),
-            preheader: rows
-                .iter()
-                .map(|r| r.1.as_str())
-                .collect::<Vec<_>>()
-                .join(" · "),
+            subject: format!("{} {}", icon(f.rule), f.title),
+            preheader,
             title: f.title.clone(),
             rows,
             log,
@@ -135,8 +139,13 @@ impl Place {
         Letter {
             event: "resolved",
             key: f.key.clone(),
-            subject: format!("Resolved: {}", f.back),
-            preheader: format!("lasted {took}, {span}"),
+            subject: format!("✅ {} · {took}", f.back),
+            preheader: format!(
+                "down {}–{} UTC · {}",
+                since.format("%H:%M"),
+                now.format("%H:%M"),
+                self.host
+            ),
             ok: true,
             pill: "Resolved",
             title: f.back.clone(),
@@ -149,6 +158,34 @@ impl Place {
             ..self.letter(f.rule)
         }
     }
+}
+
+/// The subject's first character: how bad, before reading a word.
+/// 🔴 something is down, ❌ an action failed and what ran before still runs,
+/// ⚠️ near a limit, 🔓 exposed. Every resolution is ✅.
+fn icon(rule: &str) -> &'static str {
+    match rule {
+        "deploy" | "cron" => "❌",
+        "cpu" | "memory" | "disk" => "⚠️",
+        "ports" => "🔓",
+        _ => "🔴",
+    }
+}
+
+/// The deploy's error: the last line before the rollback that says "error",
+/// else the last line before the rollback.
+fn error_line<'a>(lines: &[&'a str]) -> Option<&'a str> {
+    let failed: Vec<&str> = lines
+        .iter()
+        .take_while(|l| !l.starts_with("rolling back to "))
+        .map(|l| l.trim())
+        .collect();
+    failed
+        .iter()
+        .rev()
+        .find(|l| l.to_lowercase().contains("error"))
+        .or(failed.last())
+        .copied()
 }
 
 /// Where alerts go: email, Slack, a webhook, any of them.
@@ -274,13 +311,13 @@ pub async fn deploy_failed(ctx: &AppContext, settings: &Settings, slug: &str, id
         .await
         .unwrap_or_default();
     let lines: Vec<&str> = log.lines().filter(|l| !l.trim().is_empty()).collect();
-    let title = format!("Deploy failed: {slug}");
+    let title = format!("{slug} deploy failed");
     let _ = out
         .send(&Letter {
             event: "deploy_failed",
             key: format!("deploy {slug}"),
-            subject: title.clone(),
-            preheader: format!("deployment #{id} · {}", place.host),
+            subject: format!("{} {title}", icon("deploy")),
+            preheader: format!("#{id} · {}", error_line(&lines).unwrap_or(&place.host)),
             pill: "Failed",
             title,
             rows: vec![
@@ -348,7 +385,7 @@ async fn watch(db: DatabaseConnection, settings: Settings, place: Place) {
                 continue;
             }
         };
-        let live = probe.run(&db, &cfg, &place.host).await;
+        let live = probe.run(&db, &cfg).await;
         let now = Utc::now();
         since.retain(|k, _| live.firing.iter().any(|f| &f.key == k));
         for f in &live.firing {
@@ -391,7 +428,7 @@ struct Probe {
 }
 
 impl Probe {
-    async fn run(&mut self, db: &DatabaseConnection, cfg: &Config, host: &str) -> Live {
+    async fn run(&mut self, db: &DatabaseConnection, cfg: &Config) -> Live {
         let mut live = Live::default();
         let cpu = cpu_times().await;
         live.cpu = match (self.prev_cpu, cpu) {
@@ -417,8 +454,8 @@ impl Probe {
                     rule,
                     what: String::new(),
                     key: rule.into(),
-                    title: format!("{name} at {}% on {host}", now.unwrap_or_default()),
-                    back: format!("{name} back under {limit}% on {host}"),
+                    title: format!("{name} {}%", now.unwrap_or_default()),
+                    back: format!("{name} under {limit}%"),
                     rows: vec![
                         ("Now", format!("{}%", now.unwrap_or_default())),
                         ("Limit", format!("{limit}% for {SUSTAIN} checks")),
@@ -442,15 +479,15 @@ impl Probe {
                 "disk_full" => (
                     "disk",
                     String::new(),
-                    format!("Disk at {}% on {host}", arg(0)),
-                    format!("Disk has room again on {host}"),
+                    format!("Disk {}% full", arg(0)),
+                    "Disk has room again".into(),
                     vec![("Used", arg(1))],
                 ),
                 "port_open" => (
                     "ports",
                     c.args.join(":"),
-                    format!("Port {} is open on {host}", arg(1)),
-                    format!("Port {} is closed on {host}", arg(1)),
+                    format!("Port {} open", arg(1)),
+                    format!("Port {} closed", arg(1)),
                     vec![("Container", arg(0))],
                 ),
                 code => {
@@ -462,8 +499,8 @@ impl Probe {
                     (
                         "services",
                         code.to_string(),
-                        format!("{name} is down on {host}"),
-                        format!("{name} is back on {host}"),
+                        format!("{name} down"),
+                        format!("{name} back"),
                         vec![],
                     )
                 }
@@ -514,8 +551,8 @@ async fn apps_down(db: &DatabaseConnection) -> Vec<Firing> {
             rule: "apps",
             what: slug.clone(),
             key: format!("app {slug}"),
-            title: format!("{slug} is down"),
-            back: format!("{slug} is back"),
+            title: format!("{slug} down"),
+            back: format!("{slug} back"),
             rows: bad
                 .iter()
                 .map(|c| {
@@ -693,7 +730,7 @@ pub async fn test(ctx: &AppContext, settings: &Settings) -> Result<()> {
     let place = Place::new(ctx).await;
     out.send(&Letter {
         event: "test",
-        subject: "Tatu alerts reach this inbox".into(),
+        subject: "📬 Tatu alerts reach this inbox".into(),
         preheader: format!("test from {}", place.host),
         ok: true,
         pill: "Test",
@@ -704,4 +741,36 @@ pub async fn test(ctx: &AppContext, settings: &Settings) -> Result<()> {
     })
     .await
     .map_err(Error::BadRequest)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::error_line;
+
+    #[test]
+    fn deploy_error_line() {
+        // the rollback's own lines and Docker's noise after the error are not the error
+        let log = [
+            "#8 [2/2] RUN exit 1",
+            "#8 ERROR: process \"/bin/sh -c exit 1\" did not complete successfully: exit code: 1",
+            "View build details: docker-desktop://dashboard/build/x",
+            "step failed: exit status: 1",
+            "rolling back to 423c21d",
+            "error: none here, rollback ok",
+            "rollback to 423c21d: ok",
+        ];
+        assert_eq!(
+            error_line(&log),
+            Some("#8 ERROR: process \"/bin/sh -c exit 1\" did not complete successfully: exit code: 1")
+        );
+        // no line says error: the last one before the rollback
+        assert_eq!(
+            error_line(&[
+                "web crashed after start: exited (exit 137)",
+                "rolling back to abc"
+            ]),
+            Some("web crashed after start: exited (exit 137)")
+        );
+        assert_eq!(error_line(&[]), None);
+    }
 }
