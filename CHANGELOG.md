@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed
+
+- Alert subjects start with an emoji that says how bad it is: 🔴 down, ❌ a deploy or cron run failed, ⚠️ near a limit, 🔓 a port is exposed, ✅ resolved. Subjects drop the server name; a resolved subject ends with how long it lasted.
+- The gray line under the subject shows what the subject does not: the service and its state, the fix, or a failed deploy's error line. It drops the time, which the inbox already shows.
+- The webhook `title` is shorter: `shop down` instead of `shop is down`, `CPU 94%` instead of `CPU at 94% on host`.
+
 ## [0.15.0] - 2026-12-17
 
 ### Added

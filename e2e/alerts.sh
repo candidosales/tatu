@@ -10,7 +10,7 @@
 # Writes e2e/artifacts/alerts-<timestamp>/ with the run log and mails.jsonl,
 # every request the stub received, plus each mail rendered as <subject>.html
 # and .txt, each Slack message as .slack.json, each webhook as .webhook.json,
-# and cf-steps.png / cf-denied.png.
+# cf-steps.png / cf-denied.png, and inbox.png: the mails as a phone inbox lists them.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -51,6 +51,8 @@ mail_with() {
   done
   return 1
 }
+# the gray inbox line, from a mail's html
+PRE='capture("overflow:hidden\">(?<p>[^<]*)</div>").p | gsub("&quot;"; "\"") | gsub("&lt;"; "<") | gsub("&gt;"; ">") | gsub("&amp;"; "&")'
 # signed <path> <event> <secret>: the newest webhook with that event carries a valid signature
 signed() {
   local m; m=$(jq -c "select(.path == \"$1\" and .event == \"$2\")" "$MAILS" | tail -1)
@@ -86,28 +88,32 @@ STUB_PID=$!
 export TATU_MAIL_API="http://127.0.0.1:$MAIL_PORT"
 TATU_MAIL_API="$TATU_MAIL_API/emails" serve resend
 sleep 3
-mail_with ".body.subject == \"$SLUG is down\"" && fail "alert while the app runs" || pass "no app alert while it runs"
+mail_with ".body.subject == \"🔴 $SLUG down\"" && fail "alert while the app runs" || pass "no app alert while it runs"
 
 echo "== app stops -> alert"
 docker compose -p "$SLUG" stop >/dev/null 2>&1
-mail_with ".body.subject == \"$SLUG is down\"" && pass "stop alert mailed" || fail "no stop alert"
-jq -e "select(.body.subject == \"$SLUG is down\") | .path == \"/emails\" and .auth == \"Bearer e2e-key\" and .body.to == \"dev@tatu.test\" and .body.from == \"Tatu <tatu@tatu.test>\" and (.body.text | contains(\"web · exited\")) and (.body.html | contains(\"Open logs\"))" "$MAILS" >/dev/null \
+mail_with ".body.subject == \"🔴 $SLUG down\"" && pass "stop alert mailed" || fail "no stop alert"
+jq -e "select(.body.subject == \"🔴 $SLUG down\") | .path == \"/emails\" and .auth == \"Bearer e2e-key\" and .body.to == \"dev@tatu.test\" and .body.from == \"Tatu <tatu@tatu.test>\" and (.body.text | contains(\"web · exited\")) and (.body.html | contains(\"Open logs\"))" "$MAILS" >/dev/null \
   && pass "resend request: path, key, to, from, text" || fail "bad resend request: $(cat "$MAILS")"
-mail_with ".path == \"/slack\" and .body.text == \"$SLUG is down\" and .body.attachments[0].color == \"#c25b45\"" \
+jq -e "select(.body.subject == \"🔴 $SLUG down\") | .body.html | $PRE | startswith(\"web · exited\")" "$MAILS" >/dev/null \
+  && pass "down preheader starts with the service, not the slug or time" || fail "bad down preheader"
+mail_with ".path == \"/slack\" and .body.text == \"🔴 $SLUG down\" and .body.attachments[0].color == \"#c25b45\"" \
   && pass "slack message: text, red bar" || fail "no slack message"
-mail_with ".path == \"/hook\" and .body.event == \"down\" and .body.rule == \"apps\" and .body.key == \"app $SLUG\"" \
+mail_with ".path == \"/hook\" and .body.event == \"down\" and .body.rule == \"apps\" and .body.key == \"app $SLUG\" and .body.title == \"$SLUG down\"" \
   && pass "webhook: event, rule, key" || fail "no webhook: $(jq -c "select(.path == \"/hook\") | .body.key" "$MAILS")"
 signed /hook down e2e-whsec && pass "webhook signature verifies" || fail "bad webhook signature"
 signed /hook down wrong-secret && fail "signature verifies with any secret" || pass "wrong secret fails"
 
 echo "== app starts -> resolved"
 docker compose -p "$SLUG" start >/dev/null 2>&1
-mail_with ".body.subject == \"Resolved: $SLUG is back\"" && pass "resolved mailed" || fail "no resolved mail"
-[[ $(jq -s "map(select(.body.subject == \"$SLUG is down\")) | length" "$MAILS") == 1 ]] \
+mail_with "(.body.subject // \"\" | startswith(\"✅ $SLUG back · \") and endswith(\" min\"))" && pass "resolved mailed, duration in the subject" || fail "no resolved mail"
+jq -e "select(.body.subject // \"\" | startswith(\"✅ $SLUG back\")) | .body.html | $PRE | startswith(\"down \") and contains(\" UTC · \")" "$MAILS" >/dev/null \
+  && pass "resolved preheader: down from–to" || fail "bad resolved preheader"
+[[ $(jq -s "map(select(.body.subject == \"🔴 $SLUG down\")) | length" "$MAILS") == 1 ]] \
   && pass "stop alert sent once" || fail "stop alert repeated"
 mail_with ".path == \"/hook\" and .body.event == \"resolved\" and .body.key == \"app $SLUG\" and .body.ok" \
   && pass "webhook resolved with the same key" || fail "no resolved webhook"
-mail_with ".path == \"/slack\" and .body.text == \"Resolved: $SLUG is back\" and .body.attachments[0].color == \"#6b9a5b\"" \
+mail_with ".path == \"/slack\" and (.body.text | startswith(\"✅ $SLUG back · \")) and .body.attachments[0].color == \"#6b9a5b\"" \
   && pass "slack resolved, green bar" || fail "no resolved slack"
 
 echo "== failed deploy -> alert (cloudflare)"
@@ -120,9 +126,11 @@ SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$SECRET" | awk '{print $
 curl -sf -o /dev/null -X POST "localhost:$PORT/hooks/$SLUG" -H "X-GitHub-Event: push" \
   -H "X-Hub-Signature-256: sha256=$SIG" -H 'Content-Type: application/json' --data-binary "$BODY" \
   && pass "push accepted" || fail "push rejected"
-for _ in $(seq 4); do mail_with ".body.subject == \"Deploy failed: $SLUG\"" && break; done
-jq -e "select(.body.subject == \"Deploy failed: $SLUG\") | .path == \"/accounts/acc-e2e/email/sending/send\" and .auth == \"Bearer e2e-key\"" "$MAILS" >/dev/null \
+for _ in $(seq 4); do mail_with ".body.subject == \"❌ $SLUG deploy failed\"" && break; done
+jq -e "select(.body.subject == \"❌ $SLUG deploy failed\") | .path == \"/accounts/acc-e2e/email/sending/send\" and .auth == \"Bearer e2e-key\"" "$MAILS" >/dev/null \
   && pass "deploy failure mailed through cloudflare" || fail "no cloudflare deploy mail: $(cat "$MAILS")"
+jq -e "select(.body.subject == \"❌ $SLUG deploy failed\") | .body.html | $PRE | startswith(\"#\") and (ascii_downcase | contains(\"error\"))" "$MAILS" >/dev/null \
+  && pass "deploy preheader is the error line, not the rollback" || fail "bad deploy preheader: $(jq -r "select(.body.subject == \"❌ $SLUG deploy failed\") | .body.html | $PRE" "$MAILS")"
 mail_with ".path == \"/hook\" and .body.event == \"deploy_failed\" and .body.key == \"deploy $SLUG\"" \
   && pass "deploy failure on the webhook" || fail "no deploy webhook"
 
@@ -155,10 +163,10 @@ api PUT /api/alerts -d '{"recipient":"ops@tatu.test","off":["apps"]}' > "$ART/al
 jq -e '.recipient == "ops@tatu.test" and .key_hint == "-key" and (.rules[] | select(.key == "apps") | .on == false)' "$ART/alerts-after.json" >/dev/null \
   && pass "PUT saves recipient, keeps key, turns apps off" || fail "bad PUT: $(cat "$ART/alerts-after.json")"
 [[ $(api POST /api/alerts/test -o /dev/null -w '%{http_code}') == 204 ]] && pass "test endpoint 204" || fail "test endpoint"
-mail_with '.body.subject == "Tatu alerts reach this inbox" and .body.to == "ops@tatu.test"' && pass "test mail to new recipient" || fail "no test mail"
+mail_with '.body.subject == "📬 Tatu alerts reach this inbox" and .body.to == "ops@tatu.test"' && pass "test mail to new recipient" || fail "no test mail"
 docker compose -p "$SLUG" stop >/dev/null 2>&1
 sleep 8
-[[ $(jq -s "map(select(.body.subject == \"$SLUG is down\")) | length" "$MAILS") == 1 ]] \
+[[ $(jq -s "map(select(.body.subject == \"🔴 $SLUG down\")) | length" "$MAILS") == 1 ]] \
   && pass "apps rule off: no mail on stop" || fail "mailed with apps off"
 jq -e '.rules[] | select(.key == "apps") | .firing == ["'$SLUG'"]' <(api GET /api/alerts) >/dev/null \
   && pass "panel still shows the app down" || fail "panel misses the app"
@@ -202,6 +210,10 @@ done
 jq -c 'select(.event) | .body' "$MAILS" | while read -r m; do
   jq . <<<"$m" >"$ART/$(jq -j '.event + "-" + .key' <<<"$m" | name).webhook.json"
 done
-[[ -s "$ART/e2e-alerts_is_down.html" ]] && pass "mails rendered to $ART" || fail "no rendered mails"
+ls "$ART"/*e2e-alerts_down.html >/dev/null 2>&1 && pass "mails rendered to $ART" || fail "no rendered mails"
+python3 "$ROOT/e2e/inbox.py" "$MAILS" "$ART/inbox.html"
+agent-browser set viewport 420 900 >/dev/null
+agent-browser open "file://$ART/inbox.html" >/dev/null
+agent-browser screenshot --full "$ART/inbox.png" >/dev/null && pass "inbox view: $ART/inbox.png" || fail "no inbox screenshot"
 
 echo "ALL PASSED"

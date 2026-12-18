@@ -268,7 +268,7 @@ The webhook receives a `POST` with this JSON body:
   "rule": "apps",
   "key": "app shop",
   "ok": false,
-  "title": "shop is down",
+  "title": "shop down",
   "at": "2026-12-12T11:51:24Z",
   "rows": { "Service": "web · exited", "Server": "vps-1" },
   "log": ["…last log lines…"],
