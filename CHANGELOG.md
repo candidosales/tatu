@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-19
+
+### Fixed
+
+- A GitHub or GitLab API that stops answering no longer freezes deploys. Tatu gives up on each call after 30 seconds, and the deploy fails instead of holding up every app's queue until a restart.
+
 ## [0.15.1] - 2026-12-18
 
 ### Changed
