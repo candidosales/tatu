@@ -35,6 +35,8 @@ fn unreachable(e: impl std::fmt::Display) -> Error {
 async fn send<T: DeserializeOwned>(req: reqwest::RequestBuilder) -> Result<T> {
     let res = req
         .header("user-agent", "tatu")
+        // Deploys and app removal call GitLab under `DEPLOY_LOCK`.
+        .timeout(std::time::Duration::from_secs(30))
         .send()
         .await
         .map_err(unreachable)?;
@@ -259,6 +261,7 @@ pub async fn remove_hook(base: &str, token: &str, repo: &str, url: &str) -> Resu
             ))
             .bearer_auth(token)
             .header("user-agent", "tatu")
+            .timeout(std::time::Duration::from_secs(30))
             .send()
             .await
             .map_err(unreachable)?;

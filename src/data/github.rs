@@ -57,7 +57,9 @@ async fn call<T: DeserializeOwned>(
         .request(method, url)
         .header("user-agent", "tatu")
         .header("accept", "application/vnd.github+json")
-        .header("x-github-api-version", "2022-11-28");
+        .header("x-github-api-version", "2022-11-28")
+        // Deploys fetch the installation token under `DEPLOY_LOCK`.
+        .timeout(std::time::Duration::from_secs(30));
     req = match auth {
         Auth::None => req,
         Auth::App(app) => req.bearer_auth(jwt(app)?),
