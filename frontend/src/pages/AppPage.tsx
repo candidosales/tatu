@@ -124,11 +124,7 @@ export function AppPage() {
     'shrink-0 pb-3 pointer-coarse:pt-2.5 border-b-2 border-transparent hover:text-ink md:border-0 md:px-2.5 md:py-1.5 md:rounded-lg'
   const on = { className: 'text-ink font-medium !border-ink md:bg-white' }
   const remove = (
-    <Link
-      to="/apps/$slug/delete"
-      params={{ slug }}
-      className="text-xs text-bad underline underline-offset-4"
-    >
+    <Link to="/apps/$slug/delete" params={{ slug }} className="lowercase text-bad hover:opacity-70">
       {t.app.deleteApp}
     </Link>
   )
@@ -138,10 +134,10 @@ export function AppPage() {
     // so switching tabs doesn't move it.
     <div className="max-w-3xl md:max-w-5xl mx-auto py-10 px-6 min-h-dvh flex flex-col md:grid md:grid-cols-[10rem_minmax(0,1fr)] md:gap-8">
       <aside className="md:sticky md:top-10 md:self-start">
-        <Link to="/" className="text-xs text-muted hover:text-ink">
+        <Link to="/" className="md:flex md:items-center md:h-10 text-xs text-muted hover:text-ink">
           {t.nav.back}
         </Link>
-        <div className="mt-3 flex items-center gap-3">
+        <div className="mt-3 md:mt-4 flex items-center gap-3">
           {app?.source.kind === 'template' && <DbLogo id={app.source.name} />}
           <h1 className="font-display tracking-tight text-3xl md:text-xl font-bold wrap-anywhere">
             {slug}
@@ -152,7 +148,7 @@ export function AppPage() {
         </p>
         <nav
           ref={reveal}
-          className="mt-6 flex gap-5 md:flex-col md:gap-0.5 text-muted overflow-x-auto [scrollbar-width:none] shadow-[inset_0_-1px_var(--color-line)] md:shadow-none"
+          className="mt-6 flex gap-5 md:flex-col md:gap-0.5 md:-mx-2.5 text-muted overflow-x-auto [scrollbar-width:none] shadow-[inset_0_-1px_var(--color-line)] md:shadow-none"
         >
           {app?.database && (
             <Link to="/apps/$slug/connection" params={{ slug }} className={tab} activeProps={on}>
@@ -209,7 +205,7 @@ export function AppPage() {
             </Link>
           )}
         </nav>
-        <div className="hidden md:block mt-8 px-2.5">{remove}</div>
+        <div className="hidden md:block mt-8">{remove}</div>
       </aside>
       <main className="mt-6 md:mt-0 flex-1 flex flex-col">
         <div className="flex items-center gap-4 h-10">
@@ -235,7 +231,7 @@ export function AppPage() {
           <Outlet />
         </div>
         <div className="mt-10 pt-4 border-t border-line flex">
-          <span className="md:hidden">{remove}</span>
+          <span className="md:hidden text-xs">{remove}</span>
           <Version className="ms-auto" />
         </div>
       </main>
