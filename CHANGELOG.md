@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.15.5] - 2026-12-20
+
+### Changed
+
+- On a wide screen, an app's tabs sit in a column on the left, with its name, branch and the delete link. Switching tabs changes only the content on the right. On a phone the page stacks as before.
+
 ## [0.15.4] - 2026-12-20
 
 ### Added
