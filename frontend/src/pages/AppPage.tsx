@@ -118,123 +118,127 @@ export function AppPage() {
         queryFn: () => fetchVolumes(slug),
       })
   }, [slug, landed, cron, volumes, queryClient])
-  const subtitle = app?.database
-    ? `${app.database.name} ${app.database.version}`
-    : [app?.domain, app?.branch].filter(Boolean).join(' · ')
   const active = app?.deployments[0] && isActive(app.deployments[0].status)
-  const tab = 'shrink-0 pb-3 pointer-coarse:pt-2.5 border-b-2 border-transparent hover:text-ink'
-  const on = { className: 'text-ink font-medium !border-ink' }
+  // Phone: tabs in a row that scrolls sideways. Wider: a fixed column on the left.
+  const tab =
+    'shrink-0 pb-3 pointer-coarse:pt-2.5 border-b-2 border-transparent hover:text-ink md:border-0 md:px-2.5 md:py-1.5 md:rounded-lg'
+  const on = { className: 'text-ink font-medium !border-ink md:bg-white' }
+  const remove = (
+    <Link
+      to="/apps/$slug/delete"
+      params={{ slug }}
+      className="text-xs text-bad underline underline-offset-4"
+    >
+      {t.app.deleteApp}
+    </Link>
+  )
 
   return (
     // The footer sits at the window's bottom, and below the tallest usual tab (variables),
     // so switching tabs doesn't move it.
-    <div className="max-w-3xl mx-auto py-10 px-6 min-h-dvh flex flex-col">
-      <Link to="/" className="text-xs text-muted hover:text-ink">
-        {t.nav.back}
-      </Link>
-      <div className="mt-3 flex items-center gap-4">
-        {app?.source.kind === 'template' && <DbLogo id={app.source.name} />}
-        <h1 className="font-display tracking-tight text-3xl font-bold">{slug}</h1>
-        {/* Only the room the title leaves, on one line: when it lands on a phone, the title
-            and the tabs below stay put. */}
-        <span className="flex-1 min-w-0 truncate text-xs text-muted" title={subtitle}>
-          {app?.domain && !app.database ? (
+    <div className="max-w-3xl md:max-w-5xl mx-auto py-10 px-6 min-h-dvh flex flex-col md:grid md:grid-cols-[10rem_minmax(0,1fr)] md:gap-8">
+      <aside className="md:sticky md:top-10 md:self-start">
+        <Link to="/" className="text-xs text-muted hover:text-ink">
+          {t.nav.back}
+        </Link>
+        <div className="mt-3 flex items-center gap-3">
+          {app?.source.kind === 'template' && <DbLogo id={app.source.name} />}
+          <h1 className="font-display tracking-tight text-3xl md:text-xl font-bold wrap-anywhere">
+            {slug}
+          </h1>
+        </div>
+        <p className="mt-1 h-4 text-xs text-muted truncate">
+          {app?.database ? `${app.database.name} ${app.database.version}` : app?.branch}
+        </p>
+        <nav
+          ref={reveal}
+          className="mt-6 flex gap-5 md:flex-col md:gap-0.5 text-muted overflow-x-auto [scrollbar-width:none] shadow-[inset_0_-1px_var(--color-line)] md:shadow-none"
+        >
+          {app?.database && (
+            <Link to="/apps/$slug/connection" params={{ slug }} className={tab} activeProps={on}>
+              {t.db.tab}
+            </Link>
+          )}
+          <Link
+            to="/apps/$slug"
+            params={{ slug }}
+            activeOptions={{ exact: true }}
+            className={tab}
+            activeProps={on}
+          >
+            {t.app.tabs.deploys}
+          </Link>
+          <Link
+            to="/apps/$slug/logs"
+            params={{ slug }}
+            search={{ service }}
+            className={tab}
+            activeProps={on}
+          >
+            {t.app.tabs.logs}
+          </Link>
+          <Link
+            to="/apps/$slug/terminal"
+            params={{ slug }}
+            search={{ service }}
+            className={tab}
+            activeProps={on}
+          >
+            {t.app.tabs.terminal}
+          </Link>
+          <Link to="/apps/$slug/variables" params={{ slug }} className={tab} activeProps={on}>
+            {t.app.tabs.env}
+          </Link>
+          {!app?.database && (
             <>
+              <Link to="/apps/$slug/domain" params={{ slug }} className={tab} activeProps={on}>
+                {t.app.tabs.domain}
+              </Link>
+              <Link to="/apps/$slug/cron" params={{ slug }} className={tab} activeProps={on}>
+                {t.app.tabs.cron}
+              </Link>
+              <Link to="/apps/$slug/github" params={{ slug }} className={tab} activeProps={on}>
+                {app?.source.kind === 'gitlab' ? 'gitlab' : t.app.tabs.github}
+              </Link>
+            </>
+          )}
+          {/* Last, so arriving with the services moves no other tab. */}
+          {volumes && (
+            <Link to="/apps/$slug/volumes" params={{ slug }} className={tab} activeProps={on}>
+              {t.app.tabs.volumes}
+            </Link>
+          )}
+        </nav>
+        <div className="hidden md:block mt-8 px-2.5">{remove}</div>
+      </aside>
+      <main className="mt-6 md:mt-0 flex-1 flex flex-col">
+        <div className="flex items-center gap-4 h-10">
+          <span className="flex-1 min-w-0 truncate font-mono text-xs text-muted">
+            {app?.domain && !app.database && (
               <a
                 href={`${app.https ? 'https' : 'http'}://${app.domain}`}
                 target="_blank"
                 rel="noreferrer"
+                title={app.domain}
                 className="hover:text-ink hover:underline"
               >
                 {app.domain}
               </a>
-              {app.branch && ` · ${app.branch}`}
-            </>
-          ) : (
-            subtitle
-          )}
-        </span>
-        <Button
-          className="ms-auto"
-          disabled={!!active || run.isPending}
-          onClick={() => run.mutate()}
-        >
-          {t.app.deploy}
-        </Button>
-      </div>
-      <Services />
-      <nav
-        ref={reveal}
-        className="mt-6 flex gap-5 text-muted overflow-x-auto [scrollbar-width:none] shadow-[inset_0_-1px_var(--color-line)]"
-      >
-        {app?.database && (
-          <Link to="/apps/$slug/connection" params={{ slug }} className={tab} activeProps={on}>
-            {t.db.tab}
-          </Link>
-        )}
-        <Link
-          to="/apps/$slug"
-          params={{ slug }}
-          activeOptions={{ exact: true }}
-          className={tab}
-          activeProps={on}
-        >
-          {t.app.tabs.deploys}
-        </Link>
-        <Link
-          to="/apps/$slug/logs"
-          params={{ slug }}
-          search={{ service }}
-          className={tab}
-          activeProps={on}
-        >
-          {t.app.tabs.logs}
-        </Link>
-        <Link
-          to="/apps/$slug/terminal"
-          params={{ slug }}
-          search={{ service }}
-          className={tab}
-          activeProps={on}
-        >
-          {t.app.tabs.terminal}
-        </Link>
-        <Link to="/apps/$slug/variables" params={{ slug }} className={tab} activeProps={on}>
-          {t.app.tabs.env}
-        </Link>
-        {!app?.database && (
-          <>
-            <Link to="/apps/$slug/domain" params={{ slug }} className={tab} activeProps={on}>
-              {t.app.tabs.domain}
-            </Link>
-            <Link to="/apps/$slug/cron" params={{ slug }} className={tab} activeProps={on}>
-              {t.app.tabs.cron}
-            </Link>
-            <Link to="/apps/$slug/github" params={{ slug }} className={tab} activeProps={on}>
-              {app?.source.kind === 'gitlab' ? 'gitlab' : t.app.tabs.github}
-            </Link>
-          </>
-        )}
-        {/* Last, so arriving with the services moves no other tab. */}
-        {volumes && (
-          <Link to="/apps/$slug/volumes" params={{ slug }} className={tab} activeProps={on}>
-            {t.app.tabs.volumes}
-          </Link>
-        )}
-      </nav>
-      <div className="mt-6 flex-1 min-h-136">
-        <Outlet />
-      </div>
-      <div className="mt-10 pt-4 border-t border-line flex">
-        <Link
-          to="/apps/$slug/delete"
-          params={{ slug }}
-          className="text-xs text-bad underline underline-offset-4"
-        >
-          {t.app.deleteApp}
-        </Link>
-        <Version className="ms-auto" />
-      </div>
+            )}
+          </span>
+          <Button disabled={!!active || run.isPending} onClick={() => run.mutate()}>
+            {t.app.deploy}
+          </Button>
+        </div>
+        <Services />
+        <div className="mt-4 flex-1 min-h-136">
+          <Outlet />
+        </div>
+        <div className="mt-10 pt-4 border-t border-line flex">
+          <span className="md:hidden">{remove}</span>
+          <Version className="ms-auto" />
+        </div>
+      </main>
     </div>
   )
 }
