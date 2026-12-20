@@ -124,7 +124,7 @@ export function AppPage() {
     'shrink-0 pb-3 pointer-coarse:pt-2.5 border-b-2 border-transparent hover:text-ink md:border-0 md:px-2.5 md:py-1.5 md:rounded-lg'
   const on = { className: 'text-ink font-medium !border-ink md:bg-white' }
   const remove = (
-    <Link to="/apps/$slug/delete" params={{ slug }} className="text-bad hover:opacity-70">
+    <Link to="/apps/$slug/delete" params={{ slug }} className="lowercase text-bad hover:opacity-70">
       {t.app.deleteApp}
     </Link>
   )
