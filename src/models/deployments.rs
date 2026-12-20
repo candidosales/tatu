@@ -366,23 +366,32 @@ impl Model {
             }
             Ok(true)
         };
-        // A template's file, the repo's own Compose file, or one written here for a lone Dockerfile.
-        let up = async || -> Result<bool> {
+        // A template's file, the repo's own Compose file, or one written here for a
+        // lone Dockerfile. With `pinned` (service, image tag) pairs, those services
+        // start from the tagged images and nothing builds.
+        let pinned_file = utf8(&settings.pinned_compose(slug))?;
+        let up = async |pinned: &[(String, String)]| -> Result<bool> {
             runtime::network().await;
+            let mut files: Vec<String> = vec![];
             if let Some(id) = template {
                 std::fs::write(&generated, crate::data::templates::compose(id)?)?;
-                return runtime::up(slug, &dir, &env, Some(&gen), &log).await;
-            }
-            let has_compose = [
+                files.push(gen.clone());
+            } else if let Some(name) = [
                 "compose.yaml",
                 "compose.yml",
                 "docker-compose.yaml",
                 "docker-compose.yml",
             ]
-            .iter()
-            .any(|f| app_dir.join(f).exists());
-            let file = if has_compose {
-                None
+            .into_iter()
+            .find(|f| app_dir.join(f).exists())
+            {
+                files.push(utf8(&app_dir.join(name))?);
+                // `-f` turns off Compose's own lookup, which also reads `<name>.override.<ext>`.
+                let (stem, ext) = name.rsplit_once('.').unwrap_or((name, ""));
+                let over = app_dir.join(format!("{stem}.override.{ext}"));
+                if over.exists() {
+                    files.push(utf8(&over)?);
+                }
             } else {
                 if !app_dir.join("Dockerfile").exists() {
                     writeln!(&log, "no compose file or Dockerfile in the repository")?;
@@ -393,15 +402,28 @@ impl Model {
                     &log,
                     "no compose file: building the Dockerfile as service \"app\""
                 )?;
-                Some(gen.as_str())
-            };
-            runtime::up(slug, &dir, &env, file, &log).await
+                files.push(gen.clone());
+            }
+            if !pinned.is_empty() {
+                let services: serde_json::Map<String, serde_json::Value> = pinned
+                    .iter()
+                    .map(|(svc, tag)| (svc.clone(), serde_json::json!({ "image": tag })))
+                    .collect();
+                std::fs::write(
+                    &pinned_file,
+                    serde_json::json!({ "services": services }).to_string(),
+                )?;
+                files.push(pinned_file.clone());
+            }
+            let files: Vec<&str> = files.iter().map(String::as_str).collect();
+            runtime::up(slug, &dir, &env, &files, pinned.is_empty(), &log).await
         };
-        let mut ok = run_steps(&steps).await? && up().await?;
-        if ok {
-            // `--wait` passes a crash loop that is up at that instant: give it time to crash.
+        // `--wait` passes a crash loop that is up at that instant: give it time to
+        // crash. Returns the services that crashed.
+        let crashed = async || -> Result<Vec<String>> {
             let before = runtime::services(slug).await;
             tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+            let mut crashed = vec![];
             for c in runtime::services(slug).await {
                 let restarted = before
                     .iter()
@@ -413,8 +435,46 @@ impl Model {
                         "{} crashed after start: {} (exit {code})",
                         c.service, c.state
                     )?;
-                    ok = false;
+                    crashed.push(c.service);
                 }
+            }
+            Ok(crashed)
+        };
+        let mut ok = run_steps(&steps).await? && up(&[]).await?;
+        let mut failed = vec![];
+        if ok {
+            failed = crashed().await?;
+            ok = failed.is_empty();
+        }
+        if !ok {
+            // Their output, before a rollback replaces the containers.
+            failed.extend(
+                runtime::services(slug)
+                    .await
+                    .into_iter()
+                    .filter(|c| {
+                        c.exit_code.is_some()
+                            || c.state == "restarting"
+                            || c.health.as_deref() == Some("unhealthy")
+                    })
+                    .map(|c| c.service),
+            );
+            failed.sort();
+            failed.dedup();
+            for svc in &failed {
+                let logs = vec![
+                    "docker",
+                    "compose",
+                    "-p",
+                    slug,
+                    "logs",
+                    "--no-color",
+                    "--tail",
+                    "50",
+                    "--",
+                    svc,
+                ];
+                run_steps(&[logs]).await?;
             }
         }
 
@@ -443,14 +503,62 @@ impl Model {
                 .and_then(|d| d.commit);
             if let Some(good) = last_good {
                 let short = &good[..good.len().min(7)];
-                writeln!(&log, "rolling back to {short}")?;
+                // Images tagged when `good` deployed: no rebuild that could fail now.
+                let pinned: Vec<(String, String)> = runtime::pins(slug)
+                    .await
+                    .into_iter()
+                    .filter_map(|tag| {
+                        let (svc, _) = tag.split_once(':')?.1.rsplit_once('-')?;
+                        let svc = svc.to_owned();
+                        (runtime::pin_tag(slug, &svc, &good) == tag).then_some((svc, tag))
+                    })
+                    .collect();
+                let how = if pinned.is_empty() {
+                    "rebuilding it"
+                } else {
+                    "from its pinned images"
+                };
+                writeln!(&log, "rolling back to {short}, {how}")?;
                 let reset = vec!["git", "-C", &dir, "reset", "--hard", &good];
-                let back = run_steps(&[reset]).await? && up().await?;
+                let back =
+                    run_steps(&[reset]).await? && up(&pinned).await? && crashed().await?.is_empty();
                 writeln!(
                     &log,
                     "rollback to {short}: {}",
                     if back { "ok" } else { "failed" }
                 )?;
+            }
+        }
+
+        if let (true, Some(commit)) = (ok, &commit) {
+            // Pin this version for a later rollback, drop older pins, then the
+            // images and build cache nothing uses any more.
+            let mut steps: Vec<Vec<String>> = vec![];
+            let mut pinned: Vec<String> = vec![];
+            for c in runtime::services(slug).await {
+                if !pinned.contains(&c.service) {
+                    let tag = runtime::pin_tag(slug, &c.service, commit);
+                    steps.push(vec!["docker".into(), "tag".into(), c.image, tag.clone()]);
+                    pinned.push(tag);
+                }
+            }
+            let stale: Vec<String> = runtime::pins(slug)
+                .await
+                .into_iter()
+                .filter(|t| !pinned.contains(t))
+                .collect();
+            if !stale.is_empty() {
+                steps.push([vec!["docker".into(), "rmi".into()], stale].concat());
+            }
+            steps.push(["docker", "image", "prune", "-f"].map(Into::into).to_vec());
+            steps.push(
+                ["docker", "builder", "prune", "-f", "--filter", "until=168h"]
+                    .map(Into::into)
+                    .to_vec(),
+            );
+            // One at a time: a failed step is logged and the rest still run.
+            for step in &steps {
+                run_steps(&[step.iter().map(String::as_str).collect()]).await?;
             }
         }
 

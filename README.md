@@ -104,7 +104,7 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
 
   <img src="docs/apps.webp" width="640" alt="Apps screen with a deploy streaming its build log">
 
-- **Rollback.** A deploy that fails to build, exits, or crash-loops is marked failed, and Tatu tries to restore the last successful commit. Check the deployment log for the result.
+- **Rollback.** A deploy that fails to build, exits, turns unhealthy or crash-loops is marked failed. The failed services' last log lines go to the deployment log, and Tatu restarts the images of the last successful commit without rebuilding. Old images and build cache are pruned after each successful deploy.
 
   <img src="docs/rollback.webp" width="640" alt="Failed deploy whose web service crashed on start, rolled back to the previous commit">
 
@@ -183,7 +183,7 @@ Need clusters, previews, managed databases or observability? Use Coolify, Dokplo
 |---|---|
 | OS | Ubuntu 22.04+ or Debian 12+, x86_64 |
 | Installed first | Docker with the Compose plugin |
-| RAM | 512 MB plus what your apps and their builds use ([measured](bench/results/2026-12-14-aarch64-min-ram.md)) |
+| RAM | 512 MB plus what your apps and their builds use ([measured](bench/results/2026-12-14-aarch64-min-ram.md); a Next.js build next to two apps took 660 MiB, [measured](bench/results/2026-12-20-aarch64-build-ram.md)) |
 | Disk | 100 MB plus your app images |
 | Ports | 22 for the tunnel, 80 and 443 for webhooks and app domains |
 

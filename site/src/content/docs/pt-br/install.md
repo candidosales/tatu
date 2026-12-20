@@ -11,7 +11,7 @@ Use um servidor onde o Tatu possa gerenciar o Caddy. Se o Traefik já serve seus
 |---|---|
 | Sistema | Ubuntu 22.04+ ou Debian 12+ com systemd e apt. Os pacotes de release são para x86_64 (amd64). |
 | Docker | Instale o Docker Engine e o plugin Compose para [Ubuntu](https://docs.docker.com/engine/install/ubuntu/) ou [Debian](https://docs.docker.com/engine/install/debian/). |
-| Memória | Comece com 512 MB mais espaço para os apps rodando e o seu maior build ([medido](https://github.com/candidosales/tatu/blob/main/bench/results/2026-12-14-aarch64-min-ram.md)). |
+| Memória | Comece com 512 MB mais espaço para os apps rodando e o seu maior build ([medido](https://github.com/candidosales/tatu/blob/main/bench/results/2026-12-14-aarch64-min-ram.md); um build de Next.js ao lado de dois apps rodando ocupou 660 MiB, [medido](https://github.com/candidosales/tatu/blob/main/bench/results/2026-12-20-aarch64-build-ram.md)). |
 | Armazenamento | Reserve 100 MB para o Tatu mais checkouts, cache de build, imagens, logs e dados persistentes. |
 | Rede | Acesso SSH a partir do seu computador, normalmente TCP 22. Libere entrada TCP 80 e 443 para domínios e webhooks. Mantenha a 5150 local. |
 | DNS | Aponte um hostname dedicado, como `hooks.example.com`, para o servidor. Reserve um hostname separado para cada app. |

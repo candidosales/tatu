@@ -4,6 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed
+
+- A rollback starts the images the last successful deployment ran instead of rebuilding its commit, so it works when the old version can no longer build. The rolled-back containers get the same crash check as a deploy.
+- A failed deploy writes the last 50 lines of each failed service's output to the deployment log before the rollback replaces the containers.
+- After each successful deploy, Tatu removes untagged images and build cache unused for a week.
+
+### Added
+
+- `bench/build-ram.sh` measures available memory and swap while a Next.js app builds next to two running apps.
+
 ## [0.15.6] - 2026-12-20
 
 ### Changed

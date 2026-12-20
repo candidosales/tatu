@@ -56,19 +56,21 @@ GitHub and GitLab connections start a deploy immediately. If the build needs a m
 
 ## Deploy and verify
 
-Push to the tracked branch or press **Deploy**. Wait for any queued or running deploy on this app to finish before starting another. Tatu fetches the branch, resets the checkout to its head and runs Compose with `up -d --build --remove-orphans --wait --wait-timeout 60`. Changes made directly to tracked files on the server can be overwritten.
+Push to the tracked branch or press **Deploy**. Wait for any queued or running deploy on this app to finish before starting another. Tatu fetches the branch, resets the checkout to its head and runs Compose with `up -d --build --remove-orphans --wait --wait-timeout 60`. Changes made directly to tracked files on the server can be overwritten. Tatu runs one deploy at a time across all apps, so two builds never compete for memory.
 
-The 60 seconds apply to readiness. A health check lets Compose test application readiness. Without one, a running process can pass even when it cannot answer requests. Tatu checks for crashes and restarts again ten seconds later. Verify a real request through the domain too.
+The startup check passes when, within 60 seconds, every container is running and each one with a health check reports healthy. A container that exits with an error, turns unhealthy or is still starting after 60 seconds fails the deploy. Ten seconds later Tatu looks again for crashes and restarts. Without a health check, a running process passes even when it cannot answer requests yet, for example while migrations run. Add a health check that succeeds only once the app serves requests. Verify a real request through the domain too.
 
 ![Apps screen with a deployment streaming its build log](../../../../docs/apps.webp)
 
 ## Rollback
 
-After a failed build or startup check, Tatu looks for the most recent successful deployment with a commit. It attempts to reset the checkout and run Compose again. Read the end of the deployment log for `rollback to …: ok` or `failed`. The original deployment stays failed even after successful recovery.
+After a failed build or startup check, Tatu writes the last 50 lines of each failed service's output to the deployment log. It then looks for the most recent successful deployment with a commit, resets the checkout to it and starts the images that deployment ran. Nothing is rebuilt, so the rollback works even when the old version can no longer build. The rolled-back containers get the same crash check. Read the end of the deployment log for `rollback to …: ok` or `failed`. The original deployment stays failed even after successful recovery.
 
 ![Failed deployment followed by a rollback](../../../../docs/rollback.webp)
 
 There is no previous commit on a first deployment or a database template. A rollback reuses current variables and persistent data. It cannot undo schema migrations or recover deleted files. Plan [backups](/tatu/backups/) and backward-compatible migrations. Fix or revert the change in Git before deploying again.
+
+After each successful deployment, Tatu tags its images as `tatu-pin/<app>:<service>-<commit>` and removes the tags of older deployments. It then runs `docker image prune -f` and `docker builder prune -f --filter until=168h`. These remove untagged images and build cache unused for a week across the whole server, not only Tatu's. A deployment made before Tatu 0.16 has no tags, so a rollback to it rebuilds the commit.
 
 ## Logs and terminal
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # End-to-end: a deploy that fails keeps (or brings back) the last working version.
-# Covers a broken build, a container that exits on start, a crash loop under a
-# restart policy, a one-shot service that exits 0, and Tatu dying mid-deploy.
+# Covers a broken build that could not rebuild the old version either (the
+# rollback starts its pinned image), a container that exits on start and a
+# crash loop (their output lands in the deploy log), a one-shot service that
+# exits 0 (old images get pruned), and Tatu dying mid-deploy.
 # Needs git, docker, caddy, curl, jq, openssl, python3, sqlite3.
 # Writes e2e/artifacts/rollback-<timestamp>.log.
 set -euo pipefail
@@ -26,6 +28,7 @@ cleanup() {
   [[ -n "${SERVER_PID:-}" ]] && kill "$SERVER_PID" 2>/dev/null || true
   [[ -n "${CADDY_PID:-}" ]] && kill "$CADDY_PID" 2>/dev/null || true
   docker compose -p "$SLUG" --project-directory "$WORK/apps/$SLUG" down --rmi local -v >/dev/null 2>&1 || true
+  docker rmi $BASE $(pins) >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -52,9 +55,15 @@ deploy() { "$BIN" task deploy slug:$SLUG 2>/dev/null | grep '^deployment '; }
 served() { curl -s "localhost:$APP_PORT" || true; }
 last_log() { cat "$(ls -t "$WORK"/logs/*.log | head -1)"; }
 head_of() { git -C "$WORK/$1" rev-parse HEAD; }
+web_image() { docker inspect -f '{{.Image}}' "$(docker compose -p $SLUG ps -q web)"; }
+pins() { docker images --format '{{.Repository}}:{{.Tag}}' "tatu-pin/$SLUG"; }
 
-NGINX='FROM mirror.gcr.io/library/nginx:alpine
-COPY index.html /usr/share/nginx/html/index.html'
+# A local-only base image: untagging it makes every version impossible to rebuild.
+BASE=tatu-e2e-base:1
+docker pull -q mirror.gcr.io/library/nginx:alpine >/dev/null
+docker tag mirror.gcr.io/library/nginx:alpine $BASE
+NGINX="FROM $BASE
+COPY index.html /usr/share/nginx/html/index.html"
 
 echo "== build"
 (cd "$ROOT" && cargo build -q)
@@ -70,8 +79,11 @@ echo "$OUT"
 grep -q ' success ' <<<"$OUT" && pass "v1 deploy success" || fail "v1 deploy: $OUT"
 [[ $(served) == v1 ]] && pass "v1 served" || fail "v1 not served"
 V1=$(head_of src)
+V1_IMAGE=$(web_image)
+[[ $(pins) == "tatu-pin/$SLUG:web-${V1:0:12}" ]] && pass "v1 image pinned" || fail "v1 pins: $(pins)"
 
-echo "== broken build keeps v1"
+echo "== broken build keeps v1, though v1 cannot build any more"
+docker rmi -f $BASE >/dev/null
 release v2-build "$NGINX
 RUN exit 1" ""
 OUT=$(deploy)
@@ -80,21 +92,27 @@ grep -q ' failed ' <<<"$OUT" && pass "broken build -> failed" || fail "broken bu
 [[ $(served) == v1 ]] && pass "v1 still served" || fail "v1 gone after broken build"
 [[ $(head_of apps/$SLUG) == "$V1" ]] && pass "app dir back on v1" || fail "app dir not on v1"
 last_log | grep -q "rollback to ${V1:0:7}: ok" && pass "rollback logged" || fail "rollback not logged"
+last_log | grep -q "rolling back to ${V1:0:7}, from its pinned images" && pass "rollback used the pin" || fail "rollback did not use the pin"
+[[ $(web_image) == "$V1_IMAGE" ]] && pass "v1 runs its original image" || fail "v1 image changed"
+docker tag mirror.gcr.io/library/nginx:alpine $BASE
 
 echo "== container that exits on start brings v1 back"
-release v3-exit "$NGINX" '    command: ["sh", "-c", "exit 1"]'
+release v3-exit "$NGINX" '    command: ["sh", "-c", "echo boom-v3; exit 1"]'
 OUT=$(deploy)
 echo "$OUT"
 grep -q ' failed ' <<<"$OUT" && pass "exiting container -> failed" || fail "exiting container: $OUT"
 [[ $(served) == v1 ]] && pass "v1 back after exit" || fail "v1 not back after exit: $(served)"
+last_log | grep -q "web-1  | .*boom-v3" && pass "exit output in deploy log" || fail "exit output missing"
 
 echo "== crash loop under a restart policy brings v1 back"
 release v4-loop "$NGINX" '    restart: unless-stopped
-    command: ["sh", "-c", "sleep 1; exit 1"]'
+    command: ["sh", "-c", "echo loop-v4; sleep 1; exit 1"]'
 OUT=$(deploy)
 echo "$OUT"
 grep -q ' failed ' <<<"$OUT" && pass "crash loop -> failed" || fail "crash loop: $OUT"
 [[ $(served) == v1 ]] && pass "v1 back after crash loop" || fail "v1 not back after crash loop: $(served)"
+last_log | grep -q "web-1  | .*loop-v4" && pass "crash loop output in deploy log" || fail "crash loop output missing"
+last_log | grep -q "rollback to ${V1:0:7}: ok" && pass "rollback survived crash check" || fail "rollback after crash loop"
 
 echo "== one-shot service that exits 0 still deploys"
 release v5 "$NGINX" '    depends_on:
@@ -106,6 +124,10 @@ OUT=$(deploy)
 echo "$OUT"
 grep -q ' success ' <<<"$OUT" && pass "one-shot -> success" || fail "one-shot: $OUT"
 [[ $(served) == v5 ]] && pass "v5 served" || fail "v5 not served"
+V5=$(head_of src)
+[[ $(pins | sort | tr '\n' ' ') == "tatu-pin/$SLUG:migrate-${V5:0:12} tatu-pin/$SLUG:web-${V5:0:12} " ]] \
+  && pass "only v5 pinned" || fail "pins after v5: $(pins)"
+docker image inspect "$V1_IMAGE" >/dev/null 2>&1 && fail "v1 image not pruned" || pass "v1 image pruned"
 
 echo "== Tatu dies mid-deploy: restart marks it failed, delete still works"
 release v6-slow "$NGINX
@@ -132,5 +154,6 @@ JAR="$WORK/cookies"
 [[ $(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -X DELETE "localhost:$PORT/api/apps/$SLUG" \
   -H 'Content-Type: application/json' -d '{"volumes":true}') == 204 ]] && pass "app deleted" || fail "delete"
 [[ -z $(docker compose -p "$SLUG" ps -aq) ]] && pass "containers gone" || fail "containers left"
+[[ -z $(pins) ]] && pass "pins gone" || fail "pins left: $(pins)"
 
 echo "ALL PASSED"

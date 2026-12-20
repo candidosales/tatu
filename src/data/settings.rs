@@ -122,6 +122,12 @@ impl Settings {
         self.apps_dir.join(format!("{slug}.compose.json"))
     }
 
+    /// The Compose override a rollback writes to start pinned images.
+    #[must_use]
+    pub fn pinned_compose(&self, slug: &str) -> PathBuf {
+        self.apps_dir.join(format!("{slug}.pinned.json"))
+    }
+
     #[must_use]
     pub fn key_file(&self, slug: &str) -> PathBuf {
         self.keys_dir.join(slug)

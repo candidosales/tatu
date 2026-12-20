@@ -56,19 +56,21 @@ Las conexiones con GitHub y GitLab inician un despliegue de inmediato. Si el bui
 
 ## Despliega y verifica
 
-Haz push a la rama seguida o pulsa **Desplegar**. Espera a que termine cualquier despliegue en cola o en curso de esta app antes de iniciar otro. Tatu obtiene la rama, resetea el checkout a su head y ejecuta Compose con `up -d --build --remove-orphans --wait --wait-timeout 60`. Los cambios hechos directamente en archivos versionados del servidor pueden sobrescribirse.
+Haz push a la rama seguida o pulsa **Desplegar**. Espera a que termine cualquier despliegue en cola o en curso de esta app antes de iniciar otro. Tatu obtiene la rama, resetea el checkout a su head y ejecuta Compose con `up -d --build --remove-orphans --wait --wait-timeout 60`. Los cambios hechos directamente en archivos versionados del servidor pueden sobrescribirse. Tatu ejecuta un despliegue a la vez entre todas las apps, así que dos builds nunca compiten por memoria.
 
-Los 60 segundos se aplican a la disponibilidad. Un health check permite a Compose comprobar si la aplicación está lista. Sin él, un proceso en ejecución puede pasar aunque no sepa responder peticiones. Tatu vuelve a buscar caídas y reinicios diez segundos después. Verifica también una petición real por el dominio.
+La comprobación de arranque pasa cuando, en 60 segundos, todos los contenedores están en ejecución y cada uno con health check aparece como sano. Un contenedor que termina con error, queda unhealthy o sigue arrancando después de 60 segundos hace fallar el despliegue. Diez segundos después, Tatu vuelve a buscar caídas y reinicios. Sin health check, un proceso en ejecución pasa aunque todavía no sepa responder peticiones, por ejemplo mientras corren migraciones. Añade un health check que solo pase cuando la app atienda peticiones. Verifica también una petición real por el dominio.
 
 ![Pantalla de apps con un despliegue transmitiendo su log de build](../../../../../docs/apps.webp)
 
 ## Rollback
 
-Tras un build o una comprobación de arranque fallidos, Tatu busca el despliegue correcto más reciente con commit. Intenta resetear el checkout y ejecutar Compose de nuevo. Lee el final del log del despliegue para ver `rollback to …: ok` o `failed`. El despliegue original sigue marcado como fallido incluso tras una recuperación correcta.
+Tras un build o una comprobación de arranque fallidos, Tatu escribe en el log del despliegue las últimas 50 líneas de salida de cada servicio que falló. Después busca el despliegue correcto más reciente con commit, resetea el checkout a él y arranca las imágenes que ese despliegue ejecutó. No se reconstruye nada, así que el rollback funciona aunque la versión anterior ya no compile. Los contenedores restaurados pasan la misma comprobación de caídas. Lee el final del log del despliegue para ver `rollback to …: ok` o `failed`. El despliegue original sigue marcado como fallido incluso tras una recuperación correcta.
 
 ![Despliegue fallido seguido de un rollback](../../../../../docs/rollback.webp)
 
 No hay commit anterior en el primer despliegue ni en una plantilla de base de datos. Un rollback reutiliza las variables actuales y los datos persistentes. No deshace migraciones de esquema ni recupera archivos borrados. Planifica [backups](/tatu/es/backups/) y migraciones compatibles hacia atrás. Corrige o revierte el cambio en Git antes de desplegar de nuevo.
+
+Tras cada despliegue correcto, Tatu etiqueta sus imágenes como `tatu-pin/<app>:<servicio>-<commit>` y quita las etiquetas de despliegues anteriores. Después ejecuta `docker image prune -f` y `docker builder prune -f --filter until=168h`. Estos comandos eliminan imágenes sin etiqueta y caché de build sin uso desde hace una semana en todo el servidor, no solo las de Tatu. Un despliegue hecho antes de Tatu 0.16 no tiene etiquetas, así que un rollback a él reconstruye el commit.
 
 ## Logs y terminal
 
