@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.15.6] - 2026-12-20
+
+### Changed
+
+- On an app's page, the back link, the domain and the Deploy button sit on one line, and the app's name starts level with the top of the log. The tabs, name and delete link share one left edge. The delete link is plain lowercase text.
+
 ## [0.15.5] - 2026-12-20
 
 ### Changed
