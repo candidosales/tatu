@@ -4,6 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.15.3] - 2026-12-20
+
+### Fixed
+
+- The app and server pages hold still while data loads. Tabs keep their place, the footer stays put when switching tabs, the page no longer jumps sideways when the scrollbar appears, and loading rows are the size of the rows they stand in for.
+- Variables and cron open with their data already loaded.
+
+### Changed
+
+- The Volumes tab shows only when a service mounts a volume or a server folder.
+- On a phone, a long app subtitle or GitHub/GitLab status is cut to one line instead of pushing the title down.
+
 ## [0.15.2] - 2026-12-19
 
 ### Fixed
