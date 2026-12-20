@@ -49,9 +49,9 @@ Read the first error in the deployment log. Later rollback messages describe rec
 | Missing variable | Save it under Variables, reference it in the service and deploy again. |
 | `--wait-timeout` unknown | Check `docker compose version` and update the Compose plugin on the server. |
 | Address already in use | Choose a free host port and update both Compose and Domain. |
-| Unhealthy or restarting | Review service logs, the health command and startup time. Verify required databases are running. |
-| Rollback failed | Inspect the rollback log, current variables and data compatibility. Fix or revert the tracked branch and redeploy. |
-| No space left | Check `df -h /srv/tatu` and `docker system df`. Identify large images, logs and volumes before removing files. |
+| Unhealthy or restarting | Read the failed service's last lines in the deployment log, then review the health command and startup time. Verify required databases are running. |
+| Rollback failed | Inspect the rollback log, current variables and data compatibility. `rebuilding it` means no pinned images existed and the old commit had to build again. Fix or revert the tracked branch and redeploy. |
+| No space left | Check `df -h /srv/tatu` and `docker system df`. Tatu prunes unused images and week-old build cache after each successful deploy, so look first at volumes, logs and other projects. |
 
 ## The app builds but HTTPS fails
 

@@ -49,9 +49,9 @@ Lee el primer error del log del despliegue. Los mensajes de rollback posteriores
 | Falta una variable | Guárdala en Variables, referénciala en el servicio y despliega de nuevo. |
 | `--wait-timeout` desconocido | Revisa `docker compose version` y actualiza el plugin Compose en el servidor. |
 | Address already in use | Elige un puerto libre del host y actualiza tanto Compose como Dominio. |
-| Unhealthy o reiniciándose | Revisa los logs del servicio, el comando de health check y el tiempo de arranque. Comprueba que las bases de datos necesarias estén en marcha. |
-| Falló el rollback | Examina el log del rollback, las variables actuales y la compatibilidad de los datos. Corrige o revierte la rama seguida y despliega de nuevo. |
-| No space left | Revisa `df -h /srv/tatu` y `docker system df`. Identifica imágenes, logs y volúmenes grandes antes de eliminar archivos. |
+| Unhealthy o reiniciándose | Lee las últimas líneas del servicio que falló en el log del despliegue y luego revisa el comando de health check y el tiempo de arranque. Comprueba que las bases de datos necesarias estén en marcha. |
+| Falló el rollback | Examina el log del rollback, las variables actuales y la compatibilidad de los datos. `rebuilding it` indica que no había imágenes etiquetadas y el commit anterior tuvo que compilarse de nuevo. Corrige o revierte la rama seguida y despliega de nuevo. |
+| No space left | Revisa `df -h /srv/tatu` y `docker system df`. Tatu elimina imágenes sin uso y caché de build de más de una semana tras cada despliegue correcto, así que mira primero volúmenes, logs y otros proyectos. |
 
 ## La app compila pero HTTPS falla
 

@@ -49,9 +49,9 @@ Leia o primeiro erro no log do deploy. As mensagens de rollback que vêm depois 
 | Variável faltando | Salve-a em Variáveis, referencie-a no serviço e faça o deploy de novo. |
 | `--wait-timeout` desconhecido | Confira `docker compose version` e atualize o plugin Compose no servidor. |
 | Address already in use | Escolha uma porta livre do host e atualize o Compose e o Domínio. |
-| Unhealthy ou reiniciando | Revise os logs do serviço, o comando de health check e o tempo de inicialização. Confira se os bancos necessários estão rodando. |
-| Rollback falhou | Examine o log do rollback, as variáveis atuais e a compatibilidade dos dados. Corrija ou reverta a branch acompanhada e publique de novo. |
-| No space left | Confira `df -h /srv/tatu` e `docker system df`. Identifique imagens, logs e volumes grandes antes de remover arquivos. |
+| Unhealthy ou reiniciando | Leia as últimas linhas do serviço com falha no log do deploy, depois revise o comando de health check e o tempo de inicialização. Confira se os bancos necessários estão rodando. |
+| Rollback falhou | Examine o log do rollback, as variáveis atuais e a compatibilidade dos dados. `rebuilding it` indica que não havia imagens marcadas e o commit antigo precisou compilar de novo. Corrija ou reverta a branch acompanhada e publique de novo. |
+| No space left | Confira `df -h /srv/tatu` e `docker system df`. O Tatu remove imagens sem uso e cache de build com mais de uma semana após cada deploy bem-sucedido, então olhe primeiro volumes, logs e outros projetos. |
 
 ## O app compila mas o HTTPS falha
 
