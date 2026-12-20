@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { ago, api, json } from '../api'
+import { ago, api, fetchCron, json } from '../api'
 import type { CronJob } from '../bindings/CronJob'
-import type { CronJobs } from '../bindings/CronJobs'
 import type { CronParams } from '../bindings/CronParams'
 import type { CronPreview } from '../bindings/CronPreview'
 import { t } from '../i18n'
@@ -68,7 +67,7 @@ export function Cron() {
   const [open, setOpen] = useState<number | 'new'>()
   const { data } = useQuery({
     queryKey: ['cron', slug],
-    queryFn: (): Promise<CronJobs> => api(`/api/apps/${slug}/cron`).then((r) => r.json()),
+    queryFn: () => fetchCron(slug),
     refetchInterval: 5000,
   })
   const seen = useRef<Set<number>>(undefined)

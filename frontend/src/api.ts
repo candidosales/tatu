@@ -56,6 +56,19 @@ export const fetchApps = (): Promise<App[]> => api('/api/apps').then((r) => r.js
 export const fetchServices = (slug: string): Promise<import('./bindings/Service').Service[]> =>
   api(`/api/apps/${slug}/services`).then((r) => r.json())
 
+export const fetchEnv = (slug: string): Promise<string> =>
+  api(`/api/apps/${slug}/env`).then((r) => r.text())
+
+export const fetchCron = (slug: string): Promise<import('./bindings/CronJobs').CronJobs> =>
+  api(`/api/apps/${slug}/cron`).then((r) => r.json())
+
+/** `size` walks every volume on the host: seconds, not milliseconds. */
+export const fetchVolumes = (
+  slug: string,
+  size = false,
+): Promise<import('./bindings/Volume').Volume[]> =>
+  api(`/api/apps/${slug}/volumes${size ? '?size=true' : ''}`).then((r) => r.json())
+
 export const deploy = (slug: string) => api(`/api/apps/${slug}/deploy`, { method: 'POST' })
 
 export const isActive = (status: Status) => status === 'queued' || status === 'running'

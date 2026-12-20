@@ -417,7 +417,13 @@ function RuleRow({
 /** The Server page's row: where alerts go and what fires now. */
 export function AlertsRow() {
   const { data: a } = useQuery({ queryKey: ['alerts'], queryFn: fetchAlerts })
-  if (!a) return null
+  if (!a)
+    return (
+      <div className="px-5 py-3.5 flex items-center gap-3">
+        <span className="size-6" />
+        <span className="font-medium">{t.alerts.title}</span>
+      </div>
+    )
   const firing = a.rules.filter((r) => r.on && r.firing.length).length
   const to = [a.recipient, a.slack_hint != null && 'Slack', a.webhook_url && 'Webhook']
     .filter(Boolean)

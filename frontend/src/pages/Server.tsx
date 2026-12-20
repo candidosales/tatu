@@ -103,7 +103,7 @@ export function Server() {
                   </button>
                   {it.action && open !== it.key && (
                     <Button
-                      className={small}
+                      className={`${small} ${inRow}`}
                       onClick={() => {
                         setStart(true)
                         setOpen(it.key)
@@ -145,6 +145,8 @@ export function Server() {
 
 export const heading = 'mt-8 mb-2 text-xs font-medium text-muted uppercase tracking-wider'
 export const small = 'py-1.5 px-4 text-xs'
+/** A button inside a row eats into the row's padding, so the row is as tall with it as without. */
+const inRow = '-my-2'
 export const group = 'rounded-2xl bg-white ring-1 ring-line divide-y divide-line'
 
 export const GitHubLogo = () => (
@@ -166,7 +168,18 @@ export const GitLabLogo = () => (
 
 function TatuRow() {
   const { data: v } = useQuery({ queryKey: ['version'], queryFn: fetchVersion })
-  if (!v) return null
+  if (!v)
+    return (
+      <>
+        <h2 className={heading}>Tatu</h2>
+        <div className={group}>
+          <section className="px-5 py-3.5 flex items-center gap-3">
+            <span className="size-6" />
+            <span className="font-medium">Tatu</span>
+          </section>
+        </div>
+      </>
+    )
   const tag = 'https://github.com/candidosales/tatu/releases/tag/v' + (v.latest ?? v.current)
   return (
     <>
@@ -202,7 +215,13 @@ function TatuRow() {
 
 function GitHubRow() {
   const { data: gh } = useQuery({ queryKey: ['github'], queryFn: fetchGitHub })
-  if (!gh) return null
+  if (!gh)
+    return (
+      <section className="px-5 py-3.5 flex items-center gap-3">
+        <GitHubLogo />
+        <span className="font-medium">GitHub</span>
+      </section>
+    )
   const state = !gh.connected
     ? t.server.github.notConnected
     : gh.account
@@ -212,14 +231,16 @@ function GitHubRow() {
     <section className="px-5 py-3.5 flex items-center gap-3">
       <GitHubLogo />
       <span className="font-medium">GitHub</span>
-      <span className="text-xs text-muted">{state}</span>
+      <span className="flex-1 min-w-0 truncate text-xs text-muted" title={state}>
+        {state}
+      </span>
       <span className="ms-auto">
         {gh.manage_url ? (
           <a href={gh.manage_url} target="_blank" rel="noreferrer" className="text-xs underline">
             {t.server.github.manage}
           </a>
         ) : (
-          <Button ghost className={small} onClick={() => void connectGitHub()}>
+          <Button ghost className={`${small} ${inRow}`} onClick={() => void connectGitHub()}>
             {t.server.github.connect}
           </Button>
         )}
@@ -236,22 +257,29 @@ function GitLabRow() {
     mutationFn: () => api('/api/gitlab', { method: 'DELETE' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['gitlab'] }),
   })
-  if (!gl) return null
+  if (!gl)
+    return (
+      <section className="px-5 py-3.5 flex items-center gap-3">
+        <GitLabLogo />
+        <span className="font-medium">GitLab</span>
+      </section>
+    )
+  const state = gl.connected
+    ? `@${gl.username} · ${gl.base_url?.replace(/^https?:\/\//, '')}`
+    : t.server.github.notConnected
   return (
     <section>
       <div className="px-5 py-3.5 flex items-center gap-3">
         <GitLabLogo />
         <span className="font-medium">GitLab</span>
-        <span className="text-xs text-muted">
-          {gl.connected
-            ? `@${gl.username} · ${gl.base_url?.replace(/^https?:\/\//, '')}`
-            : t.server.github.notConnected}
+        <span className="flex-1 min-w-0 truncate text-xs text-muted" title={state}>
+          {state}
         </span>
         <span className="ms-auto">
           {gl.connected ? (
             <Button
               ghost
-              className={small}
+              className={`${small} ${inRow}`}
               disabled={off.isPending}
               onClick={async () =>
                 (await ask({ ...t.gitlab.confirmDisconnect, action: t.gitlab.disconnect })) &&
@@ -261,7 +289,7 @@ function GitLabRow() {
               {t.gitlab.disconnect}
             </Button>
           ) : (
-            <Button ghost className={small} onClick={() => setOpen(!open)}>
+            <Button ghost className={`${small} ${inRow}`} onClick={() => setOpen(!open)}>
               {t.server.github.connect}
             </Button>
           )}

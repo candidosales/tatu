@@ -150,6 +150,8 @@ pub struct Service {
     pub exit_code: Option<i32>,
     /// The first port published on the host.
     pub port: Option<u16>,
+    /// Mounts a docker volume or a server folder.
+    pub mounts: bool,
 }
 
 impl From<crate::data::runtime::Container> for Service {
@@ -159,6 +161,10 @@ impl From<crate::data::runtime::Container> for Service {
             state: c.state,
             exit_code: c.exit_code,
             port: c.port,
+            mounts: c
+                .mounts
+                .iter()
+                .any(|m| m.kind == "volume" || m.kind == "bind"),
         }
     }
 }

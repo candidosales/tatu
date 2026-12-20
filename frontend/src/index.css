@@ -87,6 +87,11 @@
   }
 }
 
+/* Short and tall pages keep the same width: the scrollbar's space is always there. */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   @apply bg-sand text-ink text-sm antialiased;
 }
