@@ -15,4 +15,8 @@ exit_code: number | null,
 /**
  * The first port published on the host.
  */
-port: number | null, };
+port: number | null, 
+/**
+ * Mounts a docker volume or a server folder.
+ */
+mounts: boolean, };

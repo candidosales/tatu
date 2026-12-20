@@ -2,9 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate, useParams, type NavigateOptions } from '@tanstack/react-router'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { tinykeys } from 'tinykeys'
-import { api, deploy, fetchApps, json, type App } from '../api'
+import { api, deploy, fetchApps, fetchCron, json, type App } from '../api'
 import { isSlug } from '../slug'
-import type { CronJobs } from '../bindings/CronJobs'
 import { LANGS, lang, setLang, t, type Lang } from '../i18n'
 import { Dot } from './kit'
 
@@ -63,7 +62,7 @@ export function Palette() {
   const cronSlug = page.k === 'cron' ? page.slug : ''
   const cron = useQuery({
     queryKey: ['cron', cronSlug],
-    queryFn: (): Promise<CronJobs> => api(`/api/apps/${cronSlug}/cron`).then((r) => r.json()),
+    queryFn: () => fetchCron(cronSlug),
     enabled: !!cronSlug,
   }).data
 

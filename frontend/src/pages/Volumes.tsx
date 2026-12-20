@@ -1,13 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { api } from '../api'
-import type { Volume } from '../bindings/Volume'
+import { fetchVolumes } from '../api'
 import { t } from '../i18n'
 import { Skeleton } from '../ui/kit'
 import { useService } from './AppPage'
-
-const fetchVolumes = (slug: string, size: boolean): Promise<Volume[]> =>
-  api(`/api/apps/${slug}/volumes${size ? '?size=true' : ''}`).then((r) => r.json())
 
 const icon = 'size-3.5 shrink-0 text-muted'
 const Disk = () => (

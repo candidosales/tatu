@@ -36,7 +36,10 @@ export const Skeleton = ({ rows = 3 }: { rows?: number }) => (
     className="rounded-2xl bg-white ring-1 ring-line divide-y divide-line animate-wait"
   >
     {Array.from({ length: rows }, (_, i) => (
-      <div key={i} className="h-13 px-5 flex items-center gap-3 *:animate-pulse *:rounded-full">
+      <div
+        key={i}
+        className="h-13 box-content px-5 flex items-center gap-3 *:animate-pulse *:rounded-full"
+      >
         <span className="size-3.5 bg-[#ece5d8]" />
         <span className="h-2.5 bg-[#ece5d8]" style={{ width: 70 + ((i * 37) % 50) }} />
         <span className="h-2.5 bg-[#f3eee6]" style={{ width: 110 + ((i * 53) % 70) }} />

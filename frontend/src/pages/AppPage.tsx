@@ -1,13 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, Outlet, useLocation, useParams, useSearch } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ago,
   api,
   deploy,
   fetchApps,
+  fetchCron,
+  fetchEnv,
   fetchGitHub,
   fetchServices,
+  fetchVolumes,
   isActive,
   type Service,
 } from '../api'
@@ -90,25 +93,39 @@ const reveal = (nav: HTMLElement | null) =>
 
 export function AppPage() {
   const { slug, app } = useApp()
+  const { services } = useService()
   const { service } = useSearch({ strict: false }) as { service?: string }
   const queryClient = useQueryClient()
   const run = useMutation({
     mutationFn: () => deploy(slug),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['apps'] }),
   })
+  // Each tab's data is in hand before its first click, so no tab opens on a skeleton.
+  useEffect(() => {
+    void queryClient.prefetchQuery({ queryKey: ['env', slug], queryFn: () => fetchEnv(slug) })
+    void queryClient.prefetchQuery({ queryKey: ['cron', slug], queryFn: () => fetchCron(slug) })
+    void queryClient.prefetchQuery({
+      queryKey: ['volumes', slug],
+      queryFn: () => fetchVolumes(slug),
+    })
+  }, [slug, queryClient])
   const active = app?.deployments[0] && isActive(app.deployments[0].status)
   const tab = 'shrink-0 pb-3 pointer-coarse:pt-2.5 border-b-2 border-transparent hover:text-ink'
   const on = { className: 'text-ink font-medium !border-ink' }
 
   return (
-    <div className="max-w-3xl mx-auto py-10 px-6">
+    // The footer sits at the window's bottom, and below the tallest usual tab (variables),
+    // so switching tabs doesn't move it.
+    <div className="max-w-3xl mx-auto py-10 px-6 min-h-dvh flex flex-col">
       <Link to="/" className="text-xs text-muted hover:text-ink">
         {t.nav.back}
       </Link>
       <div className="mt-3 flex items-center gap-4">
         {app?.source.kind === 'template' && <DbLogo id={app.source.name} />}
         <h1 className="font-display tracking-tight text-3xl font-bold">{slug}</h1>
-        <span className="text-xs text-muted">
+        {/* Only the room the title leaves, on one line: when it lands on a phone, the title
+            and the tabs below stay put. */}
+        <span className="flex-1 min-w-0 truncate text-xs text-muted">
           {app?.database
             ? `${app.database.name} ${app.database.version}`
             : [app?.domain, app?.branch].filter(Boolean).join(' · ')}
@@ -161,9 +178,6 @@ export function AppPage() {
         <Link to="/apps/$slug/variables" params={{ slug }} className={tab} activeProps={on}>
           {t.app.tabs.env}
         </Link>
-        <Link to="/apps/$slug/volumes" params={{ slug }} className={tab} activeProps={on}>
-          {t.app.tabs.volumes}
-        </Link>
         {!app?.database && (
           <>
             <Link to="/apps/$slug/domain" params={{ slug }} className={tab} activeProps={on}>
@@ -177,8 +191,14 @@ export function AppPage() {
             </Link>
           </>
         )}
+        {/* Last, so arriving with the services moves no other tab. */}
+        {services?.some((s) => s.mounts) && (
+          <Link to="/apps/$slug/volumes" params={{ slug }} className={tab} activeProps={on}>
+            {t.app.tabs.volumes}
+          </Link>
+        )}
       </nav>
-      <div className="mt-6">
+      <div className="mt-6 flex-1 min-h-136">
         <Outlet />
       </div>
       <div className="mt-10 pt-4 border-t border-line flex">
@@ -198,13 +218,20 @@ export function AppPage() {
 export function Deploys() {
   const { app } = useApp()
   const [picked, setPicked] = useState<number>()
-  if (!app) return <Skeleton />
+  // The log box's own size while the app loads, so the list doesn't land under it later.
+  if (!app)
+    return (
+      <div className="space-y-4">
+        <div className="h-[28rem] rounded-xl bg-term" />
+        <Skeleton />
+      </div>
+    )
   if (app.deployments.length === 0) return <p className="text-muted">{t.app.noDeploys}</p>
   const shown = picked ?? app.deployments[0].id
 
   return (
     <div className="space-y-4">
-      <LiveLog url={`/api/deployments/${shown}/log`} className="max-h-[28rem] min-h-40" />
+      <LiveLog url={`/api/deployments/${shown}/log`} className="h-[28rem]" />
       <ul className="rounded-2xl bg-white/60 ring-1 ring-line divide-y divide-line">
         {app.deployments.map((d) => (
           <li key={d.id}>
@@ -230,7 +257,7 @@ export function Env() {
   const queryClient = useQueryClient()
   const { data, error } = useQuery({
     queryKey: ['env', slug],
-    queryFn: () => api(`/api/apps/${slug}/env`).then((r) => r.text()),
+    queryFn: () => fetchEnv(slug),
   })
   const [draft, setDraft] = useState<string>()
   const value = draft ?? data ?? ''
