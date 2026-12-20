@@ -101,14 +101,18 @@ export function AppPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['apps'] }),
   })
   // Each tab's data is in hand before its first click, so no tab opens on a skeleton.
+  // Only after the app lands: the browser opens few connections per host, and a tab's
+  // code clicked during the first load must not queue behind these.
+  const landed = app !== undefined
   useEffect(() => {
+    if (!landed) return
     void queryClient.prefetchQuery({ queryKey: ['env', slug], queryFn: () => fetchEnv(slug) })
     void queryClient.prefetchQuery({ queryKey: ['cron', slug], queryFn: () => fetchCron(slug) })
     void queryClient.prefetchQuery({
       queryKey: ['volumes', slug],
       queryFn: () => fetchVolumes(slug),
     })
-  }, [slug, queryClient])
+  }, [slug, landed, queryClient])
   const active = app?.deployments[0] && isActive(app.deployments[0].status)
   const tab = 'shrink-0 pb-3 pointer-coarse:pt-2.5 border-b-2 border-transparent hover:text-ink'
   const on = { className: 'text-ink font-medium !border-ink' }
