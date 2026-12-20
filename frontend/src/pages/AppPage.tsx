@@ -134,10 +134,10 @@ export function AppPage() {
     // so switching tabs doesn't move it.
     <div className="max-w-3xl md:max-w-5xl mx-auto py-10 px-6 min-h-dvh flex flex-col md:grid md:grid-cols-[10rem_minmax(0,1fr)] md:gap-8">
       <aside className="md:sticky md:top-10 md:self-start">
-        <Link to="/" className="text-xs text-muted hover:text-ink">
+        <Link to="/" className="md:flex md:items-center md:h-10 text-xs text-muted hover:text-ink">
           {t.nav.back}
         </Link>
-        <div className="mt-3 flex items-center gap-3">
+        <div className="mt-3 md:mt-4 flex items-center gap-3">
           {app?.source.kind === 'template' && <DbLogo id={app.source.name} />}
           <h1 className="font-display tracking-tight text-3xl md:text-xl font-bold wrap-anywhere">
             {slug}
