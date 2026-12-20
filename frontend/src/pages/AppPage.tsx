@@ -103,16 +103,24 @@ export function AppPage() {
   // Each tab's data is in hand before its first click, so no tab opens on a skeleton.
   // Only after the app lands: the browser opens few connections per host, and a tab's
   // code clicked during the first load must not queue behind these.
+  // Only tabs on screen: a database has no cron, an app with no mounts no volumes.
   const landed = app !== undefined
+  const cron = landed && !app.database
+  const volumes = services?.some((s) => s.mounts) ?? false
   useEffect(() => {
     if (!landed) return
     void queryClient.prefetchQuery({ queryKey: ['env', slug], queryFn: () => fetchEnv(slug) })
-    void queryClient.prefetchQuery({ queryKey: ['cron', slug], queryFn: () => fetchCron(slug) })
-    void queryClient.prefetchQuery({
-      queryKey: ['volumes', slug],
-      queryFn: () => fetchVolumes(slug),
-    })
-  }, [slug, landed, queryClient])
+    if (cron)
+      void queryClient.prefetchQuery({ queryKey: ['cron', slug], queryFn: () => fetchCron(slug) })
+    if (volumes)
+      void queryClient.prefetchQuery({
+        queryKey: ['volumes', slug],
+        queryFn: () => fetchVolumes(slug),
+      })
+  }, [slug, landed, cron, volumes, queryClient])
+  const subtitle = app?.database
+    ? `${app.database.name} ${app.database.version}`
+    : [app?.domain, app?.branch].filter(Boolean).join(' · ')
   const active = app?.deployments[0] && isActive(app.deployments[0].status)
   const tab = 'shrink-0 pb-3 pointer-coarse:pt-2.5 border-b-2 border-transparent hover:text-ink'
   const on = { className: 'text-ink font-medium !border-ink' }
@@ -129,10 +137,8 @@ export function AppPage() {
         <h1 className="font-display tracking-tight text-3xl font-bold">{slug}</h1>
         {/* Only the room the title leaves, on one line: when it lands on a phone, the title
             and the tabs below stay put. */}
-        <span className="flex-1 min-w-0 truncate text-xs text-muted">
-          {app?.database
-            ? `${app.database.name} ${app.database.version}`
-            : [app?.domain, app?.branch].filter(Boolean).join(' · ')}
+        <span className="flex-1 min-w-0 truncate text-xs text-muted" title={subtitle}>
+          {subtitle}
         </span>
         <Button
           className="ms-auto"
@@ -196,7 +202,7 @@ export function AppPage() {
           </>
         )}
         {/* Last, so arriving with the services moves no other tab. */}
-        {services?.some((s) => s.mounts) && (
+        {volumes && (
           <Link to="/apps/$slug/volumes" params={{ slug }} className={tab} activeProps={on}>
             {t.app.tabs.volumes}
           </Link>

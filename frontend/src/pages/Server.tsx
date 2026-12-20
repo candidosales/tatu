@@ -231,7 +231,9 @@ function GitHubRow() {
     <section className="px-5 py-3.5 flex items-center gap-3">
       <GitHubLogo />
       <span className="font-medium">GitHub</span>
-      <span className="flex-1 min-w-0 truncate text-xs text-muted">{state}</span>
+      <span className="flex-1 min-w-0 truncate text-xs text-muted" title={state}>
+        {state}
+      </span>
       <span className="ms-auto">
         {gh.manage_url ? (
           <a href={gh.manage_url} target="_blank" rel="noreferrer" className="text-xs underline">
@@ -262,15 +264,16 @@ function GitLabRow() {
         <span className="font-medium">GitLab</span>
       </section>
     )
+  const state = gl.connected
+    ? `@${gl.username} · ${gl.base_url?.replace(/^https?:\/\//, '')}`
+    : t.server.github.notConnected
   return (
     <section>
       <div className="px-5 py-3.5 flex items-center gap-3">
         <GitLabLogo />
         <span className="font-medium">GitLab</span>
-        <span className="flex-1 min-w-0 truncate text-xs text-muted">
-          {gl.connected
-            ? `@${gl.username} · ${gl.base_url?.replace(/^https?:\/\//, '')}`
-            : t.server.github.notConnected}
+        <span className="flex-1 min-w-0 truncate text-xs text-muted" title={state}>
+          {state}
         </span>
         <span className="ms-auto">
           {gl.connected ? (
