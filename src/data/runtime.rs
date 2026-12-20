@@ -16,6 +16,10 @@ pub struct Container {
     pub state: String,
     /// Set when the container exited with a nonzero code.
     pub exit_code: Option<i32>,
+    /// Docker's health check result when the service has one: `unhealthy`, …
+    pub health: Option<String>,
+    /// The image ID the container runs.
+    pub image: String,
     pub restarts: u64,
     /// The first port published on the host.
     pub port: Option<u16>,
@@ -42,6 +46,7 @@ pub struct Mount {
 #[serde(rename_all = "PascalCase")]
 struct Inspect {
     name: String,
+    image: String,
     restart_count: u64,
     state: InspectState,
     config: InspectConfig,
@@ -55,6 +60,13 @@ struct Inspect {
 struct InspectState {
     status: String,
     exit_code: i32,
+    #[serde(default)]
+    health: Option<InspectHealth>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct InspectHealth {
+    status: String,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
@@ -128,7 +140,9 @@ pub async fn services(slug: &str) -> Vec<Container> {
             name: i.name.trim_start_matches('/').to_string(),
             exit_code: (i.state.status == "exited" && i.state.exit_code != 0)
                 .then_some(i.state.exit_code),
+            health: i.state.health.map(|h| h.status),
             state: i.state.status,
+            image: i.image,
             restarts: i.restart_count,
             // The lowest container port, by number: the keys sort as text ("443/tcp" < "80/tcp").
             port: i
@@ -216,6 +230,32 @@ pub fn logs(
     }))
 }
 
+/// The local tag that keeps a service's image from a working commit, so a
+/// rollback starts it again without rebuilding.
+#[must_use]
+pub fn pin_tag(slug: &str, service: &str, commit: &str) -> String {
+    format!(
+        "tatu-pin/{slug}:{service}-{}",
+        &commit[..commit.len().min(12)]
+    )
+}
+
+/// Every pin tag of the app.
+pub async fn pins(slug: &str) -> Vec<String> {
+    let out = tokio::process::Command::new("docker")
+        .args(["images", "--format", "{{.Repository}}:{{.Tag}}"])
+        .arg(format!("tatu-pin/{slug}"))
+        .output()
+        .await;
+    match out {
+        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout)
+            .lines()
+            .map(ToOwned::to_owned)
+            .collect(),
+        _ => vec![],
+    }
+}
+
 /// Creates the `tatu` network that databases from a template join, so apps
 /// that join it too reach them by slug. Already there is fine.
 pub async fn network() {
@@ -225,9 +265,10 @@ pub async fn network() {
         .await;
 }
 
-/// Builds and starts the app from its checkout in `dir`, with the repo's own
-/// Compose file or `file`. Writes the command and its output to `log`.
-/// Returns whether every container came up and stayed healthy.
+/// Starts the app from its checkout in `dir`, with `files`, or the repo's own
+/// Compose file when empty. Builds first with `build`; without it, every
+/// service must already have its image. Writes the command and its output to
+/// `log`. Returns whether every container came up and stayed healthy.
 ///
 /// # Errors
 /// When the log cannot be written.
@@ -235,7 +276,8 @@ pub async fn up(
     slug: &str,
     dir: &str,
     env_file: &str,
-    file: Option<&str>,
+    files: &[&str],
+    build: bool,
     mut log: &std::fs::File,
 ) -> Result<bool> {
     let mut argv = vec![
@@ -247,13 +289,13 @@ pub async fn up(
         "--env-file",
         env_file,
     ];
-    if let Some(f) = file {
+    for f in files {
         argv.extend(["-f", f]);
     }
     argv.extend([
         "up",
         "-d",
-        "--build",
+        if build { "--build" } else { "--no-build" },
         "--remove-orphans",
         // Fails when a container exits or turns unhealthy instead of staying up.
         "--wait",
@@ -295,8 +337,8 @@ pub async fn up(
     }
 }
 
-/// Stops and removes the app's containers and locally built images; its
-/// named volumes too with `volumes`.
+/// Stops and removes the app's containers, locally built images and pinned
+/// images; its named volumes too with `volumes`.
 ///
 /// # Errors
 /// `BadRequest` with docker's message when `docker compose down` fails.
@@ -322,6 +364,14 @@ pub async fn down(slug: &str, volumes: bool) -> Result<()> {
             "docker compose down falhou: {}",
             String::from_utf8_lossy(&out.stderr).trim()
         )));
+    }
+    let pins = pins(slug).await;
+    if !pins.is_empty() {
+        let _ = tokio::process::Command::new("docker")
+            .arg("rmi")
+            .args(&pins)
+            .output()
+            .await;
     }
     Ok(())
 }

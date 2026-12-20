@@ -56,19 +56,21 @@ As conexões com GitHub e GitLab iniciam um deploy na hora. Se o build precisar 
 
 ## Deploy e verificação
 
-Faça push na branch acompanhada ou clique em **Deploy**. Espere terminar qualquer deploy na fila ou rodando neste app antes de iniciar outro. O Tatu busca a branch, reseta o checkout para o head dela e roda o Compose com `up -d --build --remove-orphans --wait --wait-timeout 60`. Mudanças feitas direto em arquivos versionados no servidor podem ser sobrescritas.
+Faça push na branch acompanhada ou clique em **Deploy**. Espere terminar qualquer deploy na fila ou rodando neste app antes de iniciar outro. O Tatu busca a branch, reseta o checkout para o head dela e roda o Compose com `up -d --build --remove-orphans --wait --wait-timeout 60`. Mudanças feitas direto em arquivos versionados no servidor podem ser sobrescritas. O Tatu roda um deploy por vez entre todos os apps, então dois builds nunca disputam memória.
 
-Os 60 segundos valem para a prontidão. Um health check permite ao Compose testar se a aplicação está pronta. Sem ele, um processo rodando pode passar mesmo sem conseguir responder requisições. O Tatu procura crashes e reinícios de novo dez segundos depois. Verifique também uma requisição real pelo domínio.
+A verificação de inicialização passa quando, em até 60 segundos, todo container está rodando e cada um com health check aparece como saudável. Um container que sai com erro, fica unhealthy ou ainda está iniciando depois de 60 segundos faz o deploy falhar. Dez segundos depois, o Tatu procura crashes e reinícios de novo. Sem health check, um processo rodando passa mesmo sem conseguir responder requisições ainda, por exemplo durante migrações. Adicione um health check que só passa quando o app atende requisições. Verifique também uma requisição real pelo domínio.
 
 ![Tela de apps com um deploy transmitindo o log do build](../../../../../docs/apps.webp)
 
 ## Rollback
 
-Depois de um build ou verificação de inicialização com falha, o Tatu procura o deploy bem-sucedido mais recente com commit. Ele tenta resetar o checkout e rodar o Compose de novo. Leia o fim do log do deploy para ver `rollback to …: ok` ou `failed`. O deploy original continua marcado como falho mesmo depois de uma recuperação bem-sucedida.
+Depois de um build ou verificação de inicialização com falha, o Tatu grava no log do deploy as últimas 50 linhas da saída de cada serviço que falhou. Em seguida, procura o deploy bem-sucedido mais recente com commit, reseta o checkout para ele e sobe as imagens que aquele deploy rodou. Nada é recompilado, então o rollback funciona mesmo quando a versão antiga não compila mais. Os containers restaurados passam pela mesma verificação de crash. Leia o fim do log do deploy para ver `rollback to …: ok` ou `failed`. O deploy original continua marcado como falho mesmo depois de uma recuperação bem-sucedida.
 
 ![Deploy com falha seguido de um rollback](../../../../../docs/rollback.webp)
 
 Não há commit anterior no primeiro deploy nem em um template de banco. Um rollback reutiliza as variáveis atuais e os dados persistentes. Ele não desfaz migrações de schema nem recupera arquivos apagados. Planeje [backups](/tatu/pt-br/backups/) e migrações compatíveis com versões anteriores. Corrija ou reverta a mudança no Git antes de publicar de novo.
+
+Depois de cada deploy bem-sucedido, o Tatu marca as imagens dele como `tatu-pin/<app>:<serviço>-<commit>` e remove as marcas de deploys anteriores. Em seguida, roda `docker image prune -f` e `docker builder prune -f --filter until=168h`. Esses comandos removem imagens sem tag e cache de build sem uso há uma semana em todo o servidor, não só os do Tatu. Um deploy feito antes do Tatu 0.16 não tem marcas, então um rollback para ele recompila o commit.
 
 ## Logs e terminal
 

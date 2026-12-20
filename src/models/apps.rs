@@ -271,6 +271,7 @@ impl Model {
         let mut files = vec![
             settings.env_file(&app.slug),
             settings.generated_compose(&app.slug),
+            settings.pinned_compose(&app.slug),
         ];
         files.extend(ids.iter().map(|id| settings.log_file(*id)));
         for f in files {

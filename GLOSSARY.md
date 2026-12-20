@@ -28,7 +28,7 @@ What started a Deployment: a push, a person, or an agent over MCP.
 _Avoid_: source
 
 **Rollback**:
-Returning an App to the commit of its last successful Deployment after a failed one.
+Returning an App to the commit and images of its last successful Deployment after a failed one, without rebuilding.
 
 **Service**:
 One container definition inside an App's Compose project.
