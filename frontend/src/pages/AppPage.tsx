@@ -138,7 +138,21 @@ export function AppPage() {
         {/* Only the room the title leaves, on one line: when it lands on a phone, the title
             and the tabs below stay put. */}
         <span className="flex-1 min-w-0 truncate text-xs text-muted" title={subtitle}>
-          {subtitle}
+          {app?.domain && !app.database ? (
+            <>
+              <a
+                href={`${app.https ? 'https' : 'http'}://${app.domain}`}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-ink hover:underline"
+              >
+                {app.domain}
+              </a>
+              {app.branch && ` · ${app.branch}`}
+            </>
+          ) : (
+            subtitle
+          )}
         </span>
         <Button
           className="ms-auto"
