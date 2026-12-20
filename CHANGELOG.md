@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.15.4] - 2026-12-20
+
+### Added
+
+- The domain next to an app's name links to the site.
+
 ## [0.15.3] - 2026-12-20
 
 ### Fixed
