@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed
+
+- The installer sets Docker's default bind address to `127.0.0.1` when `/etc/docker/daemon.json` does not exist, so a Compose mapping such as `8080:80` is no longer public. `0.0.0.0:8080:80` still publishes a port. On an upgrade with running apps, it takes effect after Docker's next restart.
+
 ## [0.16.0] - 2026-12-20
 
 ### Changed

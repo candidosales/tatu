@@ -102,6 +102,20 @@ fi
 if command -v ufw >/dev/null && grep -q 'Status: active' <<<"$(ufw status)"; then
   ufw allow 80/tcp >/dev/null && ufw allow 443/tcp >/dev/null
 fi
+# So `ports: ["8080:80"]` binds 127.0.0.1, where Caddy and cron reach apps.
+# `0.0.0.0:8080:80` still opens a port on purpose. Restarting Docker would
+# restart running apps, so an upgrade leaves that to the next reboot.
+if [[ ! -e /etc/docker/daemon.json ]]; then
+  install -d /etc/docker
+  echo '{ "ip": "127.0.0.1" }' > /etc/docker/daemon.json
+  if [[ -z $(docker ps -q 2>/dev/null) ]]; then
+    systemctl restart docker
+  else
+    echo "Docker publishes ports on 127.0.0.1 after its next restart: systemctl restart docker"
+  fi
+elif ! grep -q '"ip"' /etc/docker/daemon.json; then
+  echo 'Add "ip": "127.0.0.1" to /etc/docker/daemon.json so Docker stops publishing ports on every interface.'
+fi
 install -m 0644 deploy/tatu.service deploy/tatu-root.socket deploy/tatu-root@.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable caddy tatu
