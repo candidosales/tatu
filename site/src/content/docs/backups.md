@@ -3,7 +3,54 @@ title: Backups and restore
 description: Protect panel state, application databases and file uploads, then test a recovery on a separate host.
 ---
 
-Tatu does not schedule backups. Decide how much data you can afford to lose, schedule copies accordingly and keep encrypted copies off the server. A Git rollback only recovers code.
+Tatu copies its own database and every Postgres, MySQL, MariaDB and MongoDB app to an S3-compatible bucket each night. Each copy is encrypted on the server before upload. Settings, keys, Redis, uploaded files and other volumes are not included. [Copy them by hand](#inventory-what-you-need).
+
+## Schedule backups
+
+1. Create a private bucket on Cloudflare R2, Backblaze B2 or AWS S3, and an access key limited to that bucket.
+2. Open **Server → Backups**. Enter the endpoint, bucket, access key and secret key. Pick the time and how many copies of each database to keep.
+3. Click **Test upload**, then **Save**.
+4. Click **Download it now** and keep `tatu-backup.key` off the server, for example in a password manager.
+
+:::caution
+No one can open a copy without the key, including you. It lives at `/srv/tatu/keys/_backup.age`. If the server is lost and you have no other copy of the key, the backups are lost with it.
+:::
+
+| Provider | Endpoint |
+|---|---|
+| Cloudflare R2 | `https://<account-id>.r2.cloudflarestorage.com` |
+| Backblaze B2 | `https://s3.<region>.backblazeb2.com` |
+| AWS S3 | `https://s3.<region>.amazonaws.com` |
+
+Copies are named `<app>/<UTC time>.<ext>.age`, and `_panel/` holds Tatu's own. Past the number to keep, the oldest are deleted. A database switched off on the page is skipped. **Back up now** runs every database at once. A failed copy turns the Backups row on the Server page red and, with [alerts](/tatu/alerts/) on, sends a **Backups** alert.
+
+## Restore from the bucket
+
+On the server, as root:
+
+```sh
+tatu task backup:restore app:shop-db
+tatu task backup:restore app:shop-db at:2026-12-20T030000Z
+```
+
+The first command takes the newest copy and `at:` picks one by its time. After you type `yes`, the copy replaces what the app's database holds. Opening a database on the Backups page shows its command.
+
+`app:_panel` writes Tatu's copy to `/srv/tatu/<time>.sqlite` and leaves the running panel alone. To use it, stop Tatu, move it over `tatu.sqlite` and start Tatu again.
+
+## Open a copy without Tatu
+
+On any computer with [age](https://age-encryption.org) and the downloaded key:
+
+```sh
+age -d -i tatu-backup.key -o shop.dump 2026-12-20T030000Z.dump.age
+```
+
+| Copy | Restore with |
+|---|---|
+| `.dump` (Postgres) | `pg_restore --clean --if-exists --no-owner -d <db> shop.dump` |
+| `.sql` (MySQL / MariaDB) | `mysql <db> < shop.sql` or `mariadb <db> < shop.sql` |
+| `.archive` (MongoDB) | `mongorestore --archive=shop.archive --gzip --drop` |
+| `.sqlite` (Tatu) | Replace `/srv/tatu/tatu.sqlite` while Tatu is stopped |
 
 ## Inventory what you need
 

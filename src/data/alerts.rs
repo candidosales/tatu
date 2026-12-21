@@ -20,7 +20,7 @@ use crate::{
     dtos,
     models::{
         alerts::{self, Config},
-        apps, cron_jobs,
+        apps, backup_runs, backups, cron_jobs,
     },
 };
 
@@ -88,6 +88,7 @@ impl Place {
             "deploy" => "Deploy",
             "ports" => "Open ports",
             "cron" => "Cron",
+            "backup" => "Backups",
             _ => "",
         };
         Letter {
@@ -165,7 +166,7 @@ impl Place {
 /// ⚠️ near a limit, 🔓 exposed. Every resolution is ✅.
 fn icon(rule: &str) -> &'static str {
     match rule {
-        "deploy" | "cron" => "❌",
+        "deploy" | "cron" | "backup" => "❌",
         "cpu" | "memory" | "disk" => "⚠️",
         "ports" => "🔓",
         _ => "🔴",
@@ -527,6 +528,7 @@ impl Probe {
 
         live.firing.extend(apps_down(db).await);
         live.firing.extend(cron_failing(db).await);
+        live.firing.extend(backup_failing(db).await);
         live
     }
 }
@@ -607,6 +609,42 @@ async fn cron_failing(db: &DatabaseConnection) -> Vec<Firing> {
             ],
             fix: None,
             button: ("Open cron", format!("/apps/{slug}/cron")),
+            logs: None,
+        });
+    }
+    out
+}
+
+/// Backed-up databases whose latest copy failed.
+async fn backup_failing(db: &DatabaseConnection) -> Vec<Firing> {
+    let Ok(b) = backups::Model::current(db).await else {
+        return vec![];
+    };
+    let mut out = Vec::new();
+    for (target, _) in backups::Model::targets(db).await.unwrap_or_default() {
+        if !b.on(&target) {
+            continue;
+        }
+        let Ok(Some(run)) = backup_runs::Model::latest(db, &target).await else {
+            continue;
+        };
+        if run.ok {
+            continue;
+        }
+        let name = if target == backups::PANEL {
+            "tatu"
+        } else {
+            &target
+        };
+        out.push(Firing {
+            rule: "backup",
+            what: target.clone(),
+            key: format!("backup {target}"),
+            title: format!("{name}: backup failed"),
+            back: format!("{name}: backup works again"),
+            rows: vec![("Error", run.body.chars().take(300).collect())],
+            fix: None,
+            button: ("Open backups", "/server/backups".into()),
             logs: None,
         });
     }

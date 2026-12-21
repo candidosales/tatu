@@ -16,6 +16,7 @@ import { Route as NewRouteImport } from './routes/new'
 import { Route as ServerRouteImport } from './routes/server'
 import { Route as AppsSlugRouteImport } from './routes/apps.$slug'
 import { Route as ServerAlertsRouteImport } from './routes/server_.alerts'
+import { Route as ServerBackupsRouteImport } from './routes/server_.backups'
 import { Route as AppsSlugIndexRouteImport } from './routes/apps.$slug.index'
 import { Route as AppsSlugConnectionRouteImport } from './routes/apps.$slug.connection'
 import { Route as AppsSlugCronRouteImport } from './routes/apps.$slug.cron'
@@ -60,6 +61,11 @@ const AppsSlugRoute = AppsSlugRouteImport.update({
 const ServerAlertsRoute = ServerAlertsRouteImport.update({
   id: '/server_/alerts',
   path: '/server/alerts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ServerBackupsRoute = ServerBackupsRouteImport.update({
+  id: '/server_/backups',
+  path: '/server/backups',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppsSlugIndexRoute = AppsSlugIndexRouteImport.update({
@@ -121,6 +127,7 @@ export interface FileRoutesByFullPath {
   '/server': typeof ServerRoute
   '/apps/$slug': typeof AppsSlugRouteWithChildren
   '/server/alerts': typeof ServerAlertsRoute
+  '/server/backups': typeof ServerBackupsRoute
   '/apps/$slug/connection': typeof AppsSlugConnectionRoute
   '/apps/$slug/cron': typeof AppsSlugCronRoute
   '/apps/$slug/domain': typeof AppsSlugDomainRoute
@@ -139,6 +146,7 @@ export interface FileRoutesByTo {
   '/new': typeof NewRoute
   '/server': typeof ServerRoute
   '/server/alerts': typeof ServerAlertsRoute
+  '/server/backups': typeof ServerBackupsRoute
   '/apps/$slug/connection': typeof AppsSlugConnectionRoute
   '/apps/$slug/cron': typeof AppsSlugCronRoute
   '/apps/$slug/domain': typeof AppsSlugDomainRoute
@@ -159,6 +167,7 @@ export interface FileRoutesById {
   '/server': typeof ServerRoute
   '/apps/$slug': typeof AppsSlugRouteWithChildren
   '/server_/alerts': typeof ServerAlertsRoute
+  '/server_/backups': typeof ServerBackupsRoute
   '/apps/$slug/connection': typeof AppsSlugConnectionRoute
   '/apps/$slug/cron': typeof AppsSlugCronRoute
   '/apps/$slug/domain': typeof AppsSlugDomainRoute
@@ -180,6 +189,7 @@ export interface FileRouteTypes {
     | '/server'
     | '/apps/$slug'
     | '/server/alerts'
+    | '/server/backups'
     | '/apps/$slug/connection'
     | '/apps/$slug/cron'
     | '/apps/$slug/domain'
@@ -198,6 +208,7 @@ export interface FileRouteTypes {
     | '/new'
     | '/server'
     | '/server/alerts'
+    | '/server/backups'
     | '/apps/$slug/connection'
     | '/apps/$slug/cron'
     | '/apps/$slug/domain'
@@ -217,6 +228,7 @@ export interface FileRouteTypes {
     | '/server'
     | '/apps/$slug'
     | '/server_/alerts'
+    | '/server_/backups'
     | '/apps/$slug/connection'
     | '/apps/$slug/cron'
     | '/apps/$slug/domain'
@@ -237,6 +249,7 @@ export interface RootRouteChildren {
   ServerRoute: typeof ServerRoute
   AppsSlugRoute: typeof AppsSlugRouteWithChildren
   ServerAlertsRoute: typeof ServerAlertsRoute
+  ServerBackupsRoute: typeof ServerBackupsRoute
   AppsSlugDeleteRoute: typeof AppsSlugDeleteRoute
 }
 
@@ -289,6 +302,13 @@ declare module '@tanstack/react-router' {
       path: '/server/alerts'
       fullPath: '/server/alerts'
       preLoaderRoute: typeof ServerAlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/server_/backups': {
+      id: '/server_/backups'
+      path: '/server/backups'
+      fullPath: '/server/backups'
+      preLoaderRoute: typeof ServerBackupsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/apps/$slug/': {
@@ -400,6 +420,7 @@ const rootRouteChildren: RootRouteChildren = {
   ServerRoute: ServerRoute,
   AppsSlugRoute: AppsSlugRouteWithChildren,
   ServerAlertsRoute: ServerAlertsRoute,
+  ServerBackupsRoute: ServerBackupsRoute,
   AppsSlugDeleteRoute: AppsSlugDeleteRoute,
 }
 export const routeTree = rootRouteImport

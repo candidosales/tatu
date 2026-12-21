@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+
+- Scheduled backups under **Server → Backups**. Each night Tatu copies its own database and every Postgres, MySQL, MariaDB and MongoDB app to an S3-compatible bucket (Cloudflare R2, Backblaze B2, AWS S3), encrypted with an [age](https://age-encryption.org) key kept on the server and offered for download. The page sets the time and how many copies to keep, tests the bucket, switches databases on or off and runs a backup on demand. A failed copy turns the Server row red and sends a **Backups** alert. `tatu task backup:restore app:<slug> [at:<time>]` puts a copy back.
+
 ### Changed
 
 - The installer sets Docker's default bind address to `127.0.0.1` when `/etc/docker/daemon.json` does not exist, so a Compose mapping such as `8080:80` is no longer public. `0.0.0.0:8080:80` still publishes a port. On an upgrade with running apps, it takes effect after Docker's next restart.

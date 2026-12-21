@@ -4,10 +4,19 @@ use std::time::Duration;
 use chrono::{DurationRound, TimeDelta, Utc};
 use loco_rs::prelude::*;
 
-use crate::models::cron_jobs::{self, Trigger};
+use crate::{
+    data::settings::Settings,
+    models::{
+        backups,
+        cron_jobs::{self, Trigger},
+    },
+};
 
-pub fn start(ctx: &AppContext) {
+/// # Errors
+/// When the `settings:` block is missing or invalid.
+pub fn start(ctx: &AppContext) -> Result<()> {
     let db = ctx.db.clone();
+    let settings = Settings::from_ctx(ctx)?;
     tokio::spawn(async move {
         loop {
             let now = Utc::now();
@@ -27,6 +36,17 @@ pub fn start(ctx: &AppContext) {
                     }
                 });
             }
+            if let Ok(b) = backups::Model::current(&db).await {
+                if b.store().is_ok() && b.when().is_ok_and(|w| w.due(minute)) {
+                    let (db, settings) = (db.clone(), settings.clone());
+                    tokio::spawn(async move {
+                        if let Err(e) = backups::Model::run_all(&db, &settings, "schedule").await {
+                            tracing::error!(error = %e, "backup run stopped");
+                        }
+                    });
+                }
+            }
         }
     });
+    Ok(())
 }

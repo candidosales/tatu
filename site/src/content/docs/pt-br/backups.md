@@ -3,7 +3,54 @@ title: Backup e restauração
 description: Proteja o estado do painel, os bancos dos apps e os arquivos enviados e teste uma recuperação em outro host.
 ---
 
-O Tatu não agenda backups. Decida quantos dados você pode perder, agende cópias de acordo e mantenha cópias criptografadas fora do servidor. Um rollback do Git só recupera código.
+O Tatu copia o próprio banco e todo app Postgres, MySQL, MariaDB e MongoDB para um bucket compatível com S3 toda noite. Cada cópia é criptografada no servidor antes do envio. Configurações, chaves, Redis, arquivos enviados e outros volumes ficam de fora. [Copie-os à mão](#liste-o-que-você-precisa).
+
+## Agende backups
+
+1. Crie um bucket privado no Cloudflare R2, Backblaze B2 ou AWS S3 e uma chave de acesso limitada a esse bucket.
+2. Abra **Servidor → Backups**. Informe endpoint, bucket, chave de acesso e chave secreta. Escolha o horário e quantas cópias de cada banco manter.
+3. Clique em **Testar envio** e depois em **Salvar**.
+4. Clique em **Baixe agora** e guarde `tatu-backup.key` fora do servidor, por exemplo num gerenciador de senhas.
+
+:::caution
+Sem a chave ninguém abre uma cópia, nem você. Ela fica em `/srv/tatu/keys/_backup.age`. Se o servidor se perder e você não tiver outra cópia da chave, os backups se perdem junto.
+:::
+
+| Provedor | Endpoint |
+|---|---|
+| Cloudflare R2 | `https://<account-id>.r2.cloudflarestorage.com` |
+| Backblaze B2 | `https://s3.<region>.backblazeb2.com` |
+| AWS S3 | `https://s3.<region>.amazonaws.com` |
+
+As cópias se chamam `<app>/<hora UTC>.<ext>.age`, e `_panel/` guarda as do Tatu. Passado o número a manter, as mais antigas são apagadas. Um banco desligado na página fica de fora. **Fazer backup agora** roda todos os bancos de uma vez. Uma cópia com falha deixa a linha Backups da página Servidor vermelha e, com [alertas](/tatu/pt-br/alerts/) ligados, envia um alerta **Backups**.
+
+## Restaure do bucket
+
+No servidor, como root:
+
+```sh
+tatu task backup:restore app:shop-db
+tatu task backup:restore app:shop-db at:2026-12-20T030000Z
+```
+
+O primeiro comando pega a cópia mais nova e `at:` escolhe uma pelo horário. Depois que você digita `yes`, a cópia substitui o que o banco do app guarda. Abrir um banco na página Backups mostra o comando dele.
+
+`app:_panel` grava a cópia do Tatu em `/srv/tatu/<hora>.sqlite` e não mexe no painel em execução. Para usá-la, pare o Tatu, mova-a por cima de `tatu.sqlite` e inicie o Tatu de novo.
+
+## Abra uma cópia sem o Tatu
+
+Em qualquer computador com o [age](https://age-encryption.org) e a chave baixada:
+
+```sh
+age -d -i tatu-backup.key -o shop.dump 2026-12-20T030000Z.dump.age
+```
+
+| Cópia | Restaure com |
+|---|---|
+| `.dump` (Postgres) | `pg_restore --clean --if-exists --no-owner -d <db> shop.dump` |
+| `.sql` (MySQL / MariaDB) | `mysql <db> < shop.sql` ou `mariadb <db> < shop.sql` |
+| `.archive` (MongoDB) | `mongorestore --archive=shop.archive --gzip --drop` |
+| `.sqlite` (Tatu) | Substitua `/srv/tatu/tatu.sqlite` com o Tatu parado |
 
 ## Liste o que você precisa
 

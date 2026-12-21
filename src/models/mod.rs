@@ -5,6 +5,8 @@
 pub mod _entities;
 pub mod alerts;
 pub mod apps;
+pub mod backup_runs;
+pub mod backups;
 pub mod cron_jobs;
 pub mod cron_runs;
 pub mod deployments;

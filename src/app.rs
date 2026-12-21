@@ -39,7 +39,7 @@ impl Hooks for App {
         environment: &Environment,
         config: Config,
     ) -> Result<BootResult> {
-        create_app::<Self, Migrator>(mode, environment, config).await
+        Box::pin(create_app::<Self, Migrator>(mode, environment, config)).await
     }
 
     async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
@@ -54,7 +54,7 @@ impl Hooks for App {
     }
 
     async fn before_run(ctx: &AppContext) -> Result<()> {
-        crate::data::cron::start(ctx);
+        crate::data::cron::start(ctx)?;
         crate::data::alerts::start(ctx)
     }
 
@@ -67,6 +67,7 @@ impl Hooks for App {
             .add_route(controllers::cron::routes())
             .add_route(controllers::security::routes())
             .add_route(controllers::alerts::routes())
+            .add_route(controllers::backups::routes())
             .add_route(controllers::github::routes())
             .add_route(controllers::gitlab::routes())
             .add_route(controllers::mcp::routes(ctx))
@@ -85,6 +86,7 @@ impl Hooks for App {
         tasks.register(tasks::app_create::AppCreate);
         tasks.register(tasks::deploy::Deploy);
         tasks.register(tasks::caddy_sync::CaddySync);
+        tasks.register(tasks::backup_restore::BackupRestore);
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
         truncate_table(&ctx.db, users::Entity).await?;

@@ -10,8 +10,8 @@ use crate::{
 impl ActiveModelBehavior for ActiveModel {}
 
 /// Every rule, in the order the panel lists them.
-pub const RULES: [&str; 8] = [
-    "cpu", "memory", "disk", "services", "apps", "deploy", "ports", "cron",
+pub const RULES: [&str; 9] = [
+    "cpu", "memory", "disk", "services", "apps", "deploy", "ports", "cron", "backup",
 ];
 
 /// The alert settings in force: the row saved from the panel, else the

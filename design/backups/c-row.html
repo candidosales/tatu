@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="style.css"><title>C · Row on the server page</title>
+<a>← apps</a>
+<h1>Server <small>Ubuntu 24.04 LTS</small></h1>
+<h2>Checks</h2>
+<div class="card">
+ <div class="row"><span class="ok">✓</span><b>Firewall & SSH</b><span class="mute">SSH from 2 trusted networks</span><span class="r mute">⌄</span></div>
+ <div class="row"><span class="bad">!</span><b>Backups</b><span class="mute" style="color:#a84432">events failed last night</span><span class="r mute">⌃</span></div>
+ <div class="pad" style="border-top:1px solid #eee8df">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px">
+   <div>
+    <label>S3 URL</label><div class="in mono">s3://KEY:•••••@4f1c….r2.cloudflarestorage.com/acme-backups</div>
+    <label>Every night at</label><div class="gap"><div class="in" style="width:90px">03:00</div><span class="mute">keep</span><div class="in" style="width:60px">14</div><span class="mute">copies</span></div>
+    <label>Encryption key</label><div class="gap"><button class="btn">Download key</button><span class="mute">needed to restore</span></div>
+   </div>
+   <div>
+    <label>Last night</label>
+    <div class="row" style="padding:7px 0"><span class="ok">✓</span>orders-db<span class="r mute">41 MB</span></div>
+    <div class="row" style="padding:7px 0"><span class="ok">✓</span>wp-db<span class="r mute">210 MB</span></div>
+    <div class="row" style="padding:7px 0"><span class="bad">!</span>events<span class="r mute" style="color:#a84432">mongodump exited 1</span></div>
+    <div class="row" style="padding:7px 0"><span class="ok">✓</span>Tatu panel<span class="r mute">2 MB</span></div>
+   </div>
+  </div>
+  <div class="gap" style="margin-top:18px"><button class="btn">Back up now</button><button class="pri r">Save</button></div>
+ </div>
+ <div class="row"><span class="ok">✓</span><b>Docker ports</b><span class="mute">Local only</span><span class="r mute">⌄</span></div>
+ <div class="row"><span class="ok">✓</span><b>Updates</b><span class="mute">Automatic security updates on</span><span class="r mute">⌄</span></div>
+</div>

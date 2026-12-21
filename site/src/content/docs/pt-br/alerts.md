@@ -32,6 +32,7 @@ As configurações do painel valem sem reiniciar e substituem os [padrões do am
 | Serviços | O Docker falha na verificação de versão ou a porta de administração local do Caddy não responde |
 | Portas | Um container Docker publica uma porta em todas as interfaces |
 | Cron | A execução mais recente de um job ligado falhou |
+| Backups | O [backup](/tatu/pt-br/backups/) mais recente de um banco falhou |
 
 Por padrão, as verificações rodam a cada 60 segundos e os dois limites de recursos são 90%. Nas condições monitoradas, o Tatu envia `down` quando o problema aparece e `resolved` quando some. Um reinício limpa o histórico de notificações na memória, então um incidente em andamento pode gerar outra mensagem.
 
