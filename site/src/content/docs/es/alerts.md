@@ -32,6 +32,7 @@ Los ajustes del panel se aplican sin reiniciar y reemplazan los [valores por def
 | Servicios | Docker falla su comprobación de versión o el puerto de administración local de Caddy no responde |
 | Puertos | Un contenedor Docker publica un puerto en todas las interfaces |
 | Cron | La ejecución más reciente de un job activado falló |
+| Backups | El [backup](/tatu/es/backups/) más reciente de una base falló |
 
 Por defecto las comprobaciones se ejecutan cada 60 segundos y ambos umbrales de recursos son del 90%. En las condiciones vigiladas, Tatu envía `down` cuando aparece el problema y `resolved` cuando desaparece. Un reinicio borra el historial de notificaciones en memoria, así que un incidente en curso puede generar otro mensaje.
 

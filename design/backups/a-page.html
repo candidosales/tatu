@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="style.css"><title>A · Backups page</title>
+<a>← server</a>
+<h1>Backups</h1>
+<div class="grid">
+<div><h2>Store in</h2><div class="card pad">
+ <div class="seg"><span class="on">Cloudflare R2</span><span>Backblaze B2</span><span>S3</span></div>
+ <label>Endpoint</label><div class="in mono">https://4f1c….r2.cloudflarestorage.com</div>
+ <label>Bucket</label><div class="in mono">acme-backups</div>
+ <label>Access key</label><div class="in mono">••••••••3fA9</div>
+ <label>Secret key</label><div class="in mono">••••••••••••k2Lw</div>
+ <label>Every night at</label><div class="gap"><div class="in" style="width:90px">03:00</div><span class="mute">keep</span><div class="in" style="width:60px">14</div><span class="mute">copies</span></div>
+ <label>Encryption key</label>
+ <div class="warn">Without this key no one can open a backup, including you. <b>Download it now</b> and keep it off this server.</div>
+ <div class="gap" style="margin-top:18px"><button class="btn">Test upload</button><button class="pri r">Save</button></div>
+</div></div>
+<div><h2>What to back up</h2><div class="card">
+ <div class="row"><span class="ok">✓</span><span class="eng">🐘</span><b>orders-db</b><span class="mute">Postgres · 41 MB · today 03:00</span><span class="tog"></span></div>
+ <div class="pad" style="padding-top:0;background:#fff"><label>Restore the latest copy</label><div class="in mono" style="background:#fcfaf7">tatu task backup:restore app:orders-db</div></div>
+ <div class="row"><span class="ok">✓</span><span class="eng">🐬</span><b>wp-db</b><span class="mute">MySQL · 210 MB · today 03:01</span><span class="tog"></span></div>
+ <div class="row"><span class="bad">!</span><span class="eng">🍃</span><b>events</b><span class="mute" style="color:#a84432">MongoDB · failed: mongodump exited 1</span><span class="tog"></span></div>
+ <div class="row"><span class="run"></span><span class="eng">🟥</span><b>cache</b><span class="mute">Redis · never</span><span class="tog no"></span></div>
+ <div class="row"><span class="ok">✓</span><span class="eng">🐢</span><b>Tatu panel</b><span class="mute">SQLite · 2 MB · today 03:00</span><span class="tog"></span></div>
+ <div class="row" style="background:#fcfaf7"><span class="mute">Next run in 14 h</span><button class="btn r">Back up now</button></div>
+</div></div>
+</div>

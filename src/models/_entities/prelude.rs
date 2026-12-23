@@ -2,6 +2,8 @@
 
 pub use super::alerts::Entity as Alerts;
 pub use super::apps::Entity as Apps;
+pub use super::backup_runs::Entity as BackupRuns;
+pub use super::backups::Entity as Backups;
 pub use super::cron_jobs::Entity as CronJobs;
 pub use super::cron_runs::Entity as CronRuns;
 pub use super::deployments::Entity as Deployments;

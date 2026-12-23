@@ -9,7 +9,7 @@ Abra **Servidor** para revisar o host. Expanda uma linha para ver detalhes antes
 
 ## O que é público
 
-O painel e o [MCP](/tatu/pt-br/mcp/) usam o túnel SSH. O Caddy serve os caminhos de webhook e os domínios configurados dos apps. À parte, o Docker pode publicar portas de containers em todas as interfaces, mesmo com o UFW ativo. Para um serviço atrás do Caddy, use um mapeamento como `127.0.0.1:8080:80` no Compose, faça o deploy de novo e confira a lista de portas outra vez.
+O painel e o [MCP](/tatu/pt-br/mcp/) usam o túnel SSH. O Caddy serve os caminhos de webhook e os domínios configurados dos apps. O instalador define `127.0.0.1` como endereço padrão do Docker, então `8080:80` no Compose fica fora da internet. O Docker ignora o UFW, então `0.0.0.0:8080:80` fica público mesmo com o UFW ativo. Num servidor em que `/etc/docker/daemon.json` já existia, o instalador mostra a linha a acrescentar.
 
 ## Leia as verificações do firewall
 

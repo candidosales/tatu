@@ -32,6 +32,7 @@ Panel settings take effect without a restart and override [environment defaults]
 | Services | Docker fails its version check or Caddy's local admin port is unreachable |
 | Ports | A Docker container publishes a port on all interfaces |
 | Cron | An enabled job's most recent run failed |
+| Backups | A database's most recent [backup](/tatu/backups/) failed |
 
 By default checks run every 60 seconds and both resource thresholds are 90%. For monitored conditions Tatu sends `down` when the problem appears and `resolved` when it clears. A restart clears the notification history in memory, so an ongoing incident can trigger another message.
 

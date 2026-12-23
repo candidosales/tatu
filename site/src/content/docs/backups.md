@@ -3,7 +3,89 @@ title: Backups and restore
 description: Protect panel state, application databases and file uploads, then test a recovery on a separate host.
 ---
 
-Tatu does not schedule backups. Decide how much data you can afford to lose, schedule copies accordingly and keep encrypted copies off the server. A Git rollback only recovers code.
+Tatu copies its own database and every Postgres, MySQL, MariaDB and MongoDB app to an S3-compatible bucket each night. Each copy is encrypted on the server before upload. Settings, keys, Redis, uploaded files and other volumes are not included. [Copy them by hand](#inventory-what-you-need).
+
+## Schedule backups
+
+1. Create a private bucket on Cloudflare R2, Backblaze B2 or AWS S3, and an access key limited to that bucket.
+2. Open **Server → Backups**. Enter the endpoint, bucket, access key and secret key. Pick the time and how many copies of each database to keep.
+3. Click **Test upload**, then **Save**.
+4. Click **Download it now** and keep `tatu-backup.key` off the server, for example in a password manager.
+
+:::caution
+No one can open a copy without the key, including you. It lives at `/srv/tatu/keys/_backup.age`. If the server is lost and you have no other copy of the key, the backups are lost with it.
+:::
+
+| Provider | Endpoint |
+|---|---|
+| Cloudflare R2 | `https://<account-id>.r2.cloudflarestorage.com` |
+| Backblaze B2 | `https://s3.<region>.backblazeb2.com` |
+| AWS S3 | `https://s3.<region>.amazonaws.com` |
+
+Copies are named `tatu-<id>/<app>/<UTC time>.<ext>.age`, and `_panel/` holds Tatu's own. The id comes from the key, so servers with different keys can share a bucket. Past the number to keep, the oldest are deleted. Copies made by **Back up now** end in `-manual` and are counted apart, so they never push a nightly one out. A database switched off on the page is skipped. **Back up now** runs every database at once. A failed copy turns the Backups row on the Server page red and, with [alerts](/tatu/alerts/) on, sends a **Backups** alert. So does a copy under half the size of the one before it.
+
+If Tatu is down at the set time, the run starts once it is back. A database that takes over 6 hours to copy and upload counts as failed. A copy is built in `/var/tmp` before it is uploaded, so the disk needs room for the largest one.
+
+- Each Postgres, MySQL and MariaDB copy holds the app's own database. Other databases on the same server, and Postgres roles, are not included. MongoDB users are not restored.
+- A failed upload can leave parts in the bucket that still cost money. Add a lifecycle rule that deletes incomplete multipart uploads after a day.
+
+### Restore tests
+
+After each nightly run, Tatu downloads one of the new copies and loads it, so every database gets its turn. An app's copy goes into an empty database of the same image, in a temporary container with no network and a 512 MB limit. The Backups page shows the date of each database's last good test.
+
+A copy that does not load counts as a failed backup. Tatu tests that database again on every run, and deletes none of its old copies until one loads. The test is skipped when the server has less than 1 GB of memory available, or less free disk than twice the database.
+
+## Restore from the bucket
+
+On the server, as root:
+
+```sh
+tatu task backup:restore app:shop-db
+tatu task backup:restore app:shop-db at:2026-12-20T030000Z
+```
+
+The first command takes the newest copy and `at:` picks one by its time. After you type `yes`, the copy replaces what the app's database holds, tables made since included. MongoDB is the exception: collections and databases made since stay. Opening a database on the Backups page shows its command.
+
+Tatu opens the whole copy before it touches the database, so a wrong key or a damaged copy changes nothing. Postgres loads the copy next to the live database and then swaps them, which needs disk room for both; if it fails, the live one stays. MySQL, MariaDB and MongoDB are replaced in place. If that load fails, fix the cause and run the command again.
+
+`app:_panel` writes Tatu's copy to `/srv/tatu/<time>.sqlite` and leaves the running panel alone. To use it:
+
+```sh
+systemctl stop tatu
+rm -f /srv/tatu/tatu.sqlite-wal /srv/tatu/tatu.sqlite-shm
+mv /srv/tatu/<time>.sqlite /srv/tatu/tatu.sqlite
+systemctl start tatu
+```
+
+## Restore on a new server
+
+1. Install Tatu. Before you open the Backups page, put the saved key in place as root:
+
+   ```sh
+   install -d -o tatu -g tatu -m 0700 /srv/tatu/keys
+   install -o tatu -g tatu -m 0600 tatu-backup.key /srv/tatu/keys/_backup.age
+   ```
+
+2. Enter the same bucket under **Server → Backups** and save.
+3. For each database, create an app from the same template with the same name. Then run its `backup:restore`. If you had created Postgres roles or MongoDB users of your own, create them again before you restore.
+4. To get back the old users, apps, integrations and settings, restore `app:_panel` last and swap the file in as shown above. Sign in with the old server's user and password. Each app's variables stay as this server has them.
+
+Two servers with the same key write to the same folder and delete each other's old copies. Before you restore, switch off backups on the old server if it still runs. On a rehearsal server, use a key that can only read the bucket.
+
+## Open a copy without Tatu
+
+On any computer with [age](https://age-encryption.org) and the downloaded key:
+
+```sh
+age -d -i tatu-backup.key -o shop.dump 2026-12-20T030000Z.dump.age
+```
+
+| Copy | Restore with |
+|---|---|
+| `.dump` (Postgres) | `pg_restore --clean --if-exists --no-owner -d <db> shop.dump` |
+| `.sql.gz` (MySQL / MariaDB) | `gunzip -c shop.sql.gz | mysql <db>` or `gunzip -c shop.sql.gz | mariadb <db>` |
+| `.archive` (MongoDB) | `mongorestore --archive=shop.archive --gzip --drop --nsExclude 'admin.system.*'` |
+| `.sqlite` (Tatu) | Replace `/srv/tatu/tatu.sqlite` while Tatu is stopped |
 
 ## Inventory what you need
 

@@ -9,7 +9,7 @@ Open **Server** to review the host. Expand a row for details before acting. The 
 
 ## What is public
 
-The panel and [MCP](/tatu/mcp/) use the SSH tunnel. Caddy serves the webhook paths and configured app domains. Separately, Docker can publish container ports on every interface, even with UFW active. For a service behind Caddy, use a mapping such as `127.0.0.1:8080:80` in Compose, redeploy and check the port list again.
+The panel and [MCP](/tatu/mcp/) use the SSH tunnel. Caddy serves the webhook paths and configured app domains. The installer sets Docker's default bind address to `127.0.0.1`, so `8080:80` in Compose stays off the internet. Docker skips UFW, so `0.0.0.0:8080:80` is public even with UFW active. On a server whose `/etc/docker/daemon.json` already existed, the installer prints the line to add.
 
 ## Read the firewall checks
 

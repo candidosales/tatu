@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="style.css"><title>B · Backups tab per database</title>
+<style>.side{display:grid;grid-template-columns:190px 1fr;gap:28px}.tabs div{padding:8px 12px;border-radius:10px;color:#8a7f70}.tabs .on{background:#fff;color:#2b2620;box-shadow:0 0 0 1px #e5dccd}</style>
+<a>← apps</a>
+<h1>orders-db <small>Postgres 17 · running</small></h1>
+<div class="side">
+<div class="tabs"><div>Connection</div><div>Logs</div><div>Volumes</div><div class="on">Backups</div><div>Terminal</div></div>
+<div>
+ <div class="card">
+  <div class="row"><b>Nightly at 03:00</b><span class="mute">to R2 · acme-backups · keeps 14</span><span class="tog"></span></div>
+  <div class="row" style="background:#fcfaf7"><span class="mute">Storage and encryption key are set in <u>Server → Backups</u></span><button class="btn r">Back up now</button></div>
+ </div>
+ <h2 style="margin-top:24px">Copies</h2>
+ <div class="card">
+  <div class="row"><span class="ok">✓</span><b>Today 03:00</b><span class="mute">41.2 MB · 6 s</span><span class="r mono mute">orders-db/2026-12-21T0300Z.dump.age</span></div>
+  <div class="row"><span class="ok">✓</span><b>Yesterday 03:00</b><span class="mute">41.0 MB · 6 s</span><span class="r mono mute">…/2026-12-20T0300Z.dump.age</span></div>
+  <div class="row"><span class="bad">!</span><b>Dec 19 03:00</b><span class="mute" style="color:#a84432">upload failed: 403 SignatureDoesNotMatch</span></div>
+  <div class="row"><span class="ok">✓</span><b>Dec 18 03:00</b><span class="mute">40.7 MB · 5 s</span><span class="r mono mute">…/2026-12-18T0300Z.dump.age</span></div>
+  <div class="row"><span class="mute">+ 10 older</span></div>
+ </div>
+ <h2 style="margin-top:24px">Restore</h2>
+ <div class="card pad"><div class="in mono" style="background:#fcfaf7">tatu task backup:restore app:orders-db at:2026-12-21T0300Z</div></div>
+</div></div>

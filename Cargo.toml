@@ -14,7 +14,7 @@ default-run = "tatu-cli"
 loco-rs = { version = "1.4", default-features = false }
 
 [dependencies]
-loco-rs = { workspace = true , features = ["auth_session", "cli", "with-db", "cache_inmem", "worker", "db-sqlite", "compression", "generators"] }
+loco-rs = { workspace = true , features = ["auth_session", "cli", "with-db", "cache_inmem", "worker", "db-sqlite", "compression", "generators", "storage_aws_s3"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1" }
 serde_yaml_ng = "0.10"
@@ -58,6 +58,10 @@ qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
 rmcp = { version = "3.13.0", features = ["server", "macros", "transport-streamable-http-server"] }
 croner = { version = "5.0.2", features = ["jiff"] }
 jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
+age = { version = "0.11", default-features = false }
+bytes = "1.12.2"
+tempfile = "3.27"
+flate2 = "1.1"
 
 [[bin]]
 name = "tatu-cli"

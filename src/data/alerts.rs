@@ -20,7 +20,7 @@ use crate::{
     dtos,
     models::{
         alerts::{self, Config},
-        apps, cron_jobs,
+        apps, backup_runs, backups, cron_jobs,
     },
 };
 
@@ -88,6 +88,7 @@ impl Place {
             "deploy" => "Deploy",
             "ports" => "Open ports",
             "cron" => "Cron",
+            "backup" => "Backups",
             _ => "",
         };
         Letter {
@@ -165,7 +166,7 @@ impl Place {
 /// ⚠️ near a limit, 🔓 exposed. Every resolution is ✅.
 fn icon(rule: &str) -> &'static str {
     match rule {
-        "deploy" | "cron" => "❌",
+        "deploy" | "cron" | "backup" => "❌",
         "cpu" | "memory" | "disk" => "⚠️",
         "ports" => "🔓",
         _ => "🔴",
@@ -527,6 +528,7 @@ impl Probe {
 
         live.firing.extend(apps_down(db).await);
         live.firing.extend(cron_failing(db).await);
+        live.firing.extend(backup_failing(db).await);
         live
     }
 }
@@ -613,6 +615,60 @@ async fn cron_failing(db: &DatabaseConnection) -> Vec<Firing> {
     out
 }
 
+/// Backed-up databases whose latest copy failed or lost over half its size.
+async fn backup_failing(db: &DatabaseConnection) -> Vec<Firing> {
+    let Ok(b) = backups::Model::current(db).await else {
+        return vec![];
+    };
+    let mut out = Vec::new();
+    for (target, _) in backups::Model::targets(db).await.unwrap_or_default() {
+        if !b.on(&target) {
+            continue;
+        }
+        let Ok(Some(run)) = backup_runs::Model::latest(db, &target).await else {
+            continue;
+        };
+        let name = if target == backups::PANEL {
+            "tatu"
+        } else {
+            &target
+        };
+        let (key, title, back, rows) = if !run.ok {
+            (
+                format!("backup {target}"),
+                format!("{name}: backup failed"),
+                format!("{name}: backup works again"),
+                vec![("Error", run.body.chars().take(300).collect())],
+            )
+        } else if let Ok(Some(before)) = run.shrunk_from(db).await {
+            (
+                format!("backup size {target}"),
+                format!("{name}: backup lost over half its size"),
+                format!("{name}: backup size is steady again"),
+                vec![("Before", kb(before)), ("Now", kb(run.bytes))],
+            )
+        } else {
+            continue;
+        };
+        out.push(Firing {
+            rule: "backup",
+            what: target.clone(),
+            key,
+            title,
+            back,
+            rows,
+            fix: None,
+            button: ("Open backups", "/server/backups".into()),
+            logs: None,
+        });
+    }
+    out
+}
+
+fn kb(bytes: i64) -> String {
+    format!("{} kB", (bytes + 999) / 1000)
+}
+
 /// The service's last log lines, without compose's prefix and timestamps.
 async fn tail(slug: &str, service: &str) -> Vec<String> {
     let Ok(lines) = runtime::logs(slug, Some(service), 50, false) else {
@@ -655,18 +711,23 @@ async fn cpu_times() -> Option<(f64, f64)> {
     Some((n.iter().sum(), n.get(3)? + n.get(4).unwrap_or(&0.0)))
 }
 
-/// Used memory, from `MemTotal` and `MemAvailable`; `None` off Linux.
+/// A line of `/proc/meminfo` in kB; `None` off Linux.
+pub async fn meminfo(key: &str) -> Option<f64> {
+    tokio::fs::read_to_string("/proc/meminfo")
+        .await
+        .ok()?
+        .lines()
+        .find(|l| l.starts_with(key))?
+        .split_whitespace()
+        .nth(1)?
+        .parse()
+        .ok()
+}
+
+/// Used memory.
 async fn mem_pct() -> Option<i32> {
-    let info = tokio::fs::read_to_string("/proc/meminfo").await.ok()?;
-    let kb = |key: &str| {
-        info.lines()
-            .find(|l| l.starts_with(key))?
-            .split_whitespace()
-            .nth(1)?
-            .parse::<f64>()
-            .ok()
-    };
-    Some(pct(100.0 * (1.0 - kb("MemAvailable:")? / kb("MemTotal:")?)))
+    let free = meminfo("MemAvailable:").await? / meminfo("MemTotal:").await?;
+    Some(pct(100.0 * (1.0 - free)))
 }
 
 /// The panel's view: the settings in force plus the last check.

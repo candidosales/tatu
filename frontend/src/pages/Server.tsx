@@ -7,6 +7,7 @@ import type { Security } from '../bindings/Security'
 import { t } from '../i18n'
 import { GitLabConnect } from '../ui/gitlab'
 import { AlertsRow } from './Alerts'
+import { BackupsRow } from './Backups'
 import { ask, Button, Input, Skeleton } from '../ui/kit'
 import { Version } from '../ui/Version'
 
@@ -130,6 +131,7 @@ export function Server() {
         )}
         <div className={`mt-8 ${group}`}>
           <AlertsRow />
+          <BackupsRow />
         </div>
         <h2 className={heading}>{t.server.integrations}</h2>
         <div className={group}>

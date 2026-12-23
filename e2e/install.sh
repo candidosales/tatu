@@ -72,6 +72,8 @@ host 'cat /work/release/install.sh | TATU_RELEASE_URL=file:///work/release bash 
   || { host 'tail -20 /var/log/install.log'; fail "install.sh"; }
 host 'grep -q "^TATU_HOOKS_SITE=hooks.example.com$" /srv/tatu/tatu.env && grep -q "email ops@example.com" /srv/tatu/tatu.env && ! grep -q CHANGE_ME /srv/tatu/tatu.env' \
   && pass "--domain and --email written to tatu.env" || fail "flags"
+host 'grep -q "\"ip\": \"127.0.0.1\"" /etc/docker/daemon.json' \
+  && pass "Docker publishes ports on 127.0.0.1" || fail "daemon.json"
 host 'caddy version' | sed "s/^/caddy: /"
 panel_and_user
 

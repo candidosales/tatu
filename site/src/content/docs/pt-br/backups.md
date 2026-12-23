@@ -3,7 +3,89 @@ title: Backup e restauração
 description: Proteja o estado do painel, os bancos dos apps e os arquivos enviados e teste uma recuperação em outro host.
 ---
 
-O Tatu não agenda backups. Decida quantos dados você pode perder, agende cópias de acordo e mantenha cópias criptografadas fora do servidor. Um rollback do Git só recupera código.
+O Tatu copia o próprio banco e todo app Postgres, MySQL, MariaDB e MongoDB para um bucket compatível com S3 toda noite. Cada cópia é criptografada no servidor antes do envio. Configurações, chaves, Redis, arquivos enviados e outros volumes ficam de fora. [Copie-os à mão](#liste-o-que-você-precisa).
+
+## Agende backups
+
+1. Crie um bucket privado no Cloudflare R2, Backblaze B2 ou AWS S3 e uma chave de acesso limitada a esse bucket.
+2. Abra **Servidor → Backups**. Informe endpoint, bucket, chave de acesso e chave secreta. Escolha o horário e quantas cópias de cada banco manter.
+3. Clique em **Testar envio** e depois em **Salvar**.
+4. Clique em **Baixe agora** e guarde `tatu-backup.key` fora do servidor, por exemplo num gerenciador de senhas.
+
+:::caution
+Sem a chave ninguém abre uma cópia, nem você. Ela fica em `/srv/tatu/keys/_backup.age`. Se o servidor se perder e você não tiver outra cópia da chave, os backups se perdem junto.
+:::
+
+| Provedor | Endpoint |
+|---|---|
+| Cloudflare R2 | `https://<account-id>.r2.cloudflarestorage.com` |
+| Backblaze B2 | `https://s3.<region>.backblazeb2.com` |
+| AWS S3 | `https://s3.<region>.amazonaws.com` |
+
+As cópias se chamam `tatu-<id>/<app>/<hora UTC>.<ext>.age`, e `_panel/` guarda as do Tatu. O id vem da chave, então servidores com chaves diferentes podem dividir um bucket. Passado o número a manter, as mais antigas são apagadas. As cópias feitas por **Fazer backup agora** terminam em `-manual` e são contadas à parte, então nunca apagam uma cópia noturna. Um banco desligado na página fica de fora. **Fazer backup agora** roda todos os bancos de uma vez. Uma cópia com falha deixa a linha Backups da página Servidor vermelha e, com [alertas](/tatu/pt-br/alerts/) ligados, envia um alerta **Backups**. Uma cópia com menos da metade do tamanho da anterior também envia.
+
+Se o Tatu estiver fora do ar no horário, o backup começa quando ele voltar. Um banco que leva mais de 6 horas para copiar e enviar conta como falha. A cópia é montada em `/var/tmp` antes do envio, então o disco precisa de espaço para a maior delas.
+
+- Cada cópia de Postgres, MySQL e MariaDB guarda o banco do próprio app. Outros bancos no mesmo servidor e roles do Postgres ficam de fora. Usuários do MongoDB não são restaurados.
+- Um envio com falha pode deixar partes no bucket que continuam sendo cobradas. Crie uma regra de ciclo de vida que apague uploads multipart incompletos depois de um dia.
+
+### Testes de restauração
+
+Depois de cada backup noturno, o Tatu baixa uma das cópias novas e a carrega, então cada banco tem a sua vez. A cópia de um app entra num banco vazio da mesma imagem, num contêiner temporário sem rede e com limite de 512 MB. A página Backups mostra a data do último teste bem-sucedido de cada banco.
+
+Uma cópia que não carrega conta como backup com falha. O Tatu testa esse banco de novo a cada execução e não apaga nenhuma cópia antiga dele até que uma carregue. O teste é pulado quando o servidor tem menos de 1 GB de memória disponível, ou menos disco livre que o dobro do banco.
+
+## Restaure do bucket
+
+No servidor, como root:
+
+```sh
+tatu task backup:restore app:shop-db
+tatu task backup:restore app:shop-db at:2026-12-20T030000Z
+```
+
+O primeiro comando pega a cópia mais nova e `at:` escolhe uma pelo horário. Depois que você digita `yes`, a cópia substitui o que o banco do app guarda, inclusive tabelas criadas depois dela. O MongoDB é a exceção: coleções e bancos criados depois permanecem. Abrir um banco na página Backups mostra o comando dele.
+
+O Tatu abre a cópia inteira antes de tocar no banco, então uma chave errada ou uma cópia danificada não muda nada. O Postgres carrega a cópia ao lado do banco ativo e depois troca os dois, o que exige espaço em disco para ambos; se falhar, o ativo permanece. MySQL, MariaDB e MongoDB são substituídos no lugar. Se essa carga falhar, corrija a causa e rode o comando de novo.
+
+`app:_panel` grava a cópia do Tatu em `/srv/tatu/<hora>.sqlite` e não mexe no painel em execução. Para usá-la:
+
+```sh
+systemctl stop tatu
+rm -f /srv/tatu/tatu.sqlite-wal /srv/tatu/tatu.sqlite-shm
+mv /srv/tatu/<hora>.sqlite /srv/tatu/tatu.sqlite
+systemctl start tatu
+```
+
+## Restaure em um servidor novo
+
+1. Instale o Tatu. Antes de abrir a página Backups, coloque a chave guardada no lugar, como root:
+
+   ```sh
+   install -d -o tatu -g tatu -m 0700 /srv/tatu/keys
+   install -o tatu -g tatu -m 0600 tatu-backup.key /srv/tatu/keys/_backup.age
+   ```
+
+2. Informe o mesmo bucket em **Servidor → Backups** e salve.
+3. Para cada banco, crie um app do mesmo template com o mesmo nome. Depois rode o `backup:restore` dele. Se você tinha criado roles do Postgres ou usuários do MongoDB, crie-os de novo antes de restaurar.
+4. Para trazer de volta os usuários, apps, integrações e configurações antigos, restaure `app:_panel` por último e troque o arquivo como mostrado acima. Entre com o usuário e a senha do servidor antigo. As variáveis de cada app continuam as deste servidor.
+
+Dois servidores com a mesma chave gravam na mesma pasta e apagam as cópias antigas um do outro. Antes de restaurar, desligue os backups no servidor antigo se ele ainda estiver rodando. Num servidor de ensaio, use uma chave de acesso que só leia o bucket.
+
+## Abra uma cópia sem o Tatu
+
+Em qualquer computador com o [age](https://age-encryption.org) e a chave baixada:
+
+```sh
+age -d -i tatu-backup.key -o shop.dump 2026-12-20T030000Z.dump.age
+```
+
+| Cópia | Restaure com |
+|---|---|
+| `.dump` (Postgres) | `pg_restore --clean --if-exists --no-owner -d <db> shop.dump` |
+| `.sql.gz` (MySQL / MariaDB) | `gunzip -c shop.sql.gz | mysql <db>` ou `gunzip -c shop.sql.gz | mariadb <db>` |
+| `.archive` (MongoDB) | `mongorestore --archive=shop.archive --gzip --drop --nsExclude 'admin.system.*'` |
+| `.sqlite` (Tatu) | Substitua `/srv/tatu/tatu.sqlite` com o Tatu parado |
 
 ## Liste o que você precisa
 

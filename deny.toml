@@ -6,6 +6,9 @@ all-features = true
 ignore = [
   # Unmaintained, no fix upstream; both come in through loco-rs / sea-orm.
   { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; transitive via loco-rs and sea-orm" },
+  # Only the AVX-512 backend is affected, and it needs a nightly compiler; CI
+  # and releases build on stable. x25519-dalek (via age) has no newer release.
+  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek AVX-512 backend is not built on stable; transitive via age" },
 ]
 
 [licenses]

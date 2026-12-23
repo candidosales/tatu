@@ -1,4 +1,5 @@
 pub mod app_create;
+pub mod backup_restore;
 pub mod caddy_sync;
 pub mod deploy;
 pub mod user_create;

@@ -1,0 +1,25 @@
+@import url('../../frontend/node_modules/@fontsource-variable/geist/index.css');
+*{box-sizing:border-box}
+body{background:#f4efe6;color:#2b2620;font:14px/1.4 'Geist Variable',sans-serif;margin:0;padding:36px 40px;width:960px}
+a{color:#8a7f70;font-size:13px;text-decoration:none}
+h1{font:700 36px 'Geist Variable';letter-spacing:-1.2px;margin:10px 0 28px;display:flex;align-items:baseline;gap:14px}
+h1 small,.mute{color:#8a7f70;font-size:13px;font-weight:400;letter-spacing:0}
+h2{font-size:12px;font-weight:500;letter-spacing:1.2px;text-transform:uppercase;color:#8a7f70;margin:0 0 10px}
+.card{background:#fff;border:1px solid #e5dccd;border-radius:18px;overflow:hidden}
+.pad{padding:20px}
+.row{display:flex;align-items:center;gap:12px;padding:14px 20px}.card>.row+.row{border-top:1px solid #eee8df}
+.grid{display:grid;grid-template-columns:1fr 1.35fr;gap:24px;align-items:start}
+label{display:block;color:#8a7f70;font-size:12px;margin:14px 0 5px}label:first-child{margin-top:0}
+.in{border:1px solid #e5dccd;border-radius:10px;padding:9px 12px;font-size:13px;background:#fff}
+.mono{font-family:Menlo,monospace;font-size:12px}
+.ok,.bad,.run{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:11px;flex:none}
+.ok{background:#6b9a5b}.bad{background:#c25b45}.run{background:none;border:2px solid #c98a2b}
+.tog{width:34px;height:20px;border-radius:20px;background:#2b2620;position:relative;flex:none;margin-left:auto}
+.tog:after{content:'';position:absolute;right:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+.tog.no{background:#e5dccd}.tog.no:after{left:3px;right:auto}
+.btn,.pri{border-radius:30px;padding:8px 16px;font:500 13px 'Geist Variable';border:1px solid #e5dccd;background:#fff;color:#2b2620}
+.pri{background:#2b2620;color:#fff;border-color:#2b2620}
+.seg{display:inline-flex;background:#f4efe6;border-radius:10px;padding:3px;font-size:12px}.seg span{padding:5px 11px;border-radius:8px;color:#8a7f70}.seg .on{background:#fff;color:#2b2620;box-shadow:0 0 0 1px #e5dccd}
+.r{margin-left:auto}.gap{display:flex;gap:8px;align-items:center}
+.warn{background:#fbf3e4;border:1px solid #ecd9b5;border-radius:12px;padding:12px 14px;font-size:13px;color:#6d5730}
+.eng{width:22px;text-align:center;font-size:15px}

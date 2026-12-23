@@ -59,6 +59,17 @@ impl When {
         })
     }
 
+    /// The first run after `t`.
+    #[must_use]
+    pub fn after(&self, t: DateTime<Utc>) -> Option<DateTime<Utc>> {
+        let t = Timestamp::from_second(t.timestamp()).ok()?;
+        let next = self
+            .cron
+            .iter_after(t.to_zoned_datetime(self.tz.clone()))
+            .next()?;
+        DateTime::from_timestamp(next.timestamp().as_second(), 0)
+    }
+
     /// The next `n` runs after now, in RFC 3339 with the job's offset.
     #[must_use]
     pub fn next(&self, n: usize) -> Vec<String> {
