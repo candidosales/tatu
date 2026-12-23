@@ -262,6 +262,11 @@ function Targets({ b }: { b: View }) {
             </div>
             {open === x.key && (
               <div className="px-5 pb-4">
+                {failed && (
+                  <p className="mb-3 text-xs text-bad whitespace-pre-wrap break-words">
+                    {x.last!.body}
+                  </p>
+                )}
                 <span className="block mb-1 text-xs text-muted">
                   {[
                     t.backups.restore,
