@@ -226,14 +226,17 @@ function Targets({ b }: { b: View }) {
           ...(failed
             ? [`${t.backups.failed}: ${x.last!.body}`]
             : x.last
-              ? [size(x.last.bytes), when(x.last.at)]
+              ? [
+                  (x.last.shrunk_from ? `${size(x.last.shrunk_from)} → ` : '') + size(x.last.bytes),
+                  when(x.last.at),
+                ]
               : [t.backups.never]),
         ].join(' · ')
         return (
           <div key={x.key}>
             <div className="px-5 py-3.5 flex items-center gap-3">
               {x.on && x.last ? (
-                <Status level={x.last.ok ? 'ok' : 'bad'} />
+                <Status level={!x.last.ok ? 'bad' : x.last.shrunk_from ? 'warn' : 'ok'} />
               ) : (
                 <span className="size-6 shrink-0 rounded-full ring-1 ring-line" />
               )}
@@ -259,7 +262,12 @@ function Targets({ b }: { b: View }) {
             </div>
             {open === x.key && (
               <div className="px-5 pb-4">
-                <span className="block mb-1 text-xs text-muted">{t.backups.restore}</span>
+                <span className="block mb-1 text-xs text-muted">
+                  {[
+                    t.backups.restore,
+                    ...(x.tested ? [t.backups.restores(when(x.tested))] : []),
+                  ].join(' · ')}
+                </span>
                 <div className="flex items-center gap-2">
                   <code className="flex-1 min-w-0 rounded-lg bg-sand ring-1 ring-line px-3 py-2 text-xs break-all">
                     tatu task backup:restore app:{x.key}

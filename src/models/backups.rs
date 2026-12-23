@@ -6,13 +6,15 @@ use std::{
     io::{BufReader, Read, Seek, Write},
     os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
-    process::Stdio,
+    process::{Child, ChildStderr, Stdio},
     sync::atomic::{AtomicBool, Ordering},
+    thread::JoinHandle,
     time::{Duration, Instant},
 };
 
 use age::{secrecy::ExposeSecret, x25519};
 use bytes::Bytes;
+use flate2::{read::MultiGzDecoder, write::GzEncoder, Compression};
 use futures_util::StreamExt;
 use loco_rs::{
     prelude::*,
@@ -25,7 +27,10 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 pub use super::_entities::backups::{self, ActiveModel, Entity, Model};
 use super::{apps, backup_runs, cron_jobs::When};
-use crate::{data::settings::Settings, dtos::backups::BackupsPatch};
+use crate::{
+    data::{alerts, settings::Settings},
+    dtos::backups::BackupsPatch,
+};
 
 /// The target name of the panel's own database.
 pub const PANEL: &str = "_panel";
@@ -38,6 +43,10 @@ const PARTS: u64 = 9_000;
 const LIMIT: Duration = Duration::from_hours(6);
 /// `/tmp` is RAM on Debian 13; a dump may not fit there.
 const TMP: &str = "/var/tmp";
+/// In the name of a copy made by hand: `2026-12-20T030000Z-manual.dump.age`.
+const MANUAL: &str = "-manual";
+/// The throwaway container a restore test loads a copy into.
+const SCRATCH: &str = "tatu-restore-test";
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
 #[async_trait::async_trait]
@@ -73,30 +82,52 @@ macro_rules! sql_restore {
     };
 }
 
-/// `(extension, dump, restore)` for a template. Both commands run with
-/// `sh -c` in the app's `db` container, which holds the credentials in its env.
-fn engine(template: &str) -> Option<(&'static str, &'static str, &'static str)> {
+/// How a database is copied. The commands run with `sh -c` in the app's `db`
+/// container, which holds the credentials in its env.
+struct Engine {
+    /// `.gz` when tatu compresses the dump: these tools cannot, and a pipe to
+    /// `gzip` in the container would hide a dump that failed.
+    ext: &'static str,
+    dump: &'static str,
+    restore: &'static str,
+    /// Succeeds once a new container is past its setup and takes connections.
+    ready: &'static str,
+    /// Where the image keeps the data.
+    data: &'static str,
+}
+
+fn engine(template: &str) -> Option<Engine> {
     Some(match template {
-        "postgres" => (
-            "dump",
-            r#"pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB""#,
-            PG_RESTORE,
-        ),
-        "mysql" => (
-            "sql",
-            r#"MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --routines --events "$MYSQL_DATABASE""#,
-            sql_restore!("mysql", "MYSQL"),
-        ),
-        "mariadb" => (
-            "sql",
-            r#"MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump -uroot --single-transaction --routines --events "$MARIADB_DATABASE""#,
-            sql_restore!("mariadb", "MARIADB"),
-        ),
-        "mongodb" => (
-            "archive",
-            r#"mongodump --archive --gzip -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin"#,
-            r#"mongorestore --archive --gzip --drop --stopOnError -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin"#,
-        ),
+        "postgres" => Engine {
+            ext: "dump",
+            dump: r#"pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB""#,
+            restore: PG_RESTORE,
+            ready: "pg_isready -h 127.0.0.1",
+            data: "/var/lib/postgresql",
+        },
+        "mysql" => Engine {
+            ext: "sql.gz",
+            dump: r#"MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --routines --events "$MYSQL_DATABASE""#,
+            restore: sql_restore!("mysql", "MYSQL"),
+            ready: "mysqladmin ping -h 127.0.0.1",
+            data: "/var/lib/mysql",
+        },
+        "mariadb" => Engine {
+            ext: "sql.gz",
+            dump: r#"MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump -uroot --single-transaction --routines --events "$MARIADB_DATABASE""#,
+            restore: sql_restore!("mariadb", "MARIADB"),
+            ready: "mariadb-admin ping -h 127.0.0.1",
+            data: "/var/lib/mysql",
+        },
+        "mongodb" => Engine {
+            ext: "archive",
+            dump: r#"mongodump --archive --gzip -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin"#,
+            // The copy's users would replace the root password this app has.
+            restore: r#"mongorestore --archive --gzip --drop --stopOnError --nsExclude 'admin.system.*' -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin"#,
+            // The setup's own mongod listens on the same address.
+            ready: r#"[ "$(cat /proc/1/comm)" = mongod ] && mongosh --quiet --eval 1"#,
+            data: "/data/db",
+        },
         _ => return None,
     })
 }
@@ -186,33 +217,115 @@ fn folder(to: &x25519::Recipient, target: &str) -> String {
 }
 
 /// Encrypts `src` into an unnamed file, which goes away when it is closed.
-fn seal(mut src: impl Read, to: &x25519::Recipient) -> std::io::Result<File> {
+fn seal(mut src: impl Read, to: &x25519::Recipient, gzip: bool) -> std::io::Result<File> {
     let enc = age::Encryptor::with_recipients(std::iter::once(to as &dyn age::Recipient))
         .map_err(std::io::Error::other)?;
     let mut w = enc.wrap_output(tempfile::tempfile_in(TMP)?)?;
-    std::io::copy(&mut src, &mut w)?;
+    if gzip {
+        let mut z = GzEncoder::new(w, Compression::default());
+        std::io::copy(&mut src, &mut z)?;
+        w = z.finish()?;
+    } else {
+        std::io::copy(&mut src, &mut w)?;
+    }
     let mut f = w.finish()?;
     f.rewind()?;
     Ok(f)
 }
 
-fn unseal<'a>(mut file: &'a File, id: &x25519::Identity) -> std::io::Result<impl Read + 'a> {
-    file.rewind()?;
-    let d = age::Decryptor::new(BufReader::new(file)).map_err(std::io::Error::other)?;
-    d.decrypt(std::iter::once(id as &dyn age::Identity))
-        .map_err(std::io::Error::other)
+/// A downloaded copy, opened to the end once: a wrong key or a cut copy never
+/// gets this far.
+struct Copy {
+    file: File,
+    id: x25519::Identity,
+    gzip: bool,
+}
+
+impl Copy {
+    fn open(&self) -> std::io::Result<Box<dyn Read + '_>> {
+        (&self.file).rewind()?;
+        let r = age::Decryptor::new(BufReader::new(&self.file))
+            .map_err(std::io::Error::other)?
+            .decrypt(std::iter::once(&self.id as &dyn age::Identity))
+            .map_err(std::io::Error::other)?;
+        Ok(if self.gzip {
+            Box::new(MultiGzDecoder::new(r))
+        } else {
+            Box::new(r)
+        })
+    }
+
+    /// Feeds the copy to an engine's restore command in a container.
+    async fn load(
+        self,
+        container: String,
+        restore: &'static str,
+    ) -> std::result::Result<(), String> {
+        tokio::task::spawn_blocking(move || {
+            let mut child = std::process::Command::new("docker")
+                .args(["exec", "-i", &container, "sh", "-c", restore])
+                .stdin(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .map_err(text)?;
+            let mut stdin = child.stdin.take().ok_or("no stdin")?;
+            let log = drain(child.stderr.take().ok_or("no stderr")?);
+            let sent = std::io::copy(&mut self.open().map_err(text)?, &mut stdin);
+            drop(stdin);
+            // An engine that stops early also breaks the pipe; its own error says more.
+            ended(&mut child, log)?;
+            sent.map(drop).map_err(text)
+        })
+        .await
+        .map_err(text)?
+    }
+}
+
+/// Reads a command's stderr alongside its other pipe: `mongodump` logs every
+/// collection, and stops for good once this one is full.
+fn drain(mut stderr: ChildStderr) -> JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut all = Vec::new();
+        let _ = stderr.read_to_end(&mut all);
+        all
+    })
+}
+
+/// Waits for a command; when it failed, the end of its log, where the error is.
+fn ended(child: &mut Child, log: JoinHandle<Vec<u8>>) -> std::result::Result<(), String> {
+    let status = child.wait().map_err(text)?;
+    let log = log.join().unwrap_or_default();
+    if status.success() {
+        return Ok(());
+    }
+    let log: Vec<char> = String::from_utf8_lossy(&log).trim().chars().collect();
+    Err(if log.is_empty() {
+        format!("stopped: {status}")
+    } else {
+        log[log.len().saturating_sub(500)..].iter().collect()
+    })
+}
+
+/// `docker <args>`: its output, else its error.
+async fn docker(args: &[&str]) -> std::result::Result<String, String> {
+    let out = tokio::process::Command::new("docker")
+        .args(args)
+        .output()
+        .await
+        .map_err(text)?;
+    if out.status.success() {
+        Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    }
 }
 
 /// The running `db` container of the app.
 async fn container(slug: &str) -> std::result::Result<String, String> {
-    let out = tokio::process::Command::new("docker")
-        .args(["ps", "-q", "--filter"])
-        .arg(format!("label=com.docker.compose.project={slug}"))
-        .args(["--filter", "label=com.docker.compose.service=db"])
-        .output()
-        .await
-        .map_err(text)?;
-    String::from_utf8_lossy(&out.stdout)
+    let project = format!("label=com.docker.compose.project={slug}");
+    let db = "label=com.docker.compose.service=db";
+    docker(&["ps", "-q", "--filter", &project, "--filter", db])
+        .await?
         .split_whitespace()
         .next()
         .map(String::from)
@@ -454,11 +567,12 @@ impl Model {
                     ));
                 }
             }
+            let mut made = Vec::new();
             for (run, engine) in runs {
                 let start = Instant::now();
                 let out = match &ready {
                     Ok((s, to)) => {
-                        tokio::time::timeout(LIMIT, m.one(db, s.as_ref(), to, &run.target, &engine))
+                        tokio::time::timeout(LIMIT, m.one(db, s.as_ref(), to, &run, &engine))
                             .await
                             .unwrap_or_else(|_| {
                                 Err(format!("not done after {} h", LIMIT.as_secs() / 3600))
@@ -470,7 +584,39 @@ impl Model {
                     tracing::warn!(what = %run.target, error = %e, "backup failed");
                 }
                 let ms = i64::try_from(start.elapsed().as_millis()).unwrap_or(i64::MAX);
-                run.finish(db, ms, out).await?;
+                let run = run.finish(db, ms, out).await?;
+                if run.ok {
+                    let last = backup_runs::Model::last_test(db, &run.target).await?;
+                    made.push((last, run, engine));
+                }
+            }
+
+            // One copy a night is loaded for real, so each database gets its
+            // turn, never tested first. One that failed is tried again on every
+            // run until it loads.
+            let mut turn = trigger == "schedule";
+            made.sort_by_key(|(last, ..)| last.as_ref().map(|r| r.id));
+            for (last, run, engine) in made {
+                let again = last.is_some_and(|r| r.tested == Some(false));
+                if !again && !turn {
+                    continue;
+                }
+                let out = tokio::time::timeout(LIMIT, m.check(settings, &run, &engine))
+                    .await
+                    .unwrap_or_else(|_| Err("not done in time".into()));
+                let _ = docker(&["rm", "-fv", SCRATCH]).await;
+                match out {
+                    Ok(false) => {
+                        tracing::warn!(what = %run.target, "no room to test the backup");
+                        continue;
+                    }
+                    Ok(true) => run.test(db, None).await?,
+                    Err(e) => {
+                        tracing::warn!(what = %run.target, error = %e, "backup restore test failed");
+                        run.test(db, Some(e)).await?
+                    }
+                };
+                turn &= again;
             }
             Ok(())
         }
@@ -479,16 +625,19 @@ impl Model {
         out
     }
 
-    /// Dumps, seals and uploads one target, then deletes its copies past `keep`.
+    /// Dumps, seals and uploads one target, then deletes its copies past `keep`
+    /// unless its last restore test failed: the old ones may be all that works.
     async fn one(
         &self,
         db: &DatabaseConnection,
         store: &dyn StoreDriver,
         to: &x25519::Recipient,
-        target: &str,
+        run: &backup_runs::Model,
         template: &str,
     ) -> std::result::Result<(String, i64), String> {
+        let target = run.target.as_str();
         let stamp = chrono::Utc::now().format("%Y-%m-%dT%H%M%SZ");
+        let by = if run.trigger == "manual" { MANUAL } else { "" };
         let folder = folder(to, target);
         let to = to.clone();
         let (ext, sealed) = if target == PANEL {
@@ -498,13 +647,13 @@ impl Model {
             db.execute_unprepared(&format!("VACUUM INTO '{}'", raw.display()))
                 .await
                 .map_err(text)?;
-            let sealed = tokio::task::spawn_blocking(move || seal(File::open(raw)?, &to))
+            let sealed = tokio::task::spawn_blocking(move || seal(File::open(raw)?, &to, false))
                 .await
                 .map_err(text)?
                 .map_err(text)?;
             ("sqlite", sealed)
         } else {
-            let (ext, dump, _) = engine(template).ok_or("unknown engine")?;
+            let Engine { ext, dump, .. } = engine(template).ok_or("unknown engine")?;
             let id = container(target).await?;
             let sealed = tokio::task::spawn_blocking(move || {
                 // `timeout` runs in the container: ending `docker exec` would
@@ -517,36 +666,18 @@ impl Model {
                     .spawn()
                     .map_err(text)?;
                 let stdout = child.stdout.take().ok_or("no stdout")?;
-                let mut stderr = child.stderr.take().ok_or("no stderr")?;
-                // Read alongside stdout: mongodump logs every collection, and
-                // stops for good once this pipe is full.
-                let log = std::thread::spawn(move || {
-                    let mut all = Vec::new();
-                    let _ = stderr.read_to_end(&mut all);
-                    all
-                });
-                let sealed = seal(stdout, &to);
-                let status = child.wait().map_err(text)?;
-                let log = log.join().unwrap_or_default();
+                let log = drain(child.stderr.take().ok_or("no stderr")?);
+                let sealed = seal(stdout, &to, ext == "sql.gz");
+                let end = ended(&mut child, log);
                 let sealed = sealed.map_err(text)?;
-                if status.success() {
-                    return Ok(sealed);
-                }
-                // The error is the last thing a dump writes.
-                let log = String::from_utf8_lossy(&log);
-                let log: Vec<char> = log.trim().chars().collect();
-                Err(if log.is_empty() {
-                    format!("dump stopped: {status}")
-                } else {
-                    log[log.len().saturating_sub(500)..].iter().collect()
-                })
+                end.map(|()| sealed)
             })
             .await
             .map_err(text)??;
             (ext, sealed)
         };
 
-        let key = format!("{folder}{stamp}.{ext}.age");
+        let key = format!("{folder}{stamp}{by}.{ext}.age");
         let bytes = sealed.metadata().map_err(text)?.len();
         let part = PART.max(bytes / PARTS);
         let file = tokio::fs::File::from_std(sealed);
@@ -564,20 +695,33 @@ impl Model {
             .map_err(text)?;
 
         // The copy is made; an old one that stays does not undo that.
-        if let Err(e) = self.prune(store, &folder).await {
-            tracing::warn!(what = %target, error = %e, "old copies not deleted");
+        let last = backup_runs::Model::last_test(db, target)
+            .await
+            .map_err(text)?;
+        if last.is_none_or(|r| r.tested == Some(true)) {
+            if let Err(e) = self.prune(store, &folder).await {
+                tracing::warn!(what = %target, error = %e, "old copies not deleted");
+            }
         }
         Ok((key, i64::try_from(bytes).unwrap_or(i64::MAX)))
     }
 
+    /// Keeps the newest `keep` nightly copies and as many manual ones, so
+    /// clicks on "Back up now" never push a night out.
     async fn prune(
         &self,
         store: &dyn StoreDriver,
         folder: &str,
     ) -> std::result::Result<(), String> {
         let keep = usize::try_from(self.keep).unwrap_or(1);
-        for old in list(store, folder).await?.iter().rev().skip(keep) {
-            store.delete(Path::new(old)).await.map_err(text)?;
+        let (manual, nightly): (Vec<_>, Vec<_>) = list(store, folder)
+            .await?
+            .into_iter()
+            .partition(|k| k[folder.len()..].contains(MANUAL));
+        for copies in [nightly, manual] {
+            for old in copies.iter().rev().skip(keep) {
+                store.delete(Path::new(old)).await.map_err(text)?;
+            }
         }
         Ok(())
     }
@@ -595,6 +739,133 @@ impl Model {
         list(self.store()?.as_ref(), &folder(&to, target)).await
     }
 
+    async fn fetch(&self, settings: &Settings, key: &str) -> std::result::Result<Copy, String> {
+        let id = identity(settings).map_err(text)?;
+        let store = self.store()?;
+        let mut f = tokio::fs::File::from_std(tempfile::tempfile_in(TMP).map_err(text)?);
+        let mut stream = store.get_stream(Path::new(key)).await.map_err(text)?;
+        while let Some(chunk) = stream.next().await {
+            f.write_all(&chunk.map_err(text)?).await.map_err(text)?;
+        }
+        f.flush().await.map_err(text)?;
+        let copy = Copy {
+            file: f.into_std().await,
+            id,
+            gzip: key.ends_with(".gz.age"),
+        };
+        tokio::task::spawn_blocking(move || {
+            std::io::copy(&mut copy.open()?, &mut std::io::sink())?;
+            Ok::<_, std::io::Error>(copy)
+        })
+        .await
+        .map_err(text)?
+        .map_err(text)
+    }
+
+    /// Downloads a run's copy and loads it the way a new server would: into an
+    /// empty database of the same image, in a container with no network.
+    /// `false` when the server has no room for that.
+    async fn check(
+        &self,
+        settings: &Settings,
+        run: &backup_runs::Model,
+        template: &str,
+    ) -> std::result::Result<bool, String> {
+        if run.target == PANEL {
+            let copy = self.fetch(settings, &run.body).await?;
+            let dir = tempfile::tempdir_in(TMP).map_err(text)?;
+            let path = dir.path().join("panel.sqlite");
+            let dst = path.clone();
+            tokio::task::spawn_blocking(move || {
+                std::io::copy(&mut copy.open()?, &mut File::create(dst)?)
+            })
+            .await
+            .map_err(text)?
+            .map_err(text)?;
+            let db = sea_orm::Database::connect(format!("sqlite://{}", path.display()))
+                .await
+                .map_err(text)?;
+            let said = db
+                .query_one_raw(sea_orm::Statement::from_string(
+                    sea_orm::DbBackend::Sqlite,
+                    "PRAGMA integrity_check",
+                ))
+                .await
+                .map_err(text)?
+                .and_then(|r| r.try_get_by_index::<String>(0).ok())
+                .unwrap_or_default();
+            db.close().await.map_err(text)?;
+            return if said == "ok" { Ok(true) } else { Err(said) };
+        }
+
+        let Engine {
+            restore,
+            ready,
+            data,
+            ..
+        } = engine(template).ok_or("unknown engine")?;
+        let live = container(&run.target).await?;
+        // The live apps come first: twice the test's memory must be free, and
+        // disk for the database twice over. Off Linux there is no meminfo.
+        let memory = alerts::meminfo("MemAvailable:")
+            .await
+            .is_none_or(|kb| kb > 2.0 * 512.0 * 1024.0);
+        let disk = format!(
+            r#"[ "$(df -Pk {data} | awk 'END {{print $4}}')" -gt $((2 * $(du -sk {data} | cut -f1))) ]"#
+        );
+        if !memory || docker(&["exec", &live, "sh", "-c", &disk]).await.is_err() {
+            return Ok(false);
+        }
+
+        let copy = self.fetch(settings, &run.body).await?;
+        let _ = docker(&["rm", "-fv", SCRATCH]).await;
+        let info: serde_json::Value =
+            serde_json::from_str(&docker(&["inspect", "-f", "{{json .}}", &live]).await?)
+                .map_err(text)?;
+        let strings = |v: &serde_json::Value| -> Vec<String> {
+            serde_json::from_value(v.clone()).unwrap_or_default()
+        };
+        let mut start = tokio::process::Command::new("docker");
+        // The kernel stops this one first if memory runs out.
+        start
+            .args(["run", "-d", "--name", SCRATCH, "--network", "none"])
+            .args(["--memory", "512m", "--oom-score-adj", "1000"]);
+        // Values go through the environment: arguments show in `ps`.
+        for (k, v) in strings(&info["Config"]["Env"])
+            .iter()
+            .filter_map(|e| e.split_once('='))
+        {
+            if ["POSTGRES_", "MYSQL_", "MARIADB_", "MONGO_INITDB_"]
+                .iter()
+                .any(|p| k.starts_with(p))
+            {
+                start.args(["-e", k]).env(k, v);
+            }
+        }
+        let out = start
+            .arg(info["Image"].as_str().unwrap_or_default())
+            .args(strings(&info["Config"]["Cmd"]))
+            .output()
+            .await
+            .map_err(text)?;
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stderr).trim().into());
+        }
+        let wait = format!("until {ready}; do sleep 1; done");
+        docker(&["exec", SCRATCH, "timeout", "300", "sh", "-c", &wait])
+            .await
+            .map_err(|_| "the test database did not start")?;
+        if template == "postgres" {
+            // The copy grants to roles it does not hold.
+            let roles = r#"psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT format('CREATE ROLE %I;', rolname) FROM pg_roles WHERE rolname !~ '^pg_' AND rolname <> current_user""#;
+            let roles = docker(&["exec", &live, "sh", "-c", roles]).await?;
+            let create = r#"psql -qU "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$0""#;
+            docker(&["exec", SCRATCH, "sh", "-c", create, &roles]).await?;
+        }
+        copy.load(SCRATCH.into(), restore).await?;
+        Ok(true)
+    }
+
     /// Downloads and opens a copy. An app's goes back into its running `db`
     /// container; the panel's is written to the current directory. What was
     /// written.
@@ -608,25 +879,7 @@ impl Model {
         target: &str,
         key: &str,
     ) -> std::result::Result<String, String> {
-        let id = identity(settings).map_err(text)?;
-        let store = self.store()?;
-        let mut f = tokio::fs::File::from_std(tempfile::tempfile_in(TMP).map_err(text)?);
-        let mut stream = store.get_stream(Path::new(key)).await.map_err(text)?;
-        while let Some(chunk) = stream.next().await {
-            f.write_all(&chunk.map_err(text)?).await.map_err(text)?;
-        }
-        f.flush().await.map_err(text)?;
-        let sealed = f.into_std().await;
-        // Opened to the end first: a wrong key or a cut copy stops here,
-        // before the database is touched.
-        let (sealed, id) = tokio::task::spawn_blocking(move || {
-            std::io::copy(&mut unseal(&sealed, &id)?, &mut std::io::sink())?;
-            Ok::<_, std::io::Error>((sealed, id))
-        })
-        .await
-        .map_err(text)?
-        .map_err(text)?;
-
+        let copy = self.fetch(settings, key).await?;
         if target == PANEL {
             let name = key
                 .rsplit('/')
@@ -642,7 +895,7 @@ impl Model {
                     .truncate(true)
                     .mode(0o600)
                     .open(&dst)?;
-                std::io::copy(&mut unseal(&sealed, &id)?, &mut out)
+                std::io::copy(&mut copy.open()?, &mut out)
             })
             .await
             .map_err(text)?
@@ -654,25 +907,8 @@ impl Model {
             .map_err(text)?
             .template
             .unwrap_or_default();
-        let (_, _, restore) = engine(&template).ok_or("not a database app")?;
-        let cid = container(target).await?;
-        tokio::task::spawn_blocking(move || {
-            let mut child = std::process::Command::new("docker")
-                .args(["exec", "-i", &cid, "sh", "-c", restore])
-                .stdin(Stdio::piped())
-                .spawn()
-                .map_err(text)?;
-            let mut stdin = child.stdin.take().ok_or("no stdin")?;
-            let sent = std::io::copy(&mut unseal(&sealed, &id).map_err(text)?, &mut stdin);
-            drop(stdin);
-            // An engine that stops early also breaks the pipe; its own error is above.
-            if !child.wait().map_err(text)?.success() {
-                return Err(format!("{template} restore failed, see above"));
-            }
-            sent.map(drop).map_err(text)
-        })
-        .await
-        .map_err(text)??;
+        let engine = engine(&template).ok_or("not a database app")?;
+        copy.load(container(target).await?, engine.restore).await?;
         Ok(format!("{target} from {key}"))
     }
 }

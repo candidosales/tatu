@@ -408,6 +408,7 @@ const fr: Messages = {
     restore: 'Restaurer la dernière copie',
     panel: 'Panneau Tatu',
     off: 'désactivé',
+    restores: (at) => `restauration testée ${at}`,
     failing: (s) => `${s} en échec`,
   },
   cron: {

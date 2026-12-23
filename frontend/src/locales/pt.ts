@@ -409,6 +409,7 @@ const pt = {
     restore: 'Restaurar a cópia mais recente',
     panel: 'Painel Tatu',
     off: 'desligado',
+    restores: (at: string) => `restauração testada ${at}`,
     failing: (s: string) => `${s} falhou`,
   },
   cron: {

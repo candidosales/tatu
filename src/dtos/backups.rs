@@ -31,6 +31,8 @@ pub struct Target {
     pub engine: String,
     pub on: bool,
     pub last: Option<BackupRun>,
+    /// When a copy last loaded into an empty database, RFC 3339.
+    pub tested: Option<String>,
 }
 
 #[derive(Serialize, TS)]
@@ -40,6 +42,9 @@ pub struct BackupRun {
     /// Encrypted size.
     #[ts(type = "number")]
     pub bytes: i64,
+    /// The copy before it, when this one is under half that size.
+    #[ts(type = "number | null")]
+    pub shrunk_from: Option<i64>,
     /// RFC 3339.
     pub at: String,
     /// The object name when `ok`, else the error.

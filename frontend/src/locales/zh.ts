@@ -393,6 +393,7 @@ const zh: Messages = {
     restore: '恢复最新副本',
     panel: 'Tatu 面板',
     off: '关闭',
+    restores: (at) => `恢复已测试 ${at}`,
     failing: (s) => `${s} 失败`,
   },
   cron: {

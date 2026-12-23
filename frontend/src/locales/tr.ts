@@ -405,6 +405,7 @@ const tr: Messages = {
     restore: 'En son kopyayı geri yükle',
     panel: 'Tatu paneli',
     off: 'kapalı',
+    restores: (at) => `geri yükleme test edildi ${at}`,
     failing: (s) => `${s} başarısız`,
   },
   cron: {

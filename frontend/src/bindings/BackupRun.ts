@@ -6,6 +6,10 @@ export type BackupRun = { ok: boolean,
  */
 bytes: number, 
 /**
+ * The copy before it, when this one is under half that size.
+ */
+shrunk_from: number | null, 
+/**
  * RFC 3339.
  */
 at: string, 

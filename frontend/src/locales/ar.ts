@@ -405,6 +405,7 @@ const ar: Messages = {
     restore: 'استعادة أحدث نسخة',
     panel: 'لوحة Tatu',
     off: 'متوقف',
+    restores: (at) => `تم اختبار الاستعادة ${at}`,
     failing: (s) => `فشل ${s}`,
   },
   cron: {

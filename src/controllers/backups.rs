@@ -12,19 +12,26 @@ type Signed = CurrentUser<users::Model>;
 async fn view(db: &DatabaseConnection, m: model::Model) -> Result<Backups> {
     let mut targets = Vec::new();
     for (key, engine) in model::Model::targets(db).await? {
-        let last = backup_runs::Model::latest(db, &key)
-            .await?
-            .map(|r| BackupRun {
+        let last = match backup_runs::Model::latest(db, &key).await? {
+            Some(r) => Some(BackupRun {
+                shrunk_from: r.shrunk_from(db).await?,
                 ok: r.ok,
                 bytes: r.bytes,
                 at: r.created_at.to_rfc3339(),
                 body: r.body,
-            });
+            }),
+            None => None,
+        };
+        let tested = backup_runs::Model::last_test(db, &key)
+            .await?
+            .filter(|r| r.tested == Some(true))
+            .map(|r| r.created_at.to_rfc3339());
         targets.push(Target {
             on: m.on(&key),
             key,
             engine,
             last,
+            tested,
         });
     }
     let next = m

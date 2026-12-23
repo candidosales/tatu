@@ -12,4 +12,8 @@ key: string,
 /**
  * The template (`postgres`, `mysql`, `mariadb`, `mongodb`), or `sqlite` for the panel.
  */
-engine: string, on: boolean, last: BackupRun | null, };
+engine: string, on: boolean, last: BackupRun | null, 
+/**
+ * When a copy last loaded into an empty database, RFC 3339.
+ */
+tested: string | null, };

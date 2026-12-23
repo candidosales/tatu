@@ -22,12 +22,18 @@ Sem a chave ninguém abre uma cópia, nem você. Ela fica em `/srv/tatu/keys/_ba
 | Backblaze B2 | `https://s3.<region>.backblazeb2.com` |
 | AWS S3 | `https://s3.<region>.amazonaws.com` |
 
-As cópias se chamam `tatu-<id>/<app>/<hora UTC>.<ext>.age`, e `_panel/` guarda as do Tatu. O id vem da chave, então servidores com chaves diferentes podem dividir um bucket. Passado o número a manter, as mais antigas são apagadas. Um banco desligado na página fica de fora. **Fazer backup agora** roda todos os bancos de uma vez. Uma cópia com falha deixa a linha Backups da página Servidor vermelha e, com [alertas](/tatu/pt-br/alerts/) ligados, envia um alerta **Backups**.
+As cópias se chamam `tatu-<id>/<app>/<hora UTC>.<ext>.age`, e `_panel/` guarda as do Tatu. O id vem da chave, então servidores com chaves diferentes podem dividir um bucket. Passado o número a manter, as mais antigas são apagadas. As cópias feitas por **Fazer backup agora** terminam em `-manual` e são contadas à parte, então nunca apagam uma cópia noturna. Um banco desligado na página fica de fora. **Fazer backup agora** roda todos os bancos de uma vez. Uma cópia com falha deixa a linha Backups da página Servidor vermelha e, com [alertas](/tatu/pt-br/alerts/) ligados, envia um alerta **Backups**. Uma cópia com menos da metade do tamanho da anterior também envia.
 
 Se o Tatu estiver fora do ar no horário, o backup começa quando ele voltar. Um banco que leva mais de 6 horas para copiar e enviar conta como falha. A cópia é montada em `/var/tmp` antes do envio, então o disco precisa de espaço para a maior delas.
 
-- Cada cópia de Postgres, MySQL e MariaDB guarda o banco do próprio app. Outros bancos no mesmo servidor e roles do Postgres ficam de fora.
+- Cada cópia de Postgres, MySQL e MariaDB guarda o banco do próprio app. Outros bancos no mesmo servidor e roles do Postgres ficam de fora. Usuários do MongoDB não são restaurados.
 - Um envio com falha pode deixar partes no bucket que continuam sendo cobradas. Crie uma regra de ciclo de vida que apague uploads multipart incompletos depois de um dia.
+
+### Testes de restauração
+
+Depois de cada backup noturno, o Tatu baixa uma das cópias novas e a carrega, então cada banco tem a sua vez. A cópia de um app entra num banco vazio da mesma imagem, num contêiner temporário sem rede e com limite de 512 MB. A página Backups mostra a data do último teste bem-sucedido de cada banco.
+
+Uma cópia que não carrega conta como backup com falha. O Tatu testa esse banco de novo a cada execução e não apaga nenhuma cópia antiga dele até que uma carregue. O teste é pulado quando o servidor tem menos de 1 GB de memória disponível, ou menos disco livre que o dobro do banco.
 
 ## Restaure do bucket
 
@@ -61,7 +67,8 @@ systemctl start tatu
    ```
 
 2. Informe o mesmo bucket em **Servidor → Backups** e salve.
-3. Para cada banco, crie um app do mesmo template com o mesmo nome. Depois rode o `backup:restore` dele.
+3. Para cada banco, crie um app do mesmo template com o mesmo nome. Depois rode o `backup:restore` dele. Se você tinha criado roles do Postgres ou usuários do MongoDB, crie-os de novo antes de restaurar.
+4. Para trazer de volta os usuários, apps, integrações e configurações antigos, restaure `app:_panel` por último e troque o arquivo como mostrado acima. Entre com o usuário e a senha do servidor antigo. As variáveis de cada app continuam as deste servidor.
 
 Dois servidores com a mesma chave gravam na mesma pasta e apagam as cópias antigas um do outro. Antes de restaurar, desligue os backups no servidor antigo se ele ainda estiver rodando. Num servidor de ensaio, use uma chave de acesso que só leia o bucket.
 
@@ -76,8 +83,8 @@ age -d -i tatu-backup.key -o shop.dump 2026-12-20T030000Z.dump.age
 | Cópia | Restaure com |
 |---|---|
 | `.dump` (Postgres) | `pg_restore --clean --if-exists --no-owner -d <db> shop.dump` |
-| `.sql` (MySQL / MariaDB) | `mysql <db> < shop.sql` ou `mariadb <db> < shop.sql` |
-| `.archive` (MongoDB) | `mongorestore --archive=shop.archive --gzip --drop` |
+| `.sql.gz` (MySQL / MariaDB) | `gunzip -c shop.sql.gz | mysql <db>` ou `gunzip -c shop.sql.gz | mariadb <db>` |
+| `.archive` (MongoDB) | `mongorestore --archive=shop.archive --gzip --drop --nsExclude 'admin.system.*'` |
 | `.sqlite` (Tatu) | Substitua `/srv/tatu/tatu.sqlite` com o Tatu parado |
 
 ## Liste o que você precisa

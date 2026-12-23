@@ -5136,6 +5136,7 @@ dependencies = [
  "bytes",
  "chrono",
  "croner",
+ "flate2",
  "form_urlencoded",
  "futures-util",
  "include_dir",

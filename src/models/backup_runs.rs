@@ -12,19 +12,73 @@ const INTERRUPTED: &str = "interrupted: tatu stopped during the run";
 impl ActiveModelBehavior for ActiveModel {}
 
 impl Model {
-    /// The target's newest run that is not still going.
+    /// The target's newest run that is not still going. While the last copy
+    /// tested did not load, that run: newer copies prove nothing until one does.
     ///
     /// # Errors
     /// On database errors.
     pub async fn latest(db: &DatabaseConnection, target: &str) -> ModelResult<Option<Self>> {
-        Ok(Entity::find()
+        let newest = Entity::find()
             .filter(backup_runs::Column::Target.eq(target))
             .apply_if(super::backups::running().then_some(INTERRUPTED), |q, v| {
                 q.filter(backup_runs::Column::Body.ne(v))
             })
             .order_by_desc(backup_runs::Column::Id)
             .one(db)
+            .await?;
+        if newest.as_ref().is_some_and(|r| r.ok) {
+            let test = Self::last_test(db, target).await?;
+            if let Some(failed) = test.filter(|r| r.tested == Some(false)) {
+                return Ok(Some(failed));
+            }
+        }
+        Ok(newest)
+    }
+
+    /// The target's newest run whose copy was loaded to test it.
+    ///
+    /// # Errors
+    /// On database errors.
+    pub async fn last_test(db: &DatabaseConnection, target: &str) -> ModelResult<Option<Self>> {
+        Ok(Entity::find()
+            .filter(backup_runs::Column::Target.eq(target))
+            .filter(backup_runs::Column::Tested.is_not_null())
+            .order_by_desc(backup_runs::Column::Id)
+            .one(db)
             .await?)
+    }
+
+    /// The size of the good copy before this one, when this one is under half of it.
+    ///
+    /// # Errors
+    /// On database errors.
+    pub async fn shrunk_from(&self, db: &DatabaseConnection) -> ModelResult<Option<i64>> {
+        if !self.ok {
+            return Ok(None);
+        }
+        Ok(Entity::find()
+            .filter(backup_runs::Column::Target.eq(&self.target))
+            .filter(backup_runs::Column::Ok.eq(true))
+            .filter(backup_runs::Column::Id.lt(self.id))
+            .order_by_desc(backup_runs::Column::Id)
+            .one(db)
+            .await?
+            .map(|r| r.bytes)
+            .filter(|before| self.bytes < before / 2))
+    }
+
+    /// Saves how loading the copy went. A copy that does not load is a failed backup.
+    ///
+    /// # Errors
+    /// On database errors.
+    pub async fn test(self, db: &DatabaseConnection, error: Option<String>) -> ModelResult<Self> {
+        let mut run = self.into_active_model();
+        run.tested = ActiveValue::set(Some(error.is_none()));
+        if let Some(e) = error {
+            run.ok = ActiveValue::set(false);
+            run.body = ActiveValue::set(format!("restore test: {e}"));
+        }
+        Ok(run.update(db).await?)
     }
 
     /// Saves a run as started and drops the target's runs past the newest `KEEP`.

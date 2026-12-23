@@ -22,12 +22,18 @@ No one can open a copy without the key, including you. It lives at `/srv/tatu/ke
 | Backblaze B2 | `https://s3.<region>.backblazeb2.com` |
 | AWS S3 | `https://s3.<region>.amazonaws.com` |
 
-Copies are named `tatu-<id>/<app>/<UTC time>.<ext>.age`, and `_panel/` holds Tatu's own. The id comes from the key, so servers with different keys can share a bucket. Past the number to keep, the oldest are deleted. A database switched off on the page is skipped. **Back up now** runs every database at once. A failed copy turns the Backups row on the Server page red and, with [alerts](/tatu/alerts/) on, sends a **Backups** alert.
+Copies are named `tatu-<id>/<app>/<UTC time>.<ext>.age`, and `_panel/` holds Tatu's own. The id comes from the key, so servers with different keys can share a bucket. Past the number to keep, the oldest are deleted. Copies made by **Back up now** end in `-manual` and are counted apart, so they never push a nightly one out. A database switched off on the page is skipped. **Back up now** runs every database at once. A failed copy turns the Backups row on the Server page red and, with [alerts](/tatu/alerts/) on, sends a **Backups** alert. So does a copy under half the size of the one before it.
 
 If Tatu is down at the set time, the run starts once it is back. A database that takes over 6 hours to copy and upload counts as failed. A copy is built in `/var/tmp` before it is uploaded, so the disk needs room for the largest one.
 
-- Each Postgres, MySQL and MariaDB copy holds the app's own database. Other databases on the same server, and Postgres roles, are not included.
+- Each Postgres, MySQL and MariaDB copy holds the app's own database. Other databases on the same server, and Postgres roles, are not included. MongoDB users are not restored.
 - A failed upload can leave parts in the bucket that still cost money. Add a lifecycle rule that deletes incomplete multipart uploads after a day.
+
+### Restore tests
+
+After each nightly run, Tatu downloads one of the new copies and loads it, so every database gets its turn. An app's copy goes into an empty database of the same image, in a temporary container with no network and a 512 MB limit. The Backups page shows the date of each database's last good test.
+
+A copy that does not load counts as a failed backup. Tatu tests that database again on every run, and deletes none of its old copies until one loads. The test is skipped when the server has less than 1 GB of memory available, or less free disk than twice the database.
 
 ## Restore from the bucket
 
@@ -61,7 +67,8 @@ systemctl start tatu
    ```
 
 2. Enter the same bucket under **Server → Backups** and save.
-3. For each database, create an app from the same template with the same name. Then run its `backup:restore`.
+3. For each database, create an app from the same template with the same name. Then run its `backup:restore`. If you had created Postgres roles or MongoDB users of your own, create them again before you restore.
+4. To get back the old users, apps, integrations and settings, restore `app:_panel` last and swap the file in as shown above. Sign in with the old server's user and password. Each app's variables stay as this server has them.
 
 Two servers with the same key write to the same folder and delete each other's old copies. Before you restore, switch off backups on the old server if it still runs. On a rehearsal server, use a key that can only read the bucket.
 
@@ -76,8 +83,8 @@ age -d -i tatu-backup.key -o shop.dump 2026-12-20T030000Z.dump.age
 | Copy | Restore with |
 |---|---|
 | `.dump` (Postgres) | `pg_restore --clean --if-exists --no-owner -d <db> shop.dump` |
-| `.sql` (MySQL / MariaDB) | `mysql <db> < shop.sql` or `mariadb <db> < shop.sql` |
-| `.archive` (MongoDB) | `mongorestore --archive=shop.archive --gzip --drop` |
+| `.sql.gz` (MySQL / MariaDB) | `gunzip -c shop.sql.gz | mysql <db>` or `gunzip -c shop.sql.gz | mariadb <db>` |
+| `.archive` (MongoDB) | `mongorestore --archive=shop.archive --gzip --drop --nsExclude 'admin.system.*'` |
 | `.sqlite` (Tatu) | Replace `/srv/tatu/tatu.sqlite` while Tatu is stopped |
 
 ## Inventory what you need

@@ -9,7 +9,10 @@
 # Every engine goes there and back: rows deleted since return, tables added
 # since go. A cut copy leaves the live database alone. A missed night runs
 # late, a run tatu died in reads as interrupted, and a missing key fails the
-# run instead of being replaced.
+# run instead of being replaced. Manual copies never push out a nightly one,
+# a copy that lost over half its size fires the alert, and the restore test
+# loads each engine's copy into a throwaway container, fails on one that does
+# not load, and keeps the older copies until one does.
 # The browser shows the page and the Server row.
 # Needs git, docker, curl, jq, sqlite3, python3, agent-browser.
 # Writes e2e/artifacts/backups-<timestamp>/ with run.log, objects.txt,
@@ -60,6 +63,7 @@ my_() { sql_ "$MY" mysql MYSQL "$1"; }
 ma_() { sql_ "$MA" mariadb MARIADB "$1"; }
 mo_() { docker exec "$(db_ctr "$MO")" sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --eval "$0"' "$1"; }
 last() { api "$URL/api/backups" | jq -r --arg k "$1" ".targets[] | select(.key == \$k) | .last.$2"; }
+firing() { until_ok 15 sh -c "curl -s -b '$JAR' $URL/api/alerts | jq -e '.rules[] | select(.key == \"backup\") | .firing == $1'"; }
 start_server() {
   "$BIN" start >>"$WORK/server.log" 2>&1 &
   SERVER_PID=$!
@@ -122,7 +126,7 @@ run_now
 api "$URL/api/backups" | tee "$ART/backups.json" | jq -e '[.targets[].last.ok] == [true, true, true, true, true]' >/dev/null && pass "every copy ok, mongodump's long log included" || fail "run: $(cat "$ART/backups.json")"
 objects "" | tee "$ART/objects.txt"
 DIR="tatu-$(sed -n 's/^# public key: .*\(.\{8\}\)$/\1/p' "$WORK/keys/_backup.age")"
-grep -qE "^$DIR/$PG/.*\.dump\.age$" "$ART/objects.txt" && grep -qE "^$DIR/_panel/.*\.sqlite\.age$" "$ART/objects.txt" && pass "copies in the bucket" || fail "objects"
+grep -qE "^$DIR/$PG/.*Z-manual\.dump\.age$" "$ART/objects.txt" && grep -qE "^$DIR/$MY/.*\.sql\.gz\.age$" "$ART/objects.txt" && grep -qE "^$DIR/_panel/.*\.sqlite\.age$" "$ART/objects.txt" && pass "copies in the bucket" || fail "objects"
 
 echo "== new-server path: stock age CLI + pg_restore"
 curl -s -b "$JAR" -o "$WORK/tatu-backup.key" "$URL/api/backups/key"
@@ -192,8 +196,46 @@ stop_server -15
 sqlite3 "$WORK/tatu.sqlite" "update backup_runs set created_at = datetime(created_at, '-2 days'); update backups set updated_at = datetime('now', '-3 days')"
 start_server
 until_ok 90 sh -c "sqlite3 '$WORK/tatu.sqlite' \"select count(*) from backup_runs where trigger = 'schedule' and ok\" | grep -qx 5" && pass "runs once tatu is back" || fail "missed night skipped"
+until_ok 60 sh -c "curl -s -b '$JAR' $URL/api/backups | jq -e '.running == false'" || fail "missed night never ended"
+[[ $(sqlite3 "$WORK/tatu.sqlite" "select group_concat(target) from backup_runs where tested = 1") == _panel ]] && pass "one copy is restore-tested a night" || fail "tested: $(sqlite3 "$WORK/tatu.sqlite" "select target, tested, body from backup_runs where tested is not null")"
 sleep 62
 [[ $(sqlite3 "$WORK/tatu.sqlite" "select count(*) from backup_runs where trigger = 'schedule'") == 5 ]] && pass "and only once" || fail "ran again"
+
+echo "== manual copies and nights are kept apart"
+night=$(objects "$DIR/$PG/" | grep -v -- -manual.)
+run_now; run_now
+[[ $(objects "$DIR/$PG/" | grep -v -- -manual.) == "$night" && $(objects "$DIR/$PG/" | wc -l | tr -d ' ') == 2 ]] && pass "keep 1: two manual runs leave the nightly copy and one manual" || fail "copies: $(objects "$DIR/$PG/")"
+
+echo "== restore test"
+# As if each had failed its last test: the next run then tests them all.
+sqlite3 "$WORK/tatu.sqlite" "update backup_runs set tested = 0 where id in (select max(id) from backup_runs group by target)"
+# The copy's grants name a role that only the live server has.
+psql_ "create role reader; grant select on notes to reader" >/dev/null
+run_now
+T=$(sqlite3 "$WORK/tatu.sqlite" "select target, tested, ok, body from backup_runs where id in (select max(id) from backup_runs group by target)")
+[[ $(grep -c '|1|1|' <<<"$T") == 5 ]] && pass "every engine's copy and the panel's load" || fail "restore tests: $T"
+[[ -z $(docker ps -aq --filter name=tatu-restore-test) ]] && pass "no test container left" || fail "test container left"
+# pg_dump accepts this check; loading it fails, since notes is not in the path yet.
+psql_ "create function f() returns bool language sql as 'select count(*) >= 0 from notes'; alter table notes add constraint c check (f())" >/dev/null
+sqlite3 "$WORK/tatu.sqlite" "update backup_runs set tested = 0 where id = (select max(id) from backup_runs where target = '$PG')"
+run_now
+[[ $(last "$PG" ok) == false && $(last "$PG" body) == "restore test: "*notes* ]] && pass "a copy that does not load fails: $(last "$PG" body | tail -1)" || fail "bad copy: $(last "$PG" body)"
+firing "[\"$PG\"]" && pass "and fires the backup alert" || fail "alert for a bad copy"
+n=$(objects "$DIR/$PG/" | wc -l)
+run_now
+(( $(objects "$DIR/$PG/" | wc -l) == n + 1 )) && pass "older copies stay while none loads" || fail "copies: $(objects "$DIR/$PG/")"
+psql_ "alter table notes drop constraint c" >/dev/null
+run_now
+[[ $(last "$PG" ok) == true ]] && firing "[]" && pass "fixed: the next run tests it again and clears the alert" || fail "after the fix: $(last "$PG" body)"
+
+echo "== a copy that shrank"
+psql_ "create table big as select md5(random()::text) from generate_series(1, 20000)" >/dev/null
+run_now
+psql_ "drop table big" >/dev/null
+run_now
+[[ $(last "$PG" ok) == true ]] && (( $(last "$PG" shrunk_from) > 2 * $(last "$PG" bytes) )) && firing "[\"$PG\"]" && pass "alert fires: $(last "$PG" shrunk_from) → $(last "$PG" bytes) bytes" || fail "shrank: $(last "$PG" shrunk_from) → $(last "$PG" bytes)"
+run_now
+firing "[]" && pass "the next copy of the same size clears it" || fail "size alert stuck"
 
 echo "== missing key"
 mv "$WORK/keys/_backup.age" "$WORK/key.away"
@@ -207,9 +249,9 @@ echo "== failure alerts"
 docker stop "$(db_ctr)" >/dev/null
 run_now
 api "$URL/api/backups" | jq -e --arg pg "$PG" '.targets[] | select(.key == $pg) | .last.ok == false and (.last.body | test("not running"))' >/dev/null && pass "stopped db fails its backup" || fail "no failure recorded"
-until_ok 15 sh -c "curl -s -b '$JAR' $URL/api/alerts | jq -e --arg pg '$PG' '.rules[] | select(.key == \"backup\") | .firing == [\$pg]'" && pass "backup alert fires for $PG" || fail "alert not firing"
+firing "[\"$PG\"]" && pass "backup alert fires for $PG" || fail "alert not firing"
 [[ $(code -X PUT "$URL/api/backups" -d "{\"off\":[\"$PG\"]}") == 200 ]] || fail "toggle off"
-until_ok 15 sh -c "curl -s -b '$JAR' $URL/api/alerts | jq -e '.rules[] | select(.key == \"backup\") | .firing == []'" && pass "turning the target off clears the alert" || fail "alert stuck"
+firing "[]" && pass "turning the target off clears the alert" || fail "alert stuck"
 [[ $(code -X PUT "$URL/api/backups" -d '{"off":[]}') == 200 ]] || fail "toggle on"
 
 echo "== browser"
@@ -221,6 +263,7 @@ agent-browser wait --text "$PG" >/dev/null && pass "page lists $PG" || fail "pag
 agent-browser get text body | grep -q 'not running' && pass "page shows the failure" || fail "failure not shown"
 agent-browser find text "$PG" click >/dev/null
 agent-browser wait --text "backup:restore app:$PG" >/dev/null && pass "row opens the restore command" || fail "restore command"
+agent-browser get text body | grep -q 'restore tested' && pass "and when a restore was tested" || fail "restore test not shown"
 agent-browser wait 400 >/dev/null; agent-browser screenshot "$ART/backups.png" >/dev/null
 agent-browser open "$URL/server" >/dev/null
 agent-browser wait 'a[href="/server/backups"]' >/dev/null

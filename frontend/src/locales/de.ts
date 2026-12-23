@@ -410,6 +410,7 @@ const de: Messages = {
     restore: 'Neueste Kopie wiederherstellen',
     panel: 'Tatu-Panel',
     off: 'aus',
+    restores: (at) => `Wiederherstellung getestet ${at}`,
     failing: (s) => `${s} fehlgeschlagen`,
   },
   cron: {

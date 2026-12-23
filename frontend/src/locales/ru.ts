@@ -408,6 +408,7 @@ const ru: Messages = {
     restore: 'Восстановить последнюю копию',
     panel: 'Панель Tatu',
     off: 'выкл',
+    restores: (at) => `восстановление проверено ${at}`,
     failing: (s) => `${s}: ошибка`,
   },
   cron: {

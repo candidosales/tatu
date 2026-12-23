@@ -404,6 +404,7 @@ const ja: Messages = {
     restore: '最新のコピーを復元',
     panel: 'Tatu パネル',
     off: 'オフ',
+    restores: (at) => `復元テスト済み ${at}`,
     failing: (s) => `${s} が失敗`,
   },
   cron: {

@@ -405,6 +405,7 @@ const en: Messages = {
     restore: 'Restore the latest copy',
     panel: 'Tatu panel',
     off: 'off',
+    restores: (at) => `restore tested ${at}`,
     failing: (s) => `${s} failed`,
   },
   cron: {

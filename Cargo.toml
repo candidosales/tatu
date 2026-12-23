@@ -61,6 +61,7 @@ jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bun
 age = { version = "0.11", default-features = false }
 bytes = "1.12.2"
 tempfile = "3.27"
+flate2 = "1.1"
 
 [[bin]]
 name = "tatu-cli"
