@@ -12,7 +12,8 @@
 # run instead of being replaced. Manual copies never push out a nightly one,
 # a copy that lost over half its size fires the alert, and the restore test
 # loads each engine's copy into a throwaway container, fails on one that does
-# not load, and keeps the older copies until one does.
+# not load, and keeps the older copies until one does. Out of memory, it is
+# skipped. The panel's copy holds the apps' variables, not the backup key.
 # The browser shows the page and the Server row.
 # Needs git, docker, curl, jq, sqlite3, python3, agent-browser.
 # Writes e2e/artifacts/backups-<timestamp>/ with run.log, objects.txt,
@@ -126,7 +127,7 @@ run_now
 api "$URL/api/backups" | tee "$ART/backups.json" | jq -e '[.targets[].last.ok] == [true, true, true, true, true]' >/dev/null && pass "every copy ok, mongodump's long log included" || fail "run: $(cat "$ART/backups.json")"
 objects "" | tee "$ART/objects.txt"
 DIR="tatu-$(sed -n 's/^# public key: .*\(.\{8\}\)$/\1/p' "$WORK/keys/_backup.age")"
-grep -qE "^$DIR/$PG/.*Z-manual\.dump\.age$" "$ART/objects.txt" && grep -qE "^$DIR/$MY/.*\.sql\.gz\.age$" "$ART/objects.txt" && grep -qE "^$DIR/_panel/.*\.sqlite\.age$" "$ART/objects.txt" && pass "copies in the bucket" || fail "objects"
+grep -qE "^$DIR/$PG/.*Z-manual\.dump\.age$" "$ART/objects.txt" && grep -qE "^$DIR/$MY/.*\.sql\.gz\.age$" "$ART/objects.txt" && grep -qE "^$DIR/_panel/.*\.tar\.gz\.age$" "$ART/objects.txt" && pass "copies in the bucket" || fail "objects"
 
 echo "== new-server path: stock age CLI + pg_restore"
 curl -s -b "$JAR" -o "$WORK/tatu-backup.key" "$URL/api/backups/key"
@@ -157,11 +158,14 @@ done
 mo_ 'db.getSiblingDB("shop").dropDatabase()' >/dev/null
 restore "$MO" || { cat "$WORK/restore.log"; fail "restore $MO"; }
 [[ $(mo_ 'db.getSiblingDB("shop").getCollectionNames().length') == 700 ]] && pass "$MO: 700 collections back" || fail "$MO after restore"
-# The panel's copy is written to the working directory (/srv/tatu on a server).
+# The panel's files go into a folder in the working directory (/srv/tatu on a server).
 "$BIN" task backup:restore app:_panel >"$WORK/panel.log" 2>&1 || { tail -5 "$WORK/panel.log"; fail "panel restore"; }
-COPY=$(grep -o "$ROOT/[^ ]*\.sqlite" "$WORK/panel.log" | tail -1)
-[[ $(sqlite3 "$COPY" "select count(*) from users") == 1 ]] && pass "panel copy written with its user" || fail "panel copy"
-rm -f "$COPY"
+COPY=$(sed -n "s|^restored \($ROOT/20[^ ]*\)$|\1|p" "$WORK/panel.log")
+[[ -n $COPY && $(sqlite3 "$COPY/tatu.sqlite" "select count(*) from users") == 1 ]] && pass "panel copy written with its user" || fail "panel copy: $(cat "$WORK/panel.log")"
+diff -r "$WORK/env" "$COPY/env" && pass "and every app's variables" || fail "variables"
+[[ ! -e "$COPY/keys/_backup.age" ]] && pass "without the key that opens the copies" || fail "backup key in the copy"
+[[ $(stat -f %Lp "$COPY" 2>/dev/null || stat -c %a "$COPY") == 700 ]] && pass "in a 0700 folder" || fail "folder mode"
+rm -rf "$COPY"
 
 echo "== a cut copy"
 for a in "$PG psql_" "$MY my_"; do
@@ -228,6 +232,15 @@ psql_ "alter table notes drop constraint c" >/dev/null
 run_now
 [[ $(last "$PG" ok) == true ]] && firing "[]" && pass "fixed: the next run tests it again and clears the alert" || fail "after the fix: $(last "$PG" body)"
 
+echo "== a restore test that runs out of memory"
+# Loading the copy fills this view again, which takes 1.8 GB.
+psql_ "create materialized view hog as select length(repeat('x', 900000000)) + length(repeat('y', 900000000)) as n" >/dev/null
+sqlite3 "$WORK/tatu.sqlite" "update backup_runs set tested = 0 where id = (select max(id) from backup_runs where target = '$PG')"
+run_now
+[[ $(last "$PG" ok) == true && $(sqlite3 "$WORK/tatu.sqlite" "select tested is null from backup_runs where target = '$PG' order by id desc limit 1") == 1 ]] && grep -q "restore test skipped" "$WORK/server.log" && firing "[]" && pass "is skipped: the backup stays good and no alert fires" || fail "out of memory: $(last "$PG" body)"
+psql_ "drop materialized view hog" >/dev/null
+run_now
+
 echo "== a copy that shrank"
 psql_ "create table big as select md5(random()::text) from generate_series(1, 20000)" >/dev/null
 run_now
@@ -264,6 +277,7 @@ agent-browser get text body | grep -q 'not running' && pass "page shows the fail
 agent-browser find text "$PG" click >/dev/null
 agent-browser wait --text "backup:restore app:$PG" >/dev/null && pass "row opens the restore command" || fail "restore command"
 agent-browser get text body | grep -q 'restore tested' && pass "and when a restore was tested" || fail "restore test not shown"
+agent-browser get text p.whitespace-pre-wrap | grep -qxF "$(last "$PG" body)" && pass "and the whole error" || fail "whole error not shown"
 agent-browser wait 400 >/dev/null; agent-browser screenshot "$ART/backups.png" >/dev/null
 agent-browser open "$URL/server" >/dev/null
 agent-browser wait 'a[href="/server/backups"]' >/dev/null

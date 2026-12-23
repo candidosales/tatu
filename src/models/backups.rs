@@ -4,9 +4,9 @@ use std::{
     fmt::Display,
     fs::File,
     io::{BufReader, Read, Seek, Write},
-    os::unix::fs::OpenOptionsExt,
+    os::unix::fs::{symlink, DirBuilderExt, OpenOptionsExt},
     path::{Path, PathBuf},
-    process::{Child, ChildStderr, Stdio},
+    process::{Child, ChildStderr, Command, Stdio},
     sync::atomic::{AtomicBool, Ordering},
     thread::JoinHandle,
     time::{Duration, Instant},
@@ -32,7 +32,8 @@ use crate::{
     dtos::backups::BackupsPatch,
 };
 
-/// The target name of the panel's own database.
+/// The target name of the panel itself: its database, the apps' variables,
+/// the SSH keys and `tatu.env`.
 pub const PANEL: &str = "_panel";
 /// Smallest upload part; S3 wants at least 5 MiB for every part but the last.
 const PART: u64 = 8 * 1024 * 1024;
@@ -256,14 +257,22 @@ impl Copy {
     }
 
     /// Feeds the copy to an engine's restore command in a container.
-    async fn load(
-        self,
-        container: String,
-        restore: &'static str,
-    ) -> std::result::Result<(), String> {
+    async fn load(self, container: &str, restore: &str) -> std::result::Result<(), String> {
+        let mut cmd = Command::new("docker");
+        cmd.args(["exec", "-i", container, "sh", "-c", restore]);
+        self.pipe(cmd).await
+    }
+
+    /// Writes the panel's files into `dir`.
+    async fn unpack(self, dir: &Path) -> std::result::Result<(), String> {
+        let mut cmd = Command::new("tar");
+        cmd.args(["-xf", "-", "-C"]).arg(dir);
+        self.pipe(cmd).await
+    }
+
+    async fn pipe(self, mut cmd: Command) -> std::result::Result<(), String> {
         tokio::task::spawn_blocking(move || {
-            let mut child = std::process::Command::new("docker")
-                .args(["exec", "-i", &container, "sh", "-c", restore])
+            let mut child = cmd
                 .stdin(Stdio::piped())
                 .stderr(Stdio::piped())
                 .spawn()
@@ -318,6 +327,17 @@ async fn docker(args: &[&str]) -> std::result::Result<String, String> {
     } else {
         Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
     }
+}
+
+/// Whether the kernel killed anything in the test container for memory. Docker
+/// tells only when the main process died; the cgroup counts the others.
+async fn starved() -> bool {
+    let events = ["exec", SCRATCH, "cat", "/sys/fs/cgroup/memory.events"];
+    let state = ["inspect", "-f", "{{.State.OOMKilled}}", SCRATCH];
+    docker(&events).await.is_ok_and(|e| {
+        e.lines()
+            .any(|l| l.starts_with("oom_kill ") && l != "oom_kill 0")
+    }) || docker(&state).await.is_ok_and(|s| s == "true")
 }
 
 /// The running `db` container of the app.
@@ -572,7 +592,7 @@ impl Model {
                 let start = Instant::now();
                 let out = match &ready {
                     Ok((s, to)) => {
-                        tokio::time::timeout(LIMIT, m.one(db, s.as_ref(), to, &run, &engine))
+                        tokio::time::timeout(LIMIT, m.one(db, settings, s.as_ref(), to, &run, &engine))
                             .await
                             .unwrap_or_else(|_| {
                                 Err(format!("not done after {} h", LIMIT.as_secs() / 3600))
@@ -607,7 +627,7 @@ impl Model {
                 let _ = docker(&["rm", "-fv", SCRATCH]).await;
                 match out {
                     Ok(false) => {
-                        tracing::warn!(what = %run.target, "no room to test the backup");
+                        tracing::warn!(what = %run.target, "backup restore test skipped: not enough memory or disk");
                         continue;
                     }
                     Ok(true) => run.test(db, None).await?,
@@ -630,6 +650,7 @@ impl Model {
     async fn one(
         &self,
         db: &DatabaseConnection,
+        settings: &Settings,
         store: &dyn StoreDriver,
         to: &x25519::Recipient,
         run: &backup_runs::Model,
@@ -640,42 +661,58 @@ impl Model {
         let by = if run.trigger == "manual" { MANUAL } else { "" };
         let folder = folder(to, target);
         let to = to.clone();
-        let (ext, sealed) = if target == PANEL {
+        // Deleted when this returns.
+        let dir = tempfile::tempdir_in(TMP).map_err(text)?;
+        let (ext, mut cmd) = if target == PANEL {
             // A consistent copy while the panel keeps writing.
-            let dir = tempfile::tempdir_in(TMP).map_err(text)?;
-            let raw = dir.path().join("panel.sqlite");
+            let raw = dir.path().join("tatu.sqlite");
             db.execute_unprepared(&format!("VACUUM INTO '{}'", raw.display()))
                 .await
                 .map_err(text)?;
-            let sealed = tokio::task::spawn_blocking(move || seal(File::open(raw)?, &to, false))
-                .await
-                .map_err(text)?
-                .map_err(text)?;
-            ("sqlite", sealed)
+            // `tar -h` packs what these point at. The unit starts in tatu's
+            // home, and hands over the root-only `tatu.env` as a credential.
+            let given = std::env::var_os("CREDENTIALS_DIRECTORY").map(PathBuf::from);
+            for (name, path) in [
+                ("env", Some(settings.env_dir.clone())),
+                ("keys", Some(settings.keys_dir.clone())),
+                (".ssh", Some(".ssh".into())),
+                ("tatu.env", given.map(|d| d.join("tatu.env"))),
+            ] {
+                if let Some(path) = path.filter(|p| p.exists()) {
+                    let path = path.canonicalize().map_err(text)?;
+                    symlink(path, dir.path().join(name)).map_err(text)?;
+                }
+            }
+            let mut cmd = Command::new("tar");
+            // An opened copy must not open the others.
+            cmd.args(["-chf", "-", "--exclude", "_backup.age", "-C"])
+                .arg(dir.path())
+                .arg(".");
+            ("tar.gz", cmd)
         } else {
             let Engine { ext, dump, .. } = engine(template).ok_or("unknown engine")?;
-            let id = container(target).await?;
-            let sealed = tokio::task::spawn_blocking(move || {
-                // `timeout` runs in the container: ending `docker exec` would
-                // leave the dump there, holding its locks.
-                let mut child = std::process::Command::new("docker")
-                    .args(["exec", &id, "timeout", &LIMIT.as_secs().to_string()])
-                    .args(["sh", "-c", dump])
-                    .stdout(Stdio::piped())
-                    .stderr(Stdio::piped())
-                    .spawn()
-                    .map_err(text)?;
-                let stdout = child.stdout.take().ok_or("no stdout")?;
-                let log = drain(child.stderr.take().ok_or("no stderr")?);
-                let sealed = seal(stdout, &to, ext == "sql.gz");
-                let end = ended(&mut child, log);
-                let sealed = sealed.map_err(text)?;
-                end.map(|()| sealed)
-            })
-            .await
-            .map_err(text)??;
-            (ext, sealed)
+            // `timeout` runs in the container: ending `docker exec` would
+            // leave the dump there, holding its locks.
+            let mut cmd = Command::new("docker");
+            cmd.args(["exec", &container(target).await?, "timeout"])
+                .args([&LIMIT.as_secs().to_string(), "sh", "-c", dump]);
+            (ext, cmd)
         };
+        let sealed = tokio::task::spawn_blocking(move || {
+            let mut child = cmd
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .map_err(text)?;
+            let stdout = child.stdout.take().ok_or("no stdout")?;
+            let log = drain(child.stderr.take().ok_or("no stderr")?);
+            let sealed = seal(stdout, &to, matches!(ext, "sql.gz" | "tar.gz"));
+            let end = ended(&mut child, log);
+            let sealed = sealed.map_err(text)?;
+            end.map(|()| sealed)
+        })
+        .await
+        .map_err(text)??;
 
         let key = format!("{folder}{stamp}{by}.{ext}.age");
         let bytes = sealed.metadata().map_err(text)?.len();
@@ -764,7 +801,7 @@ impl Model {
 
     /// Downloads a run's copy and loads it the way a new server would: into an
     /// empty database of the same image, in a container with no network.
-    /// `false` when the server has no room for that.
+    /// `false` when the server has no room for that, or the test ran out of memory.
     async fn check(
         &self,
         settings: &Settings,
@@ -774,14 +811,8 @@ impl Model {
         if run.target == PANEL {
             let copy = self.fetch(settings, &run.body).await?;
             let dir = tempfile::tempdir_in(TMP).map_err(text)?;
-            let path = dir.path().join("panel.sqlite");
-            let dst = path.clone();
-            tokio::task::spawn_blocking(move || {
-                std::io::copy(&mut copy.open()?, &mut File::create(dst)?)
-            })
-            .await
-            .map_err(text)?
-            .map_err(text)?;
+            copy.unpack(dir.path()).await?;
+            let path = dir.path().join("tatu.sqlite");
             let db = sea_orm::Database::connect(format!("sqlite://{}", path.display()))
                 .await
                 .map_err(text)?;
@@ -851,24 +882,31 @@ impl Model {
         if !out.status.success() {
             return Err(String::from_utf8_lossy(&out.stderr).trim().into());
         }
-        let wait = format!("until {ready}; do sleep 1; done");
-        docker(&["exec", SCRATCH, "timeout", "300", "sh", "-c", &wait])
-            .await
-            .map_err(|_| "the test database did not start")?;
-        if template == "postgres" {
-            // The copy grants to roles it does not hold.
-            let roles = r#"psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT format('CREATE ROLE %I;', rolname) FROM pg_roles WHERE rolname !~ '^pg_' AND rolname <> current_user""#;
-            let roles = docker(&["exec", &live, "sh", "-c", roles]).await?;
-            let create = r#"psql -qU "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$0""#;
-            docker(&["exec", SCRATCH, "sh", "-c", create, &roles]).await?;
+        let loaded = async {
+            let wait = format!("until {ready}; do sleep 1; done");
+            docker(&["exec", SCRATCH, "timeout", "300", "sh", "-c", &wait])
+                .await
+                .map_err(|_| "the test database did not start")?;
+            if template == "postgres" {
+                // The copy grants to roles it does not hold.
+                let roles = r#"psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT format('CREATE ROLE %I;', rolname) FROM pg_roles WHERE rolname !~ '^pg_' AND rolname <> current_user""#;
+                let roles = docker(&["exec", &live, "sh", "-c", roles]).await?;
+                let create = r#"psql -qU "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$0""#;
+                docker(&["exec", SCRATCH, "sh", "-c", create, &roles]).await?;
+            }
+            copy.load(SCRATCH, restore).await
         }
-        copy.load(SCRATCH.into(), restore).await?;
-        Ok(true)
+        .await;
+        // Running out of the test's own memory says nothing about the copy.
+        if loaded.is_err() && starved().await {
+            return Ok(false);
+        }
+        loaded.map(|()| true)
     }
 
     /// Downloads and opens a copy. An app's goes back into its running `db`
-    /// container; the panel's is written to the current directory. What was
-    /// written.
+    /// container; the panel's files go into a new folder in the current
+    /// directory. What was written.
     ///
     /// # Errors
     /// The driver's, docker's or the engine's message.
@@ -881,25 +919,16 @@ impl Model {
     ) -> std::result::Result<String, String> {
         let copy = self.fetch(settings, key).await?;
         if target == PANEL {
-            let name = key
-                .rsplit('/')
-                .next()
-                .unwrap_or(key)
-                .trim_end_matches(".age");
-            let path = std::env::current_dir().map_err(text)?.join(name);
-            let dst = path.clone();
-            tokio::task::spawn_blocking(move || {
-                let mut out = std::fs::OpenOptions::new()
-                    .write(true)
-                    .create(true)
-                    .truncate(true)
-                    .mode(0o600)
-                    .open(&dst)?;
-                std::io::copy(&mut copy.open()?, &mut out)
-            })
-            .await
-            .map_err(text)?
-            .map_err(text)?;
+            let name = key.rsplit('/').next().unwrap_or(key);
+            let path = std::env::current_dir()
+                .map_err(text)?
+                .join(name.trim_end_matches(".tar.gz.age"));
+            std::fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(&path)
+                .map_err(text)?;
+            copy.unpack(&path).await?;
             return Ok(path.display().to_string());
         }
         let template = apps::Model::find_by_slug(db, target)
@@ -908,7 +937,7 @@ impl Model {
             .template
             .unwrap_or_default();
         let engine = engine(&template).ok_or("not a database app")?;
-        copy.load(container(target).await?, engine.restore).await?;
+        copy.load(&container(target).await?, engine.restore).await?;
         Ok(format!("{target} from {key}"))
     }
 }

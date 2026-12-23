@@ -10,6 +10,8 @@ Group=tatu
 SupplementaryGroups=docker
 WorkingDirectory=/srv/tatu
 EnvironmentFile=/srv/tatu/tatu.env
+# Root-only; the nightly backup packs this copy of it.
+LoadCredential=tatu.env:/srv/tatu/tatu.env
 Environment=LOCO_ENV=production
 ExecStart=/srv/tatu/bin/tatu-cli start
 Restart=on-failure
