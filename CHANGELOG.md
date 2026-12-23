@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-22
+
+### Changed
+
+- **Server → Backups** shows each database's logo and Tatu's own icon instead of emojis.
+
 ## [0.17.1] - 2026-12-22
 
 ### Changed

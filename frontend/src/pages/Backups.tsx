@@ -7,6 +7,7 @@ import type { BackupsPatch } from '../bindings/BackupsPatch'
 import type { Target } from '../bindings/Target'
 import { t } from '../i18n'
 import { Backblaze, Bucket, Cloudflare } from '../ui/brands'
+import { DbLogo } from '../ui/database'
 import { Button, Choice, Copy, Input, Skeleton } from '../ui/kit'
 import { Version } from '../ui/Version'
 import { Status, group, heading, small } from './Server'
@@ -14,12 +15,12 @@ import { Status, group, heading, small } from './Server'
 export const fetchBackups = (): Promise<View> => api('/api/backups').then((r) => r.json())
 
 const PANEL = '_panel'
-const ENGINES: Record<string, [string, string]> = {
-  postgres: ['🐘', 'Postgres'],
-  mysql: ['🐬', 'MySQL'],
-  mariadb: ['🦭', 'MariaDB'],
-  mongodb: ['🍃', 'MongoDB'],
-  sqlite: ['🐢', 'SQLite'],
+const ENGINES: Record<string, string> = {
+  postgres: 'Postgres',
+  mysql: 'MySQL',
+  mariadb: 'MariaDB',
+  mongodb: 'MongoDB',
+  sqlite: 'SQLite',
 }
 const PROVIDERS = [
   ['Cloudflare R2', 'https://<account>.r2.cloudflarestorage.com', Cloudflare],
@@ -214,10 +215,9 @@ function Targets({ b }: { b: View }) {
   return (
     <div className={group}>
       {b.targets.map((x) => {
-        const [icon, engine] = ENGINES[x.engine] ?? ['', x.engine]
         const failed = x.on && x.last && !x.last.ok
         const detail = [
-          engine,
+          ENGINES[x.engine] ?? x.engine,
           ...(failed
             ? [`${t.backups.failed}: ${x.last!.body}`]
             : x.last
@@ -240,7 +240,13 @@ function Targets({ b }: { b: View }) {
                 onClick={() => setOpen(open === x.key ? undefined : x.key)}
                 className="min-w-0 flex items-center gap-3 text-start cursor-pointer"
               >
-                <span aria-hidden>{icon}</span>
+                <span aria-hidden>
+                  {x.key === PANEL ? (
+                    <img src="/apple-touch-icon.png" alt="" className="size-6 rounded-md" />
+                  ) : (
+                    <DbLogo id={x.engine} />
+                  )}
+                </span>
                 <span className={`font-medium whitespace-nowrap ${x.on ? '' : 'text-muted'}`}>
                   {name(x.key)}
                 </span>
