@@ -8,7 +8,7 @@ impl Task for BackupRestore {
     fn task(&self) -> TaskInfo {
         TaskInfo {
             name: "backup:restore".to_string(),
-            detail: "Put a database back from the bucket: the newest copy, or the one named with at:. An app's copy replaces what its db container holds; tatu's own is written to the current directory.\nUsage:\ntatu task backup:restore app:orders-db\ntatu task backup:restore app:orders-db at:2026-12-20T030000Z\ntatu task backup:restore app:_panel".to_string(),
+            detail: "Put a database back from the bucket: the newest copy, or the one named with at:. An app's copy replaces what its db container holds; tatu's own files go into a new folder in the current directory.\nUsage:\ntatu task backup:restore app:orders-db\ntatu task backup:restore app:orders-db at:2026-12-20T030000Z\ntatu task backup:restore app:_panel".to_string(),
         }
     }
     async fn run(&self, ctx: &AppContext, vars: &task::Vars) -> Result<()> {
