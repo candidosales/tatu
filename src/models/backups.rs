@@ -678,8 +678,9 @@ impl Model {
                 (".ssh", Some(".ssh".into())),
                 ("tatu.env", given.map(|d| d.join("tatu.env"))),
             ] {
-                if let Some(path) = path.filter(|p| p.exists()) {
-                    let path = path.canonicalize().map_err(text)?;
+                // Handed over but not there: fail, or the copy lacks it unnoticed.
+                if let Some(path) = path.filter(|p| name == "tatu.env" || p.exists()) {
+                    let path = path.canonicalize().map_err(|e| format!("{name}: {e}"))?;
                     symlink(path, dir.path().join(name)).map_err(text)?;
                 }
             }

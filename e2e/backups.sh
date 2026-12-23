@@ -258,6 +258,17 @@ mv "$WORK/key.away" "$WORK/keys/_backup.age"
 run_now
 [[ $(last "$PG" ok) == true ]] && pass "works again with the key back" || fail "key back: $(last "$PG" body)"
 
+echo "== tatu.env not handed over"
+stop_server -15
+CREDENTIALS_DIRECTORY="$WORK/none" start_server
+run_now
+[[ $(last _panel ok) == false && $(last _panel body) == tatu.env:* && $(last "$PG" ok) == true ]] && pass "only the panel's copy fails: $(last _panel body)" || fail "without tatu.env: $(last _panel body)"
+until_ok 15 sh -c "curl -s -b '$JAR' $URL/api/alerts | jq -e '.rules[] | select(.key == \"backup\") | .firing | length == 1'" && pass "and fires the backup alert" || fail "alert not firing"
+stop_server -15
+start_server
+run_now
+[[ $(last _panel ok) == true ]] && pass "works again without the missing credential" || fail "panel: $(last _panel body)"
+
 echo "== failure alerts"
 docker stop "$(db_ctr)" >/dev/null
 run_now
