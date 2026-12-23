@@ -3,7 +3,7 @@ title: Backup e restauração
 description: Proteja o estado do painel, os bancos dos apps e os arquivos enviados e teste uma recuperação em outro host.
 ---
 
-O Tatu copia o próprio banco e todo app Postgres, MySQL, MariaDB e MongoDB para um bucket compatível com S3 toda noite. Cada cópia é criptografada no servidor antes do envio. Configurações, chaves, Redis, arquivos enviados e outros volumes ficam de fora. [Copie-os à mão](#liste-o-que-você-precisa).
+O Tatu copia o próprio estado e todo app Postgres, MySQL, MariaDB e MongoDB para um bucket compatível com S3 toda noite. Cada cópia é criptografada no servidor antes do envio. O estado do Tatu é o banco dele, o `tatu.env`, as variáveis de cada app e as chaves SSH. Redis, arquivos enviados e outros volumes ficam de fora. [Copie-os à mão](#liste-o-que-você-precisa).
 
 ## Agende backups
 
@@ -33,7 +33,7 @@ Se o Tatu estiver fora do ar no horário, o backup começa quando ele voltar. Um
 
 Depois de cada backup noturno, o Tatu baixa uma das cópias novas e a carrega, então cada banco tem a sua vez. A cópia de um app entra num banco vazio da mesma imagem, num contêiner temporário sem rede e com limite de 512 MB. A página Backups mostra a data do último teste bem-sucedido de cada banco.
 
-Uma cópia que não carrega conta como backup com falha. O Tatu testa esse banco de novo a cada execução e não apaga nenhuma cópia antiga dele até que uma carregue. O teste é pulado quando o servidor tem menos de 1 GB de memória disponível, ou menos disco livre que o dobro do banco.
+Uma cópia que não carrega conta como backup com falha. O Tatu testa esse banco de novo a cada execução e não apaga nenhuma cópia antiga dele até que uma carregue. O teste é pulado quando o servidor tem menos de 1 GB de memória disponível, ou menos disco livre que o dobro do banco, ou quando o teste esgota os seus 512 MB. Um teste pulado não é uma falha e não envia alerta.
 
 ## Restaure do bucket
 
@@ -48,14 +48,17 @@ O primeiro comando pega a cópia mais nova e `at:` escolhe uma pelo horário. De
 
 O Tatu abre a cópia inteira antes de tocar no banco, então uma chave errada ou uma cópia danificada não muda nada. O Postgres carrega a cópia ao lado do banco ativo e depois troca os dois, o que exige espaço em disco para ambos; se falhar, o ativo permanece. MySQL, MariaDB e MongoDB são substituídos no lugar. Se essa carga falhar, corrija a causa e rode o comando de novo.
 
-`app:_panel` grava a cópia do Tatu em `/srv/tatu/<hora>.sqlite` e não mexe no painel em execução. Para usá-la:
+`app:_panel` grava os arquivos do Tatu na pasta `/srv/tatu/<hora>/` e não mexe no painel em execução. Para usá-los:
 
 ```sh
+cd /srv/tatu
 systemctl stop tatu
-rm -f /srv/tatu/tatu.sqlite-wal /srv/tatu/tatu.sqlite-shm
-mv /srv/tatu/<hora>.sqlite /srv/tatu/tatu.sqlite
+rm -f tatu.sqlite-wal tatu.sqlite-shm
+cp -a <hora>/tatu.sqlite <hora>/env <hora>/keys <hora>/.ssh .
 systemctl start tatu
 ```
+
+A pasta também traz o `tatu.env` antigo, com as configurações de e-mail e alertas. Copie as linhas de que precisar para `/srv/tatu/tatu.env` antes de iniciar. A pasta contém segredos, então apague-a quando terminar.
 
 ## Restaure em um servidor novo
 
@@ -67,8 +70,9 @@ systemctl start tatu
    ```
 
 2. Informe o mesmo bucket em **Servidor → Backups** e salve.
-3. Para cada banco, crie um app do mesmo template com o mesmo nome. Depois rode o `backup:restore` dele. Se você tinha criado roles do Postgres ou usuários do MongoDB, crie-os de novo antes de restaurar.
-4. Para trazer de volta os usuários, apps, integrações e configurações antigos, restaure `app:_panel` por último e troque o arquivo como mostrado acima. Entre com o usuário e a senha do servidor antigo. As variáveis de cada app continuam as deste servidor.
+3. Restaure `app:_panel` e copie os arquivos dele como mostrado acima. Isso traz de volta os usuários, apps, variáveis, integrações e configurações antigos. Entre com o usuário e a senha do servidor antigo.
+4. Faça o deploy de cada app de banco, por exemplo com `tatu task deploy slug:shop-db`. Ele começa vazio, com a senha antiga. Se você tinha criado roles do Postgres ou usuários do MongoDB, crie-os de novo. Depois rode o `backup:restore` dele.
+5. Faça o deploy dos outros apps.
 
 Dois servidores com a mesma chave gravam na mesma pasta e apagam as cópias antigas um do outro. Antes de restaurar, desligue os backups no servidor antigo se ele ainda estiver rodando. Num servidor de ensaio, use uma chave de acesso que só leia o bucket.
 
@@ -85,7 +89,7 @@ age -d -i tatu-backup.key -o shop.dump 2026-12-20T030000Z.dump.age
 | `.dump` (Postgres) | `pg_restore --clean --if-exists --no-owner -d <db> shop.dump` |
 | `.sql.gz` (MySQL / MariaDB) | `gunzip -c shop.sql.gz | mysql <db>` ou `gunzip -c shop.sql.gz | mariadb <db>` |
 | `.archive` (MongoDB) | `mongorestore --archive=shop.archive --gzip --drop --nsExclude 'admin.system.*'` |
-| `.sqlite` (Tatu) | Substitua `/srv/tatu/tatu.sqlite` com o Tatu parado |
+| `.tar.gz` (Tatu) | `tar -xzf`, e copie os arquivos para `/srv/tatu` com o Tatu parado |
 
 ## Liste o que você precisa
 
