@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-22
+
 ### Added
 
 - Scheduled backups under **Server → Backups**. Each night Tatu copies its own state (its database, `tatu.env`, every app's variables and the SSH keys) and every Postgres, MySQL, MariaDB and MongoDB app to an S3-compatible bucket (Cloudflare R2, Backblaze B2, AWS S3), encrypted with an [age](https://age-encryption.org) key kept on the server and offered for download. The page sets the time and how many copies to keep, tests the bucket, switches databases on or off and runs a backup on demand. A failed copy turns the Server row red and sends a **Backups** alert. `tatu task backup:restore app:<slug> [at:<time>]` puts a copy back. A run missed while Tatu was down starts once it is back, and a run Tatu stopped in shows as failed. A restore opens the whole copy before it touches the database. After each nightly run Tatu loads one of the new copies into a throwaway container, and a copy that does not load counts as failed. A test that runs out of memory is skipped. Opening a failed row shows the whole error. A copy under half the size of the one before it also sends the alert. Copies made by hand are counted apart from the nightly ones.
