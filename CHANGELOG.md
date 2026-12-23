@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Changed
+
+- The bucket choice under **Server → Backups** shows each provider's icon, in the same cards as the email provider under **Alerts**.
+
 ## [0.17.0] - 2026-12-22
 
 ### Added

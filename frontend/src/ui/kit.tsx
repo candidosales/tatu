@@ -48,6 +48,31 @@ export const Skeleton = ({ rows = 3 }: { rows?: number }) => (
   </div>
 )
 
+/** One option of a `radiogroup`: a provider's mark and name. */
+export const Choice = ({
+  label,
+  on,
+  onClick,
+  children,
+}: {
+  label?: string
+  on: boolean
+  onClick: () => void
+  children: ReactNode
+}) => (
+  <button
+    type="button"
+    role="radio"
+    aria-checked={on}
+    aria-label={label}
+    title={label}
+    onClick={onClick}
+    className={`flex items-center gap-2 rounded-xl p-3 text-start font-medium cursor-pointer ${on ? 'ring-2 ring-ink' : 'ring-1 ring-line text-muted'}`}
+  >
+    {children}
+  </button>
+)
+
 export const Input = ({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) => (
   <input
     {...props}

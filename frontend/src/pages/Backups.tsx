@@ -6,7 +6,8 @@ import type { Backups as View } from '../bindings/Backups'
 import type { BackupsPatch } from '../bindings/BackupsPatch'
 import type { Target } from '../bindings/Target'
 import { t } from '../i18n'
-import { Button, Copy, Input, Skeleton } from '../ui/kit'
+import { Backblaze, Bucket, Cloudflare } from '../ui/brands'
+import { Button, Choice, Copy, Input, Skeleton } from '../ui/kit'
 import { Version } from '../ui/Version'
 import { Status, group, heading, small } from './Server'
 
@@ -21,9 +22,9 @@ const ENGINES: Record<string, [string, string]> = {
   sqlite: ['🐢', 'SQLite'],
 }
 const PROVIDERS = [
-  ['Cloudflare R2', 'https://<account>.r2.cloudflarestorage.com'],
-  ['Backblaze B2', 'https://s3.<region>.backblazeb2.com'],
-  ['S3', 'https://s3.<region>.amazonaws.com'],
+  ['Cloudflare R2', 'https://<account>.r2.cloudflarestorage.com', Cloudflare],
+  ['Backblaze B2', 'https://s3.<region>.backblazeb2.com', Backblaze],
+  ['S3', 'https://s3.<region>.amazonaws.com', Bucket],
 ] as const
 
 const size = (b: number) => `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0)} MB`
@@ -109,18 +110,12 @@ function Store({ b }: { b: View }) {
         save.mutate()
       }}
     >
-      <div className="inline-flex rounded-xl bg-sand p-1 text-sm" role="radiogroup">
-        {PROVIDERS.map(([label], i) => (
-          <button
-            key={label}
-            type="button"
-            role="radio"
-            aria-checked={provider === i}
-            onClick={() => setProvider(i)}
-            className={`rounded-lg px-3 py-1.5 cursor-pointer ${provider === i ? 'bg-white ring-1 ring-line' : 'text-muted'}`}
-          >
-            {label}
-          </button>
+      <div className="grid grid-cols-3 gap-2" role="radiogroup">
+        {PROVIDERS.map(([label, , Mark], i) => (
+          <Choice key={label} label={label} on={provider === i} onClick={() => setProvider(i)}>
+            <Mark />
+            {label.split(' ').at(-1)}
+          </Choice>
         ))}
       </div>
       <Field label={t.backups.endpoint}>

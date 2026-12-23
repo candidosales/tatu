@@ -7,7 +7,7 @@ import type { AlertsPatch } from '../bindings/AlertsPatch'
 import type { Rule } from '../bindings/Rule'
 import { t } from '../i18n'
 import { Cloudflare, Mail, Resend, Slack, Webhook } from '../ui/brands'
-import { Button, Copy, Input, Skeleton } from '../ui/kit'
+import { Button, Choice, Copy, Input, Skeleton } from '../ui/kit'
 import { Status, group, heading, small } from './Server'
 import { Version } from '../ui/Version'
 
@@ -161,17 +161,10 @@ function Channel({ a }: { a: View }) {
           <>
             <div className="grid grid-cols-2 gap-2" role="radiogroup">
               {(['resend', 'cloudflare'] as const).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  role="radio"
-                  aria-checked={f.provider === p}
-                  onClick={() => setF({ ...f, provider: p })}
-                  className={`flex items-center gap-2 rounded-xl p-3 text-start font-medium cursor-pointer ${f.provider === p ? 'ring-2 ring-ink' : 'ring-1 ring-line text-muted'}`}
-                >
+                <Choice key={p} on={f.provider === p} onClick={() => setF({ ...f, provider: p })}>
                   {p === 'resend' ? <Resend /> : <Cloudflare />}
                   {p === 'resend' ? 'Resend' : 'Cloudflare'}
-                </button>
+                </Choice>
               ))}
             </div>
             <Field label={t.alerts.to}>
