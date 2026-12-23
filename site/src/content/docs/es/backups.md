@@ -22,7 +22,12 @@ Sin la clave nadie abre una copia, ni tú. Vive en `/srv/tatu/keys/_backup.age`.
 | Backblaze B2 | `https://s3.<region>.backblazeb2.com` |
 | AWS S3 | `https://s3.<region>.amazonaws.com` |
 
-Las copias se llaman `<app>/<hora UTC>.<ext>.age`, y `_panel/` guarda las de Tatu. Pasado el número a guardar, se borran las más antiguas. Una base desactivada en la página se omite. **Respaldar ahora** ejecuta todas las bases a la vez. Una copia fallida pone en rojo la fila Backups de la página Servidor y, con las [alertas](/tatu/es/alerts/) activas, envía una alerta **Backups**.
+Las copias se llaman `tatu-<id>/<app>/<hora UTC>.<ext>.age`, y `_panel/` guarda las de Tatu. El id sale de la clave, así que servidores con claves distintas pueden compartir un bucket. Pasado el número a guardar, se borran las más antiguas. Una base desactivada en la página se omite. **Respaldar ahora** ejecuta todas las bases a la vez. Una copia fallida pone en rojo la fila Backups de la página Servidor y, con las [alertas](/tatu/es/alerts/) activas, envía una alerta **Backups**.
+
+Si Tatu está caído a la hora fijada, el backup empieza cuando vuelve. Una base que tarda más de 6 horas en copiarse y subirse cuenta como fallo. La copia se arma en `/var/tmp` antes de subirla, así que el disco necesita espacio para la más grande.
+
+- Cada copia de Postgres, MySQL y MariaDB guarda la base de la propia app. Otras bases del mismo servidor y los roles de Postgres quedan fuera.
+- Una subida fallida puede dejar partes en el bucket que se siguen cobrando. Crea una regla de ciclo de vida que borre las subidas multipart incompletas después de un día.
 
 ## Restaura desde el bucket
 
@@ -33,9 +38,32 @@ tatu task backup:restore app:shop-db
 tatu task backup:restore app:shop-db at:2026-12-20T030000Z
 ```
 
-El primer comando toma la copia más reciente y `at:` elige una por su hora. Cuando escribes `yes`, la copia reemplaza lo que guarda la base de la app. Abrir una base en la página Backups muestra su comando.
+El primer comando toma la copia más reciente y `at:` elige una por su hora. Cuando escribes `yes`, la copia reemplaza lo que guarda la base de la app, incluidas las tablas creadas después. MongoDB es la excepción: las colecciones y bases creadas después permanecen. Abrir una base en la página Backups muestra su comando.
 
-`app:_panel` escribe la copia de Tatu en `/srv/tatu/<hora>.sqlite` y no toca el panel en ejecución. Para usarla, detén Tatu, muévela sobre `tatu.sqlite` e inicia Tatu de nuevo.
+Tatu abre la copia entera antes de tocar la base, así que una clave equivocada o una copia dañada no cambia nada. Postgres carga la copia junto a la base activa y luego las intercambia, lo que exige espacio en disco para ambas; si falla, la activa permanece. MySQL, MariaDB y MongoDB se reemplazan en el sitio. Si esa carga falla, corrige la causa y ejecuta el comando otra vez.
+
+`app:_panel` escribe la copia de Tatu en `/srv/tatu/<hora>.sqlite` y no toca el panel en ejecución. Para usarla:
+
+```sh
+systemctl stop tatu
+rm -f /srv/tatu/tatu.sqlite-wal /srv/tatu/tatu.sqlite-shm
+mv /srv/tatu/<hora>.sqlite /srv/tatu/tatu.sqlite
+systemctl start tatu
+```
+
+## Restaura en un servidor nuevo
+
+1. Instala Tatu. Antes de abrir la página Backups, coloca la clave guardada en su sitio, como root:
+
+   ```sh
+   install -d -o tatu -g tatu -m 0700 /srv/tatu/keys
+   install -o tatu -g tatu -m 0600 tatu-backup.key /srv/tatu/keys/_backup.age
+   ```
+
+2. Introduce el mismo bucket en **Servidor → Backups** y guarda.
+3. Para cada base, crea una app de la misma plantilla con el mismo nombre. Después ejecuta su `backup:restore`.
+
+Dos servidores con la misma clave escriben en la misma carpeta y se borran las copias antiguas entre sí. Antes de restaurar, desactiva los backups en el servidor antiguo si sigue en marcha. En un servidor de ensayo, usa una clave de acceso que solo lea el bucket.
 
 ## Abre una copia sin Tatu
 

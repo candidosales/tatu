@@ -14,9 +14,9 @@ impl Task for BackupRestore {
     async fn run(&self, ctx: &AppContext, vars: &task::Vars) -> Result<()> {
         let target = vars.cli_arg("app")?;
         let m = backups::Model::current(&ctx.db).await?;
-        let store = m.store().map_err(|e| Error::string(&e))?;
+        let settings = Settings::from_ctx(ctx)?;
         let copies = m
-            .copies(store.as_ref(), target)
+            .copies(&settings, target)
             .await
             .map_err(|e| Error::string(&e))?;
         let key = match vars.cli_arg("at") {
@@ -35,7 +35,7 @@ impl Task for BackupRestore {
             }
         }
         let done = m
-            .restore(&ctx.db, &Settings::from_ctx(ctx)?, target, key)
+            .restore(&ctx.db, &settings, target, key)
             .await
             .map_err(|e| Error::string(&e))?;
         println!("restored {done}");

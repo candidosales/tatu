@@ -6,6 +6,10 @@
 # copy with the stock `age` CLI and `pg_restore` reads it (the new-server
 # path); `backup:restore` brings a deleted row back; `keep` deletes old
 # copies; a stopped database fails its backup and fires the "backup" alert.
+# Every engine goes there and back: rows deleted since return, tables added
+# since go. A cut copy leaves the live database alone. A missed night runs
+# late, a run tatu died in reads as interrupted, and a missing key fails the
+# run instead of being replaced.
 # The browser shows the page and the Server row.
 # Needs git, docker, curl, jq, sqlite3, python3, agent-browser.
 # Writes e2e/artifacts/backups-<timestamp>/ with run.log, objects.txt,
@@ -19,6 +23,8 @@ S3=18333
 S3_CTR=tatu-e2e-s3
 BUCKET=tatu-e2e
 PG=e2e-bk-pg
+# Listed by name: these run after $PG.
+MY=e2e-bk-t-mysql MA=e2e-bk-t-mariadb MO=e2e-bk-t-mongodb
 ART="$ROOT/e2e/artifacts/backups-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$ART"
 exec > >(tee "$ART/run.log") 2>&1
@@ -36,7 +42,7 @@ cleanup() {
   [[ -n ${SERVER_PID:-} ]] && kill "$SERVER_PID" 2>/dev/null
   agent-browser close >/dev/null 2>&1 || true
   docker rm -f "$S3_CTR" >/dev/null 2>&1 || true
-  docker compose -p "$PG" down -v >/dev/null 2>&1 || true
+  for a in $PG $MY $MA $MO; do docker compose -p "$a" down -v >/dev/null 2>&1 || true; done
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -46,9 +52,21 @@ fail() { echo "FAIL $*"; tail -30 "$WORK/server.log" 2>/dev/null; exit 1; }
 until_ok() { local n=$1; shift; for _ in $(seq "$n"); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
 api() { curl -s -b "$JAR" -H 'Content-Type: application/json' "$@"; }
 code() { curl -s -o "$WORK/body" -w '%{http_code}' -b "$JAR" -H 'Content-Type: application/json' "$@"; }
-db_ctr() { docker ps -aq --filter "label=com.docker.compose.project=$PG" --filter label=com.docker.compose.service=db; }
+db_ctr() { docker ps -aq --filter "label=com.docker.compose.project=${1:-$PG}" --filter label=com.docker.compose.service=db; }
 psql_() { docker exec "$(db_ctr)" psql -U "${PG//-/_}" -d "${PG//-/_}" -tAc "$1"; }
 objects() { curl -s "127.0.0.1:$S3/$BUCKET?list-type=2&prefix=$1" | grep -o '<Key>[^<]*</Key>' | sed 's/<[^>]*>//g'; }
+sql_() { local a=$1 cli=$2 env=$3; docker exec "$(db_ctr "$a")" sh -c "MYSQL_PWD=\"\$${env}_ROOT_PASSWORD\" $cli -uroot -N \"\$${env}_DATABASE\" -e \"\$0\"" "$4"; }
+my_() { sql_ "$MY" mysql MYSQL "$1"; }
+ma_() { sql_ "$MA" mariadb MARIADB "$1"; }
+mo_() { docker exec "$(db_ctr "$MO")" sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --eval "$0"' "$1"; }
+last() { api "$URL/api/backups" | jq -r --arg k "$1" ".targets[] | select(.key == \$k) | .last.$2"; }
+start_server() {
+  "$BIN" start >>"$WORK/server.log" 2>&1 &
+  SERVER_PID=$!
+  until_ok 30 curl -sf "$URL/_ping" || fail "server did not start"
+}
+stop_server() { kill "$1" "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null || true; }
+restore() { "$BIN" task backup:restore "app:$1" <<<"yes" >"$WORK/restore.log" 2>&1; }
 # run_now: starts a run and waits until it ends.
 run_now() {
   [[ $(code -X POST "$URL/api/backups/run") == 202 ]] || fail "run not accepted"
@@ -64,11 +82,9 @@ docker rm -f "$S3_CTR" >/dev/null 2>&1 || true
 docker run -d --name "$S3_CTR" -p "127.0.0.1:$S3:8333" chrislusf/seaweedfs server -s3 -dir=/data >/dev/null
 until_ok 60 curl -sf -X PUT "127.0.0.1:$S3/$BUCKET" || fail "bucket not created"
 
-echo "== server + Postgres app"
+echo "== server + a database app per engine"
 "$BIN" db migrate >/dev/null
-"$BIN" start >>"$WORK/server.log" 2>&1 &
-SERVER_PID=$!
-until_ok 30 curl -sf "$URL/_ping" || fail "server did not start"
+start_server
 PW=e2e-backups-pass-123
 "$BIN" task user:create email:e2e@tatu.test name:e2e password:"$PW" >/dev/null
 . "$ROOT/e2e/signin.sh"
@@ -76,10 +92,19 @@ PW=e2e-backups-pass-123
 [[ $(code -X POST "$URL/api/apps" -d "{\"slug\":\"$PG\",\"source\":{\"kind\":\"template\",\"name\":\"postgres\"}}") == 201 ]] || fail "create $PG: $(cat "$WORK/body")"
 until_ok 180 psql_ "select 1" || { docker ps -a; fail "$PG not ready"; }
 psql_ "create table notes (body text); insert into notes values ('keep me'), ('and me')" >/dev/null
-pass "Postgres app has 2 rows"
+for a in "$MY mysql" "$MA mariadb" "$MO mongodb"; do
+  [[ $(code -X POST "$URL/api/apps" -d "{\"slug\":\"${a% *}\",\"source\":{\"kind\":\"template\",\"name\":\"${a#* }\"}}") == 201 ]] || fail "create $a: $(cat "$WORK/body")"
+done
+until_ok 180 my_ "select 1" || fail "$MY not ready"
+until_ok 180 ma_ "select 1" || fail "$MA not ready"
+until_ok 180 mo_ "db.adminCommand({ping: 1})" || fail "$MO not ready"
+for q in my_ ma_; do $q "create table notes (id int primary key); insert into notes values (1), (2); create procedure p() select 1"; done
+# mongodump logs two lines per collection; 700 fill its stderr pipe twice over.
+mo_ 'const d = db.getSiblingDB("shop"); for (let i = 0; i < 700; i++) d["collection_with_a_long_name_" + i].insertOne({ i })' >/dev/null
+pass "each database holds data"
 
 echo "== settings"
-[[ $(api "$URL/api/backups" | jq -r '[.targets[].key] | join(",")') == "_panel,$PG" ]] && pass "targets: panel and $PG" || fail "targets"
+[[ $(api "$URL/api/backups" | jq -r '[.targets[].key] | join(",")') == "_panel,$PG,$MA,$MO,$MY" ]] && pass "targets: panel and every database app" || fail "targets"
 [[ $(code -X PUT "$URL/api/backups" -d '{"at":"25:00"}') == 400 ]] && grep -q backups.bad_time "$WORK/body" && pass "bad time refused" || fail "bad time"
 [[ $(code -X PUT "$URL/api/backups" -d '{"keep":0}') == 400 ]] && grep -q backups.bad_keep "$WORK/body" && pass "bad keep refused" || fail "bad keep"
 [[ $(code -X POST "$URL/api/backups/test" -d '{}') == 400 ]] && grep -q backups.not_set "$WORK/body" && pass "test without a bucket refused" || fail "test unset"
@@ -94,32 +119,89 @@ api "$URL/api/backups" | grep -q e2e-secret && fail "secret leaked" || pass "sec
 
 echo "== back up now"
 run_now
-api "$URL/api/backups" | tee "$ART/backups.json" | jq -e '[.targets[].last.ok] == [true, true]' >/dev/null && pass "both copies ok" || fail "run: $(cat "$ART/backups.json")"
+api "$URL/api/backups" | tee "$ART/backups.json" | jq -e '[.targets[].last.ok] == [true, true, true, true, true]' >/dev/null && pass "every copy ok, mongodump's long log included" || fail "run: $(cat "$ART/backups.json")"
 objects "" | tee "$ART/objects.txt"
-grep -qE "^$PG/.*\.dump\.age$" "$ART/objects.txt" && grep -qE '^_panel/.*\.sqlite\.age$' "$ART/objects.txt" && pass "copies in the bucket" || fail "objects"
+DIR="tatu-$(sed -n 's/^# public key: .*\(.\{8\}\)$/\1/p' "$WORK/keys/_backup.age")"
+grep -qE "^$DIR/$PG/.*\.dump\.age$" "$ART/objects.txt" && grep -qE "^$DIR/_panel/.*\.sqlite\.age$" "$ART/objects.txt" && pass "copies in the bucket" || fail "objects"
 
 echo "== new-server path: stock age CLI + pg_restore"
 curl -s -b "$JAR" -o "$WORK/tatu-backup.key" "$URL/api/backups/key"
 grep -q '^AGE-SECRET-KEY-' "$WORK/tatu-backup.key" && pass "key downloads" || fail "key download"
-curl -s -o "$WORK/pg.age" "127.0.0.1:$S3/$BUCKET/$(grep "^$PG/" "$ART/objects.txt" | tail -1)"
+curl -s -o "$WORK/pg.age" "127.0.0.1:$S3/$BUCKET/$(grep "/$PG/" "$ART/objects.txt" | tail -1)"
 head -c 21 "$WORK/pg.age" | grep -q 'age-encryption.org/v1' && pass "copy is age-sealed" || fail "copy not sealed"
 docker run --rm -v "$WORK:/w" alpine sh -c 'apk add -q age >/dev/null && age -d -i /w/tatu-backup.key -o /w/pg.dump /w/pg.age' || fail "age CLI could not open the copy"
 docker run --rm -v "$WORK:/w" postgres:17 pg_restore --list /w/pg.dump | grep -q 'TABLE public notes' && pass "age CLI opens it; pg_restore reads table notes" || fail "dump unreadable"
 
 echo "== backup:restore"
-psql_ "delete from notes" >/dev/null
-"$BIN" task backup:restore app:$PG <<<"yes" >"$WORK/restore.log" 2>&1 || { cat "$WORK/restore.log"; fail "restore task"; }
+# A table made since the copy, with a foreign key into a copied one.
+psql_ "alter table notes add primary key (body); create table newer (body text references notes); delete from notes" >/dev/null
+restore "$PG" || { cat "$WORK/restore.log"; fail "restore task"; }
 [[ $(psql_ "select count(*) from notes") == 2 ]] && pass "restore brings the rows back" || fail "rows: $(psql_ 'select count(*) from notes')"
+[[ -z $(psql_ "select to_regclass('newer')") ]] && pass "a table newer than the copy goes away" || fail "newer table stays"
+for a in "$MY my_" "$MA ma_"; do
+  q=${a#* }; $q "delete from notes; create table newer (id int)"
+  restore "${a% *}" || { cat "$WORK/restore.log"; fail "restore ${a% *}"; }
+  [[ $($q "select count(*) from notes") == 2 && $($q "show tables" | xargs) == notes && $($q "call p()") == 1 ]] && pass "${a% *}: rows and procedure back, newer table gone" || fail "${a% *} after restore"
+done
+# The database itself dropped by hand, not only its rows.
+docker exec "$(db_ctr)" psql -qU "${PG//-/_}" -d template1 -c "drop database \"${PG//-/_}\" with (force)"
+my_ 'drop database `'"$(my_ 'select database()')"'`'
+for a in "$PG psql_" "$MY my_"; do
+  restore "${a% *}" || { cat "$WORK/restore.log"; fail "restore dropped ${a% *}"; }
+  [[ $(${a#* } "select count(*) from notes") == 2 ]] && pass "${a% *}: back after drop database" || fail "${a% *} after drop database"
+done
+mo_ 'db.getSiblingDB("shop").dropDatabase()' >/dev/null
+restore "$MO" || { cat "$WORK/restore.log"; fail "restore $MO"; }
+[[ $(mo_ 'db.getSiblingDB("shop").getCollectionNames().length') == 700 ]] && pass "$MO: 700 collections back" || fail "$MO after restore"
 # The panel's copy is written to the working directory (/srv/tatu on a server).
 "$BIN" task backup:restore app:_panel >"$WORK/panel.log" 2>&1 || { tail -5 "$WORK/panel.log"; fail "panel restore"; }
 COPY=$(grep -o "$ROOT/[^ ]*\.sqlite" "$WORK/panel.log" | tail -1)
 [[ $(sqlite3 "$COPY" "select count(*) from users") == 1 ]] && pass "panel copy written with its user" || fail "panel copy"
 rm -f "$COPY"
 
+echo "== a cut copy"
+for a in "$PG psql_" "$MY my_"; do
+  q=${a#* }; k=$(objects "$DIR/${a% *}/" | tail -1)
+  curl -s "127.0.0.1:$S3/$BUCKET/$k" -o "$WORK/whole.age"
+  cut_="$DIR/${a% *}/2099-01-01T000000Z.${k#*.}"
+  head -c $(( $(wc -c <"$WORK/whole.age") - 40 )) "$WORK/whole.age" | curl -sf -X PUT --data-binary @- "127.0.0.1:$S3/$BUCKET/$cut_" || fail "cut copy not stored"
+  restore "${a% *}" && fail "${a% *}: cut copy accepted"
+  [[ $($q "select count(*) from notes") == 2 ]] && pass "${a% *}: refused, live rows untouched" || fail "${a% *} changed by a cut copy"
+  curl -s -X DELETE "127.0.0.1:$S3/$BUCKET/$cut_"
+done
+
 echo "== keep"
 [[ $(code -X PUT "$URL/api/backups" -d '{"keep":1}') == 200 ]] || fail "keep 1"
 sleep 1; run_now
-[[ $(objects "$PG/" | wc -l | tr -d ' ') == 1 && $(objects "_panel/" | wc -l | tr -d ' ') == 1 ]] && pass "keep 1 leaves one copy each" || fail "retention: $(objects '')"
+[[ $(objects "$DIR/$PG/" | wc -l | tr -d ' ') == 1 && $(objects "$DIR/_panel/" | wc -l | tr -d ' ') == 1 ]] && pass "keep 1 leaves one copy each" || fail "retention: $(objects '')"
+
+echo "== tatu dies during a run"
+docker exec -d "$(db_ctr)" psql -U "${PG//-/_}" -d "${PG//-/_}" -c "begin; lock table notes; select pg_sleep(300)"
+sleep 1
+[[ $(code -X POST "$URL/api/backups/run") == 202 ]] || fail "run not accepted"
+sleep 4
+[[ $(api "$URL/api/backups" | jq .running) == true && $(last "$PG" ok) == true ]] && pass "a run still going does not read as failed" || fail "during the run: $(last "$PG" body)"
+stop_server -9
+psql_ "select pg_terminate_backend(pid) from pg_stat_activity where query like '%pg_sleep(300)' and pid <> pg_backend_pid()" >/dev/null
+start_server
+[[ $(last "$PG" body) == interrupted* && $(last "$MO" body) == interrupted* ]] && pass "its database and the ones after read as interrupted" || fail "after the crash: $(last "$PG" body)"
+
+echo "== a missed night"
+run_now
+stop_server -15
+sqlite3 "$WORK/tatu.sqlite" "update backup_runs set created_at = datetime(created_at, '-2 days'); update backups set updated_at = datetime('now', '-3 days')"
+start_server
+until_ok 90 sh -c "sqlite3 '$WORK/tatu.sqlite' \"select count(*) from backup_runs where trigger = 'schedule' and ok\" | grep -qx 5" && pass "runs once tatu is back" || fail "missed night skipped"
+sleep 62
+[[ $(sqlite3 "$WORK/tatu.sqlite" "select count(*) from backup_runs where trigger = 'schedule'") == 5 ]] && pass "and only once" || fail "ran again"
+
+echo "== missing key"
+mv "$WORK/keys/_backup.age" "$WORK/key.away"
+run_now
+[[ $(last "$PG" ok) == false && $(last "$PG" body) == *_backup.age* && ! -e "$WORK/keys/_backup.age" ]] && pass "the run fails and names the file: $(last "$PG" body | sed "s|$WORK||")" || fail "missing key: $(last "$PG" body)"
+mv "$WORK/key.away" "$WORK/keys/_backup.age"
+run_now
+[[ $(last "$PG" ok) == true ]] && pass "works again with the key back" || fail "key back: $(last "$PG" body)"
 
 echo "== failure alerts"
 docker stop "$(db_ctr)" >/dev/null

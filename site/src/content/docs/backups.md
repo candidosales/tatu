@@ -22,7 +22,12 @@ No one can open a copy without the key, including you. It lives at `/srv/tatu/ke
 | Backblaze B2 | `https://s3.<region>.backblazeb2.com` |
 | AWS S3 | `https://s3.<region>.amazonaws.com` |
 
-Copies are named `<app>/<UTC time>.<ext>.age`, and `_panel/` holds Tatu's own. Past the number to keep, the oldest are deleted. A database switched off on the page is skipped. **Back up now** runs every database at once. A failed copy turns the Backups row on the Server page red and, with [alerts](/tatu/alerts/) on, sends a **Backups** alert.
+Copies are named `tatu-<id>/<app>/<UTC time>.<ext>.age`, and `_panel/` holds Tatu's own. The id comes from the key, so servers with different keys can share a bucket. Past the number to keep, the oldest are deleted. A database switched off on the page is skipped. **Back up now** runs every database at once. A failed copy turns the Backups row on the Server page red and, with [alerts](/tatu/alerts/) on, sends a **Backups** alert.
+
+If Tatu is down at the set time, the run starts once it is back. A database that takes over 6 hours to copy and upload counts as failed. A copy is built in `/var/tmp` before it is uploaded, so the disk needs room for the largest one.
+
+- Each Postgres, MySQL and MariaDB copy holds the app's own database. Other databases on the same server, and Postgres roles, are not included.
+- A failed upload can leave parts in the bucket that still cost money. Add a lifecycle rule that deletes incomplete multipart uploads after a day.
 
 ## Restore from the bucket
 
@@ -33,9 +38,32 @@ tatu task backup:restore app:shop-db
 tatu task backup:restore app:shop-db at:2026-12-20T030000Z
 ```
 
-The first command takes the newest copy and `at:` picks one by its time. After you type `yes`, the copy replaces what the app's database holds. Opening a database on the Backups page shows its command.
+The first command takes the newest copy and `at:` picks one by its time. After you type `yes`, the copy replaces what the app's database holds, tables made since included. MongoDB is the exception: collections and databases made since stay. Opening a database on the Backups page shows its command.
 
-`app:_panel` writes Tatu's copy to `/srv/tatu/<time>.sqlite` and leaves the running panel alone. To use it, stop Tatu, move it over `tatu.sqlite` and start Tatu again.
+Tatu opens the whole copy before it touches the database, so a wrong key or a damaged copy changes nothing. Postgres loads the copy next to the live database and then swaps them, which needs disk room for both; if it fails, the live one stays. MySQL, MariaDB and MongoDB are replaced in place. If that load fails, fix the cause and run the command again.
+
+`app:_panel` writes Tatu's copy to `/srv/tatu/<time>.sqlite` and leaves the running panel alone. To use it:
+
+```sh
+systemctl stop tatu
+rm -f /srv/tatu/tatu.sqlite-wal /srv/tatu/tatu.sqlite-shm
+mv /srv/tatu/<time>.sqlite /srv/tatu/tatu.sqlite
+systemctl start tatu
+```
+
+## Restore on a new server
+
+1. Install Tatu. Before you open the Backups page, put the saved key in place as root:
+
+   ```sh
+   install -d -o tatu -g tatu -m 0700 /srv/tatu/keys
+   install -o tatu -g tatu -m 0600 tatu-backup.key /srv/tatu/keys/_backup.age
+   ```
+
+2. Enter the same bucket under **Server → Backups** and save.
+3. For each database, create an app from the same template with the same name. Then run its `backup:restore`.
+
+Two servers with the same key write to the same folder and delete each other's old copies. Before you restore, switch off backups on the old server if it still runs. On a rehearsal server, use a key that can only read the bucket.
 
 ## Open a copy without Tatu
 

@@ -23,7 +23,7 @@ pub fn start(ctx: &AppContext) -> Result<()> {
             let minute =
                 now.duration_trunc(TimeDelta::minutes(1)).unwrap_or(now) + TimeDelta::minutes(1);
             tokio::time::sleep((minute - now).to_std().unwrap_or(Duration::ZERO)).await;
-            // ponytail: minutes missed while tatu restarts are skipped, and a
+            // ponytail: job minutes missed while tatu restarts are skipped, and a
             // run still going when its next minute comes starts a second one.
             for job in cron_jobs::Model::enabled(&db).await.unwrap_or_default() {
                 if !job.when().is_ok_and(|w| w.due(minute)) {
@@ -37,7 +37,7 @@ pub fn start(ctx: &AppContext) -> Result<()> {
                 });
             }
             if let Ok(b) = backups::Model::current(&db).await {
-                if b.store().is_ok() && b.when().is_ok_and(|w| w.due(minute)) {
+                if b.store().is_ok() && b.due(&db, minute).await.unwrap_or(false) {
                     let (db, settings) = (db.clone(), settings.clone());
                     tokio::spawn(async move {
                         if let Err(e) = backups::Model::run_all(&db, &settings, "schedule").await {

@@ -60,6 +60,7 @@ croner = { version = "5.0.2", features = ["jiff"] }
 jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 age = { version = "0.11", default-features = false }
 bytes = "1.12.2"
+tempfile = "3.27"
 
 [[bin]]
 name = "tatu-cli"

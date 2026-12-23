@@ -63,7 +63,7 @@ async fn update(
 ) -> Result<Response> {
     let m = model::Model::save(&ctx.db, patch).await?;
     // Made now, so the panel can offer it before the first run.
-    model::identity(&Settings::from_ctx(&ctx)?)?;
+    model::ensure_identity(&Settings::from_ctx(&ctx)?)?;
     format::json(view(&ctx.db, m).await?)
 }
 

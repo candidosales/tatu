@@ -22,7 +22,12 @@ Sem a chave ninguém abre uma cópia, nem você. Ela fica em `/srv/tatu/keys/_ba
 | Backblaze B2 | `https://s3.<region>.backblazeb2.com` |
 | AWS S3 | `https://s3.<region>.amazonaws.com` |
 
-As cópias se chamam `<app>/<hora UTC>.<ext>.age`, e `_panel/` guarda as do Tatu. Passado o número a manter, as mais antigas são apagadas. Um banco desligado na página fica de fora. **Fazer backup agora** roda todos os bancos de uma vez. Uma cópia com falha deixa a linha Backups da página Servidor vermelha e, com [alertas](/tatu/pt-br/alerts/) ligados, envia um alerta **Backups**.
+As cópias se chamam `tatu-<id>/<app>/<hora UTC>.<ext>.age`, e `_panel/` guarda as do Tatu. O id vem da chave, então servidores com chaves diferentes podem dividir um bucket. Passado o número a manter, as mais antigas são apagadas. Um banco desligado na página fica de fora. **Fazer backup agora** roda todos os bancos de uma vez. Uma cópia com falha deixa a linha Backups da página Servidor vermelha e, com [alertas](/tatu/pt-br/alerts/) ligados, envia um alerta **Backups**.
+
+Se o Tatu estiver fora do ar no horário, o backup começa quando ele voltar. Um banco que leva mais de 6 horas para copiar e enviar conta como falha. A cópia é montada em `/var/tmp` antes do envio, então o disco precisa de espaço para a maior delas.
+
+- Cada cópia de Postgres, MySQL e MariaDB guarda o banco do próprio app. Outros bancos no mesmo servidor e roles do Postgres ficam de fora.
+- Um envio com falha pode deixar partes no bucket que continuam sendo cobradas. Crie uma regra de ciclo de vida que apague uploads multipart incompletos depois de um dia.
 
 ## Restaure do bucket
 
@@ -33,9 +38,32 @@ tatu task backup:restore app:shop-db
 tatu task backup:restore app:shop-db at:2026-12-20T030000Z
 ```
 
-O primeiro comando pega a cópia mais nova e `at:` escolhe uma pelo horário. Depois que você digita `yes`, a cópia substitui o que o banco do app guarda. Abrir um banco na página Backups mostra o comando dele.
+O primeiro comando pega a cópia mais nova e `at:` escolhe uma pelo horário. Depois que você digita `yes`, a cópia substitui o que o banco do app guarda, inclusive tabelas criadas depois dela. O MongoDB é a exceção: coleções e bancos criados depois permanecem. Abrir um banco na página Backups mostra o comando dele.
 
-`app:_panel` grava a cópia do Tatu em `/srv/tatu/<hora>.sqlite` e não mexe no painel em execução. Para usá-la, pare o Tatu, mova-a por cima de `tatu.sqlite` e inicie o Tatu de novo.
+O Tatu abre a cópia inteira antes de tocar no banco, então uma chave errada ou uma cópia danificada não muda nada. O Postgres carrega a cópia ao lado do banco ativo e depois troca os dois, o que exige espaço em disco para ambos; se falhar, o ativo permanece. MySQL, MariaDB e MongoDB são substituídos no lugar. Se essa carga falhar, corrija a causa e rode o comando de novo.
+
+`app:_panel` grava a cópia do Tatu em `/srv/tatu/<hora>.sqlite` e não mexe no painel em execução. Para usá-la:
+
+```sh
+systemctl stop tatu
+rm -f /srv/tatu/tatu.sqlite-wal /srv/tatu/tatu.sqlite-shm
+mv /srv/tatu/<hora>.sqlite /srv/tatu/tatu.sqlite
+systemctl start tatu
+```
+
+## Restaure em um servidor novo
+
+1. Instale o Tatu. Antes de abrir a página Backups, coloque a chave guardada no lugar, como root:
+
+   ```sh
+   install -d -o tatu -g tatu -m 0700 /srv/tatu/keys
+   install -o tatu -g tatu -m 0600 tatu-backup.key /srv/tatu/keys/_backup.age
+   ```
+
+2. Informe o mesmo bucket em **Servidor → Backups** e salve.
+3. Para cada banco, crie um app do mesmo template com o mesmo nome. Depois rode o `backup:restore` dele.
+
+Dois servidores com a mesma chave gravam na mesma pasta e apagam as cópias antigas um do outro. Antes de restaurar, desligue os backups no servidor antigo se ele ainda estiver rodando. Num servidor de ensaio, use uma chave de acesso que só leia o bucket.
 
 ## Abra uma cópia sem o Tatu
 
