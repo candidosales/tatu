@@ -20,7 +20,13 @@ A job calls a path on the app's local HTTP port. Set that port under [Domain](/t
 | `0 2 * * *` | Daily at 02:00 |
 | `0 9 * * 1` | Mondays at 09:00 |
 
-Tatu checks the local time each minute. During daylight saving changes a local minute can be skipped or occur twice. Choose UTC for a fixed schedule. Minutes missed while Tatu is stopped are skipped. A new run can start while a previous one is still running, so design repeatable jobs or prevent overlap in the app.
+Tatu checks the local time each minute. During daylight saving changes a local minute can be skipped or occur twice. Choose UTC for a fixed schedule.
+
+:::caution[Missed runs are skipped]
+If Tatu is down at the scheduled minute, that run never happens. A daily 07:00 job waits until 07:00 the next day unless you choose **Run now**. For a job that must not be missed, have it ping a dead man's switch such as [Healthchecks.io](https://healthchecks.io) when it finishes, and [watch Tatu from outside](/tatu/alerts/#watch-tatu-from-outside).
+:::
+
+A new run can start while a previous one is still running, so design repeatable jobs or prevent overlap in the app.
 
 ## Read the result
 

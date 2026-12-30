@@ -15,6 +15,8 @@ pub fn is_reserved_port(ctx: &AppContext, port: i64) -> bool {
 }
 
 /// The whole Caddyfile: global options, the webhook site, then one site per app with a domain.
+/// The webhook site also serves `/health` for outside uptime checks: 200 while Tatu and its
+/// database answer, 502 from Caddy when Tatu is down.
 #[must_use]
 pub fn render(ctx: &AppContext, settings: &Settings, apps: &[apps::Model]) -> String {
     let mut out = match settings.caddy_global.as_deref().map(str::trim) {
@@ -23,8 +25,9 @@ pub fn render(ctx: &AppContext, settings: &Settings, apps: &[apps::Model]) -> St
     };
     let _ = write!(
         out,
-        "{} {{\n\thandle /hooks/* {{\n\t\treverse_proxy 127.0.0.1:{}\n\t}}\n\trespond 404\n}}\n",
-        settings.hooks_site, ctx.config.server.port
+        "{site} {{\n\thandle /hooks/* {{\n\t\treverse_proxy 127.0.0.1:{port}\n\t}}\n\thandle /health {{\n\t\trewrite * /_readiness\n\t\treverse_proxy 127.0.0.1:{port}\n\t}}\n\trespond 404\n}}\n",
+        site = settings.hooks_site,
+        port = ctx.config.server.port
     );
     for app in apps {
         let (Some(domain), Some(port)) = (&app.domain, app.port) else {

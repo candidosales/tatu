@@ -15,7 +15,7 @@ Use [Variáveis](/tatu/pt-br/apps/#variáveis) para um app específico. Mantenha
 
 | Variável | Padrão | Descrição |
 | :--- | :--- | :--- |
-| `TATU_HOOKS_SITE` | obrigatória | Hostname público em que o Caddy serve `/hooks/*` |
+| `TATU_HOOKS_SITE` | obrigatória | Hostname público em que o Caddy serve `/hooks/*` e `/health` |
 | `TATU_CADDY_GLOBAL` | `""` | Opções globais do Caddy, normalmente `email you@example.com` |
 | `TATU_SESSION_SECRET` | gerado | Assina os cookies de sessão; pelo menos 32 bytes aleatórios |
 | `HOST` | obrigatória | URL do painel, `http://127.0.0.1:5150` |

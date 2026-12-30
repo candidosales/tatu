@@ -15,7 +15,7 @@ Use [Variables](/tatu/apps/#variables) for an individual app. Keep panel setting
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `TATU_HOOKS_SITE` | required | Public hostname Caddy serves `/hooks/*` on |
+| `TATU_HOOKS_SITE` | required | Public hostname Caddy serves `/hooks/*` and `/health` on |
 | `TATU_CADDY_GLOBAL` | `""` | Caddy global options, usually `email you@example.com` |
 | `TATU_SESSION_SECRET` | generated | Signs session cookies; at least 32 random bytes |
 | `HOST` | required | Panel URL, `http://127.0.0.1:5150` |

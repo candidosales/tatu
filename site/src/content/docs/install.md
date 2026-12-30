@@ -94,6 +94,6 @@ A fresh Caddyfile starts with just the local admin API. On a new server, once DN
 tatu task caddy:sync
 ```
 
-Saving a domain also loads the webhook site. If another proxy owns those ports, wait for [cutover](/tatu/migrate-from-dokploy/#cut-over).
+Saving a domain also loads the webhook site. Then [watch `/health` from outside](/tatu/alerts/#watch-tatu-from-outside) to hear when Tatu or the server goes down. If another proxy owns those ports, wait for [cutover](/tatu/migrate-from-dokploy/#cut-over).
 
 Next, [deploy your first app](/tatu/quickstart/). For an existing installation, see [Upgrade and remove](/tatu/maintenance/).

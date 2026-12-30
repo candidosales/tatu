@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased]
 
+### Added
+
+- `https://<webhook hostname>/health` for an uptime monitor outside the server. It answers 200 while Tatu and its database work, and Caddy answers 502 when Tatu is down, even if your apps are still up. The installer prints the URL. On an existing server, run `tatu task caddy:sync` once after upgrading.
+
 ## [0.17.2] - 2026-12-22
 
 ### Changed

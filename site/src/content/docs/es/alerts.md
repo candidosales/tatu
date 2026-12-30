@@ -40,4 +40,14 @@ Los despliegues fallidos envían `deploy_failed` uno a uno. Un despliegue correc
 
 ![Email de alerta con la app afectada y logs recientes](../../../../../docs/alert-mail.webp)
 
-Si un canal falla, corrige los ajustes y envía otra prueba. El bucle de monitorización no reintenta el envío en cada comprobación mientras persiste la misma condición. Para caídas de Tatu o del host entero, usa una comprobación externa independiente.
+Si un canal falla, corrige los ajustes y envía otra prueba. El bucle de monitorización no reintenta el envío en cada comprobación mientras persiste la misma condición.
+
+## Vigila Tatu desde fuera
+
+Las alertas se ejecutan dentro de Tatu, así que se detienen cuando Tatu o el servidor se detiene. Apunta un monitor de disponibilidad en otra máquina o servicio a tu hostname de webhooks:
+
+```text
+https://hooks.example.com/health
+```
+
+Responde 200 mientras Tatu y su base de datos funcionan. Cuando Tatu cae, Caddy responde 502 aunque tus apps sigan en línea. Cuando cae el servidor, nada responde. La dirección funciona una vez que el [sitio de webhooks está activo](/tatu/es/install/#activa-los-webhooks). Si actualizaste desde la 0.17.2 o anterior, ejecuta `tatu task caddy:sync` una vez como root.

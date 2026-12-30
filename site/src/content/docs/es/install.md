@@ -94,6 +94,6 @@ Un Caddyfile nuevo empieza solo con la API de administración local. En un servi
 tatu task caddy:sync
 ```
 
-Guardar un dominio también carga el sitio de webhooks. Si otro proxy ocupa esos puertos, espera al [cambio](/tatu/es/migrate-from-dokploy/#cambio).
+Guardar un dominio también carga el sitio de webhooks. Después, [vigila `/health` desde fuera](/tatu/es/alerts/#vigila-tatu-desde-fuera) para saber cuándo cae Tatu o el servidor. Si otro proxy ocupa esos puertos, espera al [cambio](/tatu/es/migrate-from-dokploy/#cambio).
 
 A continuación, [despliega tu primera app](/tatu/es/quickstart/). Para una instalación existente, consulta [Actualizar y eliminar](/tatu/es/maintenance/).

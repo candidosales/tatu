@@ -45,7 +45,7 @@ Tatu holds the keys to the server: whoever controls it can run any container, wh
 | Threat | Mitigation |
 |---|---|
 | Forged webhook triggers deploys | HMAC-SHA256 of the raw body with a per-app secret, compared in constant time. The payload is only a trigger: Tatu fetches the configured repo and branch, never a URL or commit from the payload. |
-| Panel takeover from the internet | Caddy exposes only `/hooks/*` publicly. The UI listens on `127.0.0.1` and is reached through an SSH tunnel or Tailscale. Login stays as a second layer. |
+| Panel takeover from the internet | Caddy exposes only `/hooks/*` and a bare `/health` check publicly. The UI listens on `127.0.0.1` and is reached through an SSH tunnel or Tailscale. Login stays as a second layer. |
 | Extra auth endpoints | Register, verify, forgot, reset and magic link are removed. One user, created with `cargo loco task user:create`. No mailer. |
 | Command injection | Commands are spawned with argument lists, never through a shell. Slugs, branches and repo URLs are validated once when saved (`^[a-z0-9-]+$` for slugs, `git check-ref-format` rules for branches, `git@github.com:` or `https://github.com/` for repos). |
 | Path traversal | Paths come from validated slugs and database ids only. |

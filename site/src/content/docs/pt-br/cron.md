@@ -20,7 +20,13 @@ Um job chama um caminho na porta HTTP local do app. Defina essa porta antes em [
 | `0 2 * * *` | Todo dia às 02:00 |
 | `0 9 * * 1` | Às segundas, às 09:00 |
 
-O Tatu confere a hora local a cada minuto. Nas mudanças de horário de verão, um minuto local pode ser pulado ou acontecer duas vezes. Escolha UTC para um agendamento fixo. Minutos perdidos enquanto o Tatu está parado são pulados. Uma nova execução pode começar enquanto a anterior ainda roda, então faça jobs que possam se repetir ou evite sobreposição no app.
+O Tatu confere a hora local a cada minuto. Nas mudanças de horário de verão, um minuto local pode ser pulado ou acontecer duas vezes. Escolha UTC para um agendamento fixo.
+
+:::caution[Execuções perdidas são puladas]
+Se o Tatu estiver fora do ar no minuto agendado, aquela execução nunca acontece. Um job diário das 07:00 espera até as 07:00 do dia seguinte, a menos que você escolha **Rodar agora**. Para um job que não pode falhar, faça-o avisar um serviço como o [Healthchecks.io](https://healthchecks.io) quando terminar, que alerta você se o aviso não chegar, e [vigie o Tatu de fora](/tatu/pt-br/alerts/#vigie-o-tatu-de-fora).
+:::
+
+Uma nova execução pode começar enquanto a anterior ainda roda, então faça jobs que possam se repetir ou evite sobreposição no app.
 
 ## Leia o resultado
 

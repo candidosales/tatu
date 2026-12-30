@@ -74,6 +74,8 @@ host 'grep -q "^TATU_HOOKS_SITE=hooks.example.com$" /srv/tatu/tatu.env && grep -
   && pass "--domain and --email written to tatu.env" || fail "flags"
 host 'grep -q "\"ip\": \"127.0.0.1\"" /etc/docker/daemon.json' \
   && pass "Docker publishes ports on 127.0.0.1" || fail "daemon.json"
+host 'grep -q "watch: https://hooks.example.com/health$" /var/log/install.log' \
+  && pass "installer prints the uptime URL" || fail "uptime URL"
 host 'caddy version' | sed "s/^/caddy: /"
 panel_and_user
 
