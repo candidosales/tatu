@@ -40,4 +40,14 @@ Deployment failures send `deploy_failed` individually. A later successful deploy
 
 ![Alert email with the affected app and recent logs](../../../../docs/alert-mail.webp)
 
-If a channel fails, correct the settings and send another test. The monitoring loop does not retry delivery on every check while the same condition persists. For outages of Tatu or the entire host, use an independent external check.
+If a channel fails, correct the settings and send another test. The monitoring loop does not retry delivery on every check while the same condition persists.
+
+## Watch Tatu from outside
+
+Alerts run inside Tatu, so they stop when Tatu or the server does. Point an uptime monitor on another machine or service at your webhook hostname:
+
+```text
+https://hooks.example.com/health
+```
+
+It answers 200 while Tatu and its database work. When Tatu is down, Caddy answers 502 even if your apps are still up. When the server is down, nothing answers. The address works once the [webhook site is active](/tatu/install/#activate-webhooks). If you upgraded from 0.17.2 or earlier, run `tatu task caddy:sync` once as root.

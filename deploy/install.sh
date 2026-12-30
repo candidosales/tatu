@@ -132,3 +132,7 @@ systemctl restart tatu
 echo "Tatu running on 127.0.0.1:5150."
 echo "Create your user: tatu task user:create email:you@example.com name:You <<< \"\$panel_password\""
 echo "Then from your machine: ssh -L 5150:127.0.0.1:5150 you@your-server and open http://localhost:5150"
+site=$(sed -n 's/^TATU_HOOKS_SITE=//p' /srv/tatu/tatu.env)
+[[ $site == *://* ]] || site=https://$site
+echo "Once DNS points here and ports 80 and 443 are free: tatu task caddy:sync"
+echo "Then have an uptime monitor outside this server watch: $site/health"

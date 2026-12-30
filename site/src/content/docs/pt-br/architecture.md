@@ -40,4 +40,4 @@ A [Configuração](/tatu/pt-br/configuration/) lista como trocar esses caminhos.
 
 ## Enquanto os apps rodam
 
-Os [jobs HTTP](/tatu/pt-br/cron/) e os [alertas](/tatu/pt-br/alerts/) rodam dentro do Tatu. Os containers existentes continuam atendendo enquanto o painel está parado, mas o agendamento, o processamento de deploys e o monitoramento ficam em pausa. Planeje backups independentes e verificações externas de uptime. O Tatu não oferece papéis de equipe nem orquestração de cluster.
+Os [jobs HTTP](/tatu/pt-br/cron/) e os [alertas](/tatu/pt-br/alerts/) rodam dentro do Tatu. Os containers existentes continuam atendendo enquanto o painel está parado, mas o agendamento, o processamento de deploys e o monitoramento ficam em pausa. Planeje backups independentes e uma [verificação externa de uptime](/tatu/pt-br/alerts/#vigie-o-tatu-de-fora). O Tatu não oferece papéis de equipe nem orquestração de cluster.

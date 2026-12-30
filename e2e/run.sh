@@ -177,6 +177,8 @@ via_caddy() { curl -s -H "Host: $1" "localhost:$CADDY_PORT$2"; }
   && pass "hooks proxied" || fail "hooks not proxied"
 [[ $(curl -s -o /dev/null -w '%{http_code}' -H 'Host: hooks.localhost' "localhost:$CADDY_PORT/api/apps") == 404 ]] \
   && pass "panel not exposed on hooks site" || fail "panel exposed on hooks site"
+health() { curl -s -o /dev/null -w '%{http_code}' -H 'Host: hooks.localhost' "localhost:$CADDY_PORT/health"; }
+[[ $(health) == 200 ]] && pass "public /health -> 200" || fail "public /health: $(health)"
 [[ $(domain "{\"domain\":\"hooks.localhost\",\"port\":$APP_PORT,\"https\":false}") == 400 ]] \
   && pass "caddy rejection -> 400" || fail "caddy rejection not 400"
 grep -q e2e.localhost "$TATU_CADDYFILE" && [[ ! -e $WORK/Caddyfile.next ]] \
@@ -267,5 +269,10 @@ curl -s -b "$JAR" "localhost:$PORT/api/apps" | grep -q "\"slug\":\"$SLUG\"" && f
 [[ $(hook push '{"ref":"refs/heads/main"}') == 401 ]] && pass "deleted app's hook -> 401" || fail "deleted app's hook still works"
 
 [[ $(api DELETE /api/session) == 204 && $(api GET /api/apps) == 401 ]] && pass "sign out ends session" || fail "sign out"
+
+echo "== /health with Tatu dead"
+kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null || true
+SERVER_PID=
+[[ $(health) == 502 ]] && pass "Tatu dead -> 502" || fail "Tatu dead: $(health)"
 
 echo "ALL PASSED"

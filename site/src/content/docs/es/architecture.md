@@ -40,4 +40,4 @@ Guardar un dominio reconstruye todos los sitios de Caddy a partir de la tabla de
 
 ## Mientras las apps se ejecutan
 
-Los [jobs HTTP](/tatu/es/cron/) y las [alertas](/tatu/es/alerts/) se ejecutan dentro de Tatu. Los contenedores existentes siguen sirviendo mientras el panel está detenido, pero la programación, el procesamiento de despliegues y la monitorización se pausan. Planifica backups independientes y comprobaciones externas de disponibilidad. Tatu no ofrece roles de equipo ni orquestación de clústeres.
+Los [jobs HTTP](/tatu/es/cron/) y las [alertas](/tatu/es/alerts/) se ejecutan dentro de Tatu. Los contenedores existentes siguen sirviendo mientras el panel está detenido, pero la programación, el procesamiento de despliegues y la monitorización se pausan. Planifica backups independientes y una [comprobación externa de disponibilidad](/tatu/es/alerts/#vigila-tatu-desde-fuera). Tatu no ofrece roles de equipo ni orquestación de clústeres.

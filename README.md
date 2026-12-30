@@ -39,7 +39,7 @@ Measured with Tatu v0.12.0 and Dokploy v0.31.12 on separate Ubuntu 24.04 test ho
 | Install until the panel answers | **10 s** | 50 s |
 | Ports open to the internet at install | **none** | 80, 443, 3000, 2377, 7946 |
 
-The panel is not on the internet. It listens on `127.0.0.1` and you reach it through an SSH tunnel. Publicly, Caddy serves only `/hooks/*` and the domains of your apps.
+The panel is not on the internet. It listens on `127.0.0.1` and you reach it through an SSH tunnel. Publicly, Caddy serves only `/hooks/*`, a `/health` check and the domains of your apps.
 
 ## Compared
 
@@ -224,7 +224,7 @@ From your machine, open the tunnel and visit <http://localhost:5150>. The first 
 ssh -N -L 5150:127.0.0.1:5150 you@your-server
 ```
 
-When ports 80 and 443 are free and DNS is ready, run `tatu task caddy:sync` on the server to activate webhooks. Saving a domain also activates them. See [upgrade and removal](https://candidosales.github.io/tatu/maintenance/) for instructions specific to your installation method.
+When ports 80 and 443 are free and DNS is ready, run `tatu task caddy:sync` on the server to activate webhooks. Saving a domain also activates them. Then have an uptime monitor outside the server watch `https://<webhook hostname>/health`, which fails when Tatu or the server is down. See [upgrade and removal](https://candidosales.github.io/tatu/maintenance/) for instructions specific to your installation method.
 
 ## Configuration
 
@@ -232,7 +232,7 @@ When ports 80 and 443 are free and DNS is ready, run `tatu task caddy:sync` on t
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `TATU_HOOKS_SITE` | required | Public hostname Caddy serves `/hooks/*` on |
+| `TATU_HOOKS_SITE` | required | Public hostname Caddy serves `/hooks/*` and `/health` on |
 | `TATU_CADDY_GLOBAL` | `""` | Caddy global options, usually `email you@example.com` |
 | `TATU_SESSION_SECRET` | generated | Signs session cookies; at least 32 random bytes |
 | `HOST` | required | Panel URL, `http://127.0.0.1:5150` |

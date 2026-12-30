@@ -40,4 +40,4 @@ Saving a domain rebuilds all Caddy sites from the apps table. Tatu asks Caddy to
 
 ## While apps are running
 
-[HTTP jobs](/tatu/cron/) and [alerts](/tatu/alerts/) run inside Tatu. Existing containers can keep serving while the panel is stopped, but scheduling, deployment processing and monitoring pause. Plan independent backups and external uptime checks. Tatu does not provide team roles or cluster orchestration.
+[HTTP jobs](/tatu/cron/) and [alerts](/tatu/alerts/) run inside Tatu. Existing containers can keep serving while the panel is stopped, but scheduling, deployment processing and monitoring pause. Plan independent backups and an [external uptime check](/tatu/alerts/#watch-tatu-from-outside). Tatu does not provide team roles or cluster orchestration.
